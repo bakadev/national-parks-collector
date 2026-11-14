@@ -62,7 +62,7 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
             sheet ? "min-h-12 text-[15px]" : "min-h-11 px-4 text-sm",
             collected
               ? "bg-primary text-primary-foreground hover:bg-primary/90"
-              : "border-2 border-primary bg-white text-primary hover:bg-secondary dark:bg-transparent dark:hover:bg-accent",
+              : "border-2 border-primary bg-(--map-card-button) text-primary hover:bg-accent",
           )}
         >
           {collected ? "✓ Collected" : "Collect"}
@@ -126,7 +126,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
               data-slot="popover-content"
               aria-label={label}
               finalFocus={finalFocus}
-              className="w-[300px] origin-(--transform-origin) rounded-[18px] bg-card p-4 text-card-foreground shadow-[0_14px_36px_rgba(29,43,40,0.22)] ring-1 ring-foreground/5 outline-none duration-150 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 dark:shadow-[0_14px_36px_rgba(0,0,0,0.5)] dark:ring-foreground/10"
+              className="w-[300px] origin-(--transform-origin) rounded-[18px] bg-card p-4 text-card-foreground shadow-(--shadow-map-card) ring-1 ring-border outline-none duration-150 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
             >
               <ParkCardContent slug={park.slug} onBeforeCollect={beforeCollect} />
             </PopoverPrimitive.Popup>
@@ -141,7 +141,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
       <DrawerContent
         aria-label={label}
         finalFocus={finalFocus}
-        className="rounded-t-[22px]! border-t-0! bg-card shadow-[0_-10px_30px_rgba(0,0,0,0.18)]"
+        className="rounded-t-[22px]! border-t-0! bg-card shadow-(--shadow-map-sheet)"
       >
         <div className="flex flex-col gap-4 px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))]">
           <div aria-hidden className="h-[5px] w-10 self-center rounded-full bg-(--map-search-border)" />

@@ -30,10 +30,18 @@ const INDEX = PARKS.map((park) => ({
   words: ` ${normalize([park.name, ...stateNames(park), ...park.states].join(" "))}`,
 }));
 
-/** Parks where every query word starts a word of the name, state names or state codes. */
+/** Words every park shares, so "zion national park" still finds Zion. */
+const STOPWORDS = new Set(["national", "park", "parks"]);
+
+/**
+ * Parks where every query word starts a word of the name, state names or state codes.
+ * "national", "park" and "parks" are ignored; a query of only those words lists every park.
+ */
 export function searchParks(query: string): Park[] {
-  const terms = normalize(query).split(" ").filter(Boolean);
-  if (terms.length === 0) return [];
+  const words = normalize(query).split(" ").filter(Boolean);
+  if (words.length === 0) return [];
+  const terms = words.filter((w) => !STOPWORDS.has(w));
+  if (terms.length === 0) return INDEX.map(({ park }) => park).sort((a, b) => a.name.localeCompare(b.name));
   return INDEX.filter(({ words }) => terms.every((t) => words.includes(` ${t}`)))
     .sort((a, b) => {
       const an = ` ${a.name}`.includes(` ${terms[0]}`) ? 0 : 1;
@@ -97,7 +105,7 @@ export function ParkSearch({ onPick, className }: ParkSearchProps) {
           id={listId}
           // Keep focus in the input while clicking a result.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(22rem,60vh)] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_14px_36px_rgba(29,43,40,0.18)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.5)]"
+          className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(22rem,60vh)] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-(--shadow-map-menu)"
         >
           <CommandEmpty className="px-3 py-5 text-center text-sm text-muted-foreground">
             No parks match “{query.trim()}”

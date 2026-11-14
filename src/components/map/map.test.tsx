@@ -88,8 +88,16 @@ describe("interactive map", () => {
     await user.click(screen.getByRole("button", { name: "Zion National Park, not yet collected" }));
 
     const card = await screen.findByRole("dialog", { name: "Zion National Park" });
+    // Desktop: the card is the pin-anchored popover, not the drawer.
+    expect(card).toHaveAttribute("data-slot", "popover-content");
+    expect(document.querySelector('[data-slot="drawer-popup"]')).toBeNull();
     expect(within(card).getByText("Zion National Park")).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "Collect" }));
+
+    // The card closes and the celebration has the stage to itself.
+    expect(await screen.findByRole("heading", { level: 2, name: "Zion National Park" })).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('[data-slot="popover-content"]')).toBeNull());
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
 
     // The celebration dialog is modal, so the map behind it is hidden from the a11y tree.
     expect(
@@ -123,6 +131,19 @@ describe("interactive map", () => {
     await user.clear(input);
     await user.type(input, "wrangell st elias");
     expect(screen.getByRole("option", { name: /Wrangell–St\. Elias/ })).toBeInTheDocument();
+  });
+
+  it("search ignores the words national and park", async () => {
+    const { user } = setup();
+    const input = screen.getByRole("combobox", { name: "Find a park" });
+
+    await user.type(input, "zion national park");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("option", { name: /Zion/ })).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "National Parks");
+    expect(screen.getAllByRole("option")).toHaveLength(63);
   });
 
   it("fills Utah as state complete when all 5 Utah parks are collected", async () => {

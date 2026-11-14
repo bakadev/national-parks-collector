@@ -1,7 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { MapPin } from "@/components/map/map-pin";
+import { INSET_LAYOUT, INSET_ORDER } from "@/components/map/inset-layout";
 import { ResponsiveParkCard } from "@/components/map/park-card";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PARKS, type Park } from "@/data/parks";
@@ -10,14 +11,6 @@ import { useCollection } from "@/lib/collection/context";
 import { MAP, type MapRegionId } from "@/lib/map";
 import { completedStates } from "@/lib/states";
 import { cn } from "@/lib/utils";
-
-const INSETS: { id: Exclude<MapRegionId, "lower48">; label: string; place: string }[] = [
-  // ≥lg the insets sit over the ocean: AK + HI bottom-left, AS + VI bottom-right.
-  { id: "ak", label: "Alaska", place: "lg:left-[1.2%] lg:bottom-[2.5%] lg:w-[21%]" },
-  { id: "hi", label: "Hawaiʻi", place: "lg:left-[23.2%] lg:bottom-[2.5%] lg:w-[15.5%]" },
-  { id: "as", label: "American Samoa", place: "lg:right-[1.2%] lg:bottom-[24.5%] lg:w-[11.5%]" },
-  { id: "vi", label: "Virgin Islands", place: "lg:right-[1.2%] lg:bottom-[2.5%] lg:w-[11.5%]" },
-];
 
 type PinEntry = { park: Park } & (typeof MAP.pins)[string];
 
@@ -151,22 +144,31 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
           className,
         )}
       >
-        <div className="relative px-[1.5%] pt-[1.5%] lg:pb-[1.5%]">{region("lower48")}</div>
-        <div className="grid grid-cols-2 gap-2.5 p-2.5 lg:pointer-events-none lg:absolute lg:inset-0 lg:block lg:p-0">
-          {INSETS.map((inset) => (
-            <div
-              key={inset.id}
-              className={cn(
-                "flex flex-col rounded-[10px] border-[1.5px] border-(--map-inset-border) bg-(--map-inset) lg:pointer-events-auto lg:absolute",
-                inset.place,
-              )}
-            >
-              <div className="px-[6%] pt-[6%]">{region(inset.id)}</div>
-              <p className="px-2.5 pt-1 pb-2 text-[9px] leading-none font-semibold tracking-[0.14em] text-(--map-label) uppercase">
-                {inset.label}
-              </p>
-            </div>
-          ))}
+        {/* Under lg the padding keeps edge pins' (Acadia, Redwood, North Cascades) 44px hit
+            areas inside the rounded clip, and Dry Tortugas' clear of the inset grid. */}
+        <div className="relative px-3 pt-3.5 pb-5 lg:p-[1.5%]" /* lg: LOWER48_PAD */>{region("lower48")}</div>
+        <div className="grid grid-cols-2 gap-2.5 px-3 pb-3 lg:pointer-events-none lg:absolute lg:inset-0 lg:block lg:p-0">
+          {INSET_ORDER.map((id) => {
+            const { label, left, right, bottom, width } = INSET_LAYOUT[id];
+            const place = {
+              "--inset-left": left === undefined ? "auto" : `${left}%`,
+              "--inset-right": right === undefined ? "auto" : `${right}%`,
+              "--inset-bottom": `${bottom}%`,
+              "--inset-width": `${width}%`,
+            } as CSSProperties;
+            return (
+              <div
+                key={id}
+                style={place}
+                className="flex flex-col rounded-[10px] border-[1.5px] border-(--map-inset-border) bg-(--map-inset) lg:pointer-events-auto lg:absolute lg:right-(--inset-right) lg:bottom-(--inset-bottom) lg:left-(--inset-left) lg:w-(--inset-width)"
+              >
+                <div className="px-[6%] pt-[6%]">{region(id)}</div>
+                <p className="px-2.5 pt-1 pb-2 text-[9px] leading-none font-semibold tracking-[0.14em] whitespace-nowrap text-(--map-label) uppercase lg:px-2 lg:tracking-[0.12em]">
+                  {label}
+                </p>
+              </div>
+            );
+          })}
         </div>
         {/* Paper texture over land and water, under the pins' stacking context. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- decorative, pre-sized webp */}

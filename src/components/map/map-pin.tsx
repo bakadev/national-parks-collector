@@ -38,7 +38,7 @@ export function MapPin({ park, collected, active = false, onSelect, style, ref }
         <span
           aria-hidden
           className={cn(
-            "relative z-[2] block size-(--pin-dot) rounded-full border-[1.5px] shadow-[0_1px_2px_rgba(40,30,20,0.35)] transition-[transform,background-color,border-color] duration-200 ease-out",
+            "relative z-[2] block size-(--pin-dot) rounded-full border-[1.5px] shadow-(--shadow-map-pin) transition-[transform,background-color,border-color] duration-200 ease-out",
             "group-hover/pin:z-[3] group-hover/pin:scale-125 group-focus-visible/pin:z-[3] group-focus-visible/pin:scale-125 group-focus-visible/pin:ring-2 group-focus-visible/pin:ring-ring group-focus-visible/pin:ring-offset-2 group-focus-visible/pin:ring-offset-(--map-land)",
             active && "z-[3] scale-125 ring-2 ring-primary ring-offset-1 ring-offset-(--map-land)",
             collected
