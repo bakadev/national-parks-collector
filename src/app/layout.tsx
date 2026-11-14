@@ -1,5 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
+import { AppHeader } from "@/components/app-header";
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { MobileTabBar } from "@/components/mobile-tab-bar";
+import { ThemeProvider } from "@/components/theme-provider";
+import { CollectionProvider } from "@/lib/collection/context";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,17 +19,37 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: "Parks Collector",
+  title: { default: "Parks Collector", template: "%s · Parks Collector" },
   description: "Collect all 63 U.S. National Parks.",
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f2ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#14201c" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${oswald.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <ThemeProvider>
+          <CollectionProvider>
+            <CelebrationProvider>
+              <AppHeader />
+              <main className="flex flex-1 flex-col pb-24 md:pb-0">{children}</main>
+              <MobileTabBar />
+            </CelebrationProvider>
+          </CollectionProvider>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

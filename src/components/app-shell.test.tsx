@@ -1,0 +1,70 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+const nav = vi.hoisted(() => ({ pathname: "/" }));
+const theme = vi.hoisted(() => ({ setTheme: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
+vi.mock("next-themes", () => ({
+  useTheme: () => ({ theme: "system", resolvedTheme: "light", setTheme: theme.setTheme }),
+  ThemeProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("next/font/google", () => ({
+  Inter: () => ({ variable: "font-inter" }),
+  Oswald: () => ({ variable: "font-oswald" }),
+}));
+
+import { AppHeader } from "@/components/app-header";
+import { MobileTabBar } from "@/components/mobile-tab-bar";
+import robots from "@/app/robots";
+import { metadata } from "@/app/layout";
+
+function renderShell() {
+  const header = render(<AppHeader />).container;
+  const tabs = render(<MobileTabBar />).container;
+  return { header: within(header), tabs: within(tabs) };
+}
+
+describe("app shell", () => {
+  beforeEach(() => {
+    nav.pathname = "/";
+    theme.setTheme.mockReset();
+  });
+  afterEach(cleanup);
+
+  test("on /collection, Collection is current in the header and the tab bar, Map is not", () => {
+    nav.pathname = "/collection";
+    const { header, tabs } = renderShell();
+    for (const scope of [header, tabs]) {
+      expect(scope.getByRole("link", { name: "Collection" })).toHaveAttribute("aria-current", "page");
+      expect(scope.getByRole("link", { name: "Map" })).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  test("on /parks/zion, neither link is current", () => {
+    nav.pathname = "/parks/zion";
+    const { header, tabs } = renderShell();
+    for (const scope of [header, tabs]) {
+      expect(scope.getByRole("link", { name: "Map" })).not.toHaveAttribute("aria-current");
+      expect(scope.getByRole("link", { name: "Collection" })).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  test("the More menu offers Light, Dark and System; choosing Dark sets the theme", async () => {
+    const user = userEvent.setup();
+    render(<AppHeader />);
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(await screen.findByRole("menuitemradio", { name: "Light" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "System" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(theme.setTheme).toHaveBeenCalledWith("dark");
+  });
+
+  test("robots disallow everything and the layout metadata opts out of indexing", () => {
+    const rules = robots().rules;
+    expect(Array.isArray(rules) ? rules[0] : rules).toMatchObject({ userAgent: "*", disallow: "/" });
+    expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
+});
