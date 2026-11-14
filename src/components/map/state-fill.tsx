@@ -1,7 +1,7 @@
 import { patchSrc, PATCH_ASPECT } from "@/lib/art";
 import { BADGE_SCALE, MAP, type MapRegionId, type MapState } from "@/lib/map";
 import { BADGE_DISC_R, BADGE_RING_W } from "@/lib/map-badge";
-import { artFocus, artPlacement, stateCodeForFips, type StateFill } from "@/lib/state-fills";
+import { artFocus, artPlacement, keepsBadge, stateCodeForFips, type StateFill } from "@/lib/state-fills";
 
 // Toning that prints the art into the map: desaturate, then lift toward the paper (light) or
 // dim toward the land (dark). Values from the approved exploration (option E).
@@ -145,9 +145,12 @@ export function StateLayers({
           />
         ))}
       </g>
-      {/* A state with no room for the badge (badge: null) shows completion by its hatch alone. */}
-      {stitched.map((s) =>
-        s.badge ? <Badge key={s.fips} fips={s.fips} at={s.badge} scale={BADGE_SCALE[region]} /> : null,
+      {/* Stitched states, plus insets and small states with art (keepsBadge), get the star badge.
+          A state with no room for one (badge: null) shows completion by its fill alone. */}
+      {complete.map((s) =>
+        s.badge && (fillOf(s)?.kind === "stitched" || keepsBadge(stateCodeForFips(s.fips) ?? "")) ? (
+          <Badge key={s.fips} fips={s.fips} at={s.badge} scale={BADGE_SCALE[region]} />
+        ) : null,
       )}
     </>
   );

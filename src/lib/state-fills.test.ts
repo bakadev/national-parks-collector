@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CollectionData } from "@/lib/collection/types";
-import { artPlacement, smallStatesWithParks, stateFills } from "@/lib/state-fills";
+import { artPlacement, keepsBadge, smallStatesWithParks, stateFills } from "@/lib/state-fills";
 
 const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
 const FLORIDA = ["biscayne", "dry-tortugas", "everglades"];
@@ -42,12 +42,13 @@ describe("stateFills", () => {
     expect(stateFills(collection(FLORIDA)).FL).toEqual({ kind: "art", slug: "biscayne" });
   });
 
-  it("keeps small states on stitched green (Maine via Acadia)", () => {
-    expect(stateFills(collection(["acadia"])).ME).toEqual({ kind: "stitched" });
+  it("fills small states with art too (Maine via Acadia)", () => {
+    expect(stateFills(collection(["acadia"])).ME).toEqual({ kind: "art", slug: "acadia" });
   });
 
-  it("keeps insets on stitched green (Alaska)", () => {
-    expect(stateFills(collection(ALASKA)).AK).toEqual({ kind: "stitched" });
+  it("fills insets with art too (Alaska via its first-collected park, Denali)", () => {
+    expect(stateFills(collection(ALASKA)).AK).toEqual({ kind: "art", slug: "denali" });
+    expect(stateFills(collection(["american-samoa"])).AS).toEqual({ kind: "art", slug: "american-samoa" });
   });
 
   it("fills both states of a multi-state park with its art (Great Smoky Mountains)", () => {
@@ -69,10 +70,10 @@ describe("stateFills", () => {
     expect(fills).toEqual({});
   });
 
-  it("never fills with art in an inset or small state even when art exists", () => {
-    const everything = () => true;
-    expect(stateFills(collection(ALASKA), everything).AK).toEqual({ kind: "stitched" });
-    expect(stateFills(collection(["acadia"]), everything).ME).toEqual({ kind: "stitched" });
+  it("stitches an inset or small state only when none of its parks has art", () => {
+    const noArt = () => false;
+    expect(stateFills(collection(ALASKA), noArt).AK).toEqual({ kind: "stitched" });
+    expect(stateFills(collection(["acadia"]), noArt).ME).toEqual({ kind: "stitched" });
   });
 
   it("tolerates a park with art but no usable record (it sorts last instead of throwing)", () => {
@@ -102,6 +103,16 @@ describe("small states", () => {
   it("classes Maine-sized lower-48 states and smaller as small (from the projected bbox)", () => {
     // Snapshot: a change to the geometry or the threshold should be a deliberate decision.
     expect(smallStatesWithParks()).toEqual(["IN", "ME", "OH", "SC", "WV"]);
+  });
+});
+
+describe("keepsBadge", () => {
+  it("keeps the star badge on small states and insets, so they still read as complete", () => {
+    for (const code of ["IN", "ME", "OH", "SC", "WV", "AK", "HI", "AS", "VI"]) expect(keepsBadge(code)).toBe(true);
+  });
+
+  it("drops it on large lower-48 states, where the art itself shows completion", () => {
+    for (const code of ["UT", "CA", "TX", "TN"]) expect(keepsBadge(code)).toBe(false);
   });
 });
 

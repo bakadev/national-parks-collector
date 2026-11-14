@@ -181,28 +181,39 @@ describe("interactive map", () => {
     expect(mapHtml()).not.toMatch(/placeholder/);
   });
 
-  it("gives Maine (small, no art) the stitched green and a badge, and loads no art", async () => {
+  it("gives Maine (small) Acadia's art and keeps its star badge", async () => {
     const { container } = setup(seeded(["acadia"]));
     const maine = container.querySelector('path[data-fips="23"]');
-    await waitFor(() => expect(maine).toHaveAttribute("data-fill", "stitched"));
-    expect(maine?.getAttribute("fill")).toMatch(/^url\(#.+\)$/);
+    await waitFor(() => expect(maine).toHaveAttribute("data-fill", "art"));
+    const images = container.querySelectorAll('[data-art-fips="23"] image');
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) expect(image.getAttribute("href")).toMatch(/\/patches\/acadia\.webp$/);
     expect(container.querySelector('[data-badge-fips="23"]')).not.toBeNull();
-    expect(container.querySelector("image")).toBeNull();
     expect(mapHtml()).not.toMatch(/placeholder/);
   });
 
-  it("stitches Alaska's inset when all 8 Alaska parks are collected", async () => {
+  it("gives Alaska's inset art (Denali, collected first) and keeps its star badge", async () => {
     const { container } = setup(seeded(ALASKA));
     const alaska = container.querySelector('path[data-fips="02"]');
-    await waitFor(() => expect(alaska).toHaveAttribute("data-fill", "stitched"));
+    await waitFor(() => expect(alaska).toHaveAttribute("data-fill", "art"));
+    const images = container.querySelectorAll('[data-art-fips="02"] image');
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) expect(image.getAttribute("href")).toMatch(/\/patches\/denali\.webp$/);
     expect(container.querySelector('[data-badge-fips="02"]')).not.toBeNull();
   });
 
-  it("stitches Hawaiʻi with no badge, since none fits clear of its pins", async () => {
+  it("gives Hawaiʻi art with no badge, since none fits clear of its pins", async () => {
     const { container } = setup(seeded(["haleakala", "hawaii-volcanoes"]));
     const hawaii = container.querySelector('path[data-fips="15"]');
-    await waitFor(() => expect(hawaii).toHaveAttribute("data-fill", "stitched"));
+    await waitFor(() => expect(hawaii).toHaveAttribute("data-fill", "art"));
+    expect(container.querySelector('[data-art-fips="15"] image')).not.toBeNull();
     expect(container.querySelector('[data-badge-fips="15"]')).toBeNull();
+  });
+
+  it("never badges a large lower-48 state with art (Utah)", async () => {
+    const { container } = setup(seeded(UTAH));
+    await waitFor(() => expect(container.querySelector('path[data-fips="49"]')).toHaveAttribute("data-fill", "art"));
+    expect(container.querySelector('[data-badge-fips="49"]')).toBeNull();
   });
 
   it("server-renders no complete states (fills appear after hydration)", () => {
@@ -224,7 +235,7 @@ describe("interactive map", () => {
         <USMap />
       </CollectionProvider>,
     );
-    await waitFor(() => expect(container.querySelectorAll('path[data-fill="stitched"]')).toHaveLength(2));
+    await waitFor(() => expect(container.querySelectorAll('path[data-fill="art"]')).toHaveLength(2));
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);

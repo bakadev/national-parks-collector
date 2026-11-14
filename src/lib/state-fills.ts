@@ -12,9 +12,9 @@ export type StateFill = { kind: "art"; slug: string } | { kind: "stitched" };
 
 /**
  * A lower-48 state whose projected bounding box (w × h, in the 960×600 map's units) is under
- * this is "small" and keeps the stitched green even when art exists: at map scale its art would
- * be texture, not a picture. Maine's box is about 65 × 103 = 6,700; Tennessee's (7,900) is the
- * next state with a park above it.
+ * this is "small": its art is too cropped to read as complete on its own, so it keeps the star
+ * badge on top (see `keepsBadge`). Maine's box is about 65 × 103 = 6,700; Tennessee's (7,900) is
+ * the next state with a park above it.
  */
 export const SMALL_STATE_AREA = 7000;
 
@@ -37,9 +37,18 @@ export function isSmallState(code: string): boolean {
   return w * h < SMALL_STATE_AREA;
 }
 
-/** The lower-48 states with parks that the small-state rule keeps on stitched green. */
+/** The lower-48 states with parks that count as small (they keep the star badge over their art). */
 export function smallStatesWithParks(): string[] {
   return statesWithParks().filter(isSmallState).sort();
+}
+
+/**
+ * True when a complete state shows the star badge even over art: insets and small states, whose
+ * art alone is too small to read as "complete" at map scale. Stitched states always show it.
+ * (A state whose geometry has no room for a badge shows none either way.)
+ */
+export function keepsBadge(code: string): boolean {
+  return !LOWER48.has(STATE_FIPS[code]) || isSmallState(code);
 }
 
 const time = (iso: string | undefined) => {
@@ -48,9 +57,9 @@ const time = (iso: string | undefined) => {
 };
 
 /**
- * The fill for every complete state (and only those). Art when the state is drawn in the
- * lower-48 map, is not small, and has a collected park with real art: the earliest-collected
- * such park is featured (ties by slug). Everything else gets the stitched green.
+ * The fill for every complete state (and only those), insets and small states included: art when
+ * the state has a collected park with real art, featuring the earliest-collected such park (ties
+ * by slug). A complete state with no art gets the stitched green.
  */
 export function stateFills(
   data: CollectionData,
@@ -58,10 +67,6 @@ export function stateFills(
 ): Record<string, StateFill> {
   const out: Record<string, StateFill> = {};
   for (const code of completedStates(new Set(Object.keys(data.parks)))) {
-    if (!LOWER48.has(STATE_FIPS[code]) || isSmallState(code)) {
-      out[code] = { kind: "stitched" };
-      continue;
-    }
     const featured = PARKS.filter((p) => p.states.includes(code) && hasArt(p.slug))
       // A missing or malformed record sorts last rather than throwing.
       .map((p) => ({ slug: p.slug, at: time(data.parks[p.slug]?.collectedAt) }))

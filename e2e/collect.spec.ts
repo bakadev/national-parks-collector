@@ -267,7 +267,7 @@ test.describe("both layouts", () => {
     });
   }
 
-  test("completed states fill with park art or stitched green", { tag: "@webkit" }, async ({ page }) => {
+  test("completed states fill with park art, small states keep their badge", { tag: "@webkit" }, async ({ page }) => {
     await seedCollection(page, ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion", "acadia"]);
     await page.goto("/");
     await waitForHydration(page);
@@ -280,7 +280,10 @@ test.describe("both layouts", () => {
     const box = await art.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(0);
     expect(box?.height ?? 0).toBeGreaterThan(0);
-    await expect(page.locator('path[data-fips="23"]')).toHaveAttribute("data-fill", "stitched");
+    // Small states get their art too (Maine via Acadia), with the star badge kept on top.
+    await expect(page.locator('path[data-fips="23"]')).toHaveAttribute("data-fill", "art");
+    await expect(page.locator('[data-art-fips="23"] image').first()).toHaveAttribute("href", /\/patches\/acadia\.webp$/);
+    await expect(page.locator('[data-badge-fips="23"]')).toBeVisible();
   });
 
   test("health endpoint and noindex", async ({ page, request }) => {
