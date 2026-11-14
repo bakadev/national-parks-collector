@@ -1,5 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { buildArtIndex } from "@/lib/art-index";
+import { hasRealArt } from "@/lib/art";
+
+describe("hasRealArt", () => {
+  test("is true only for parks with their own patch art", () => {
+    expect(hasRealArt("zion")).toBe(true);
+    expect(hasRealArt("glacier")).toBe(true);
+    expect(hasRealArt("everglades")).toBe(true);
+    expect(hasRealArt("arches")).toBe(false);
+  });
+
+  test("the placeholder is not real art", () => {
+    expect(hasRealArt("placeholder")).toBe(false);
+  });
+});
 
 describe("buildArtIndex", () => {
   test("prefers webp per slug, keeps placeholder, ignores non-art files", () => {

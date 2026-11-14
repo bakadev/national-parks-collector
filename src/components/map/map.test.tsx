@@ -1,9 +1,11 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { ParkSearch } from "@/components/map/park-search";
+import { MapLegend } from "@/components/map/map-legend";
 import { USMap } from "@/components/map/us-map";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
@@ -33,6 +35,16 @@ function setViewport(desktop: boolean) {
 }
 
 const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
+const ALASKA = [
+  "denali",
+  "gates-of-the-arctic",
+  "glacier-bay",
+  "katmai",
+  "kenai-fjords",
+  "kobuk-valley",
+  "lake-clark",
+  "wrangell-st-elias",
+];
 
 function seeded(slugs: string[] = []): CollectionStore {
   const store = new LocalStorageStore(null);
@@ -62,6 +74,9 @@ function setup(store: CollectionStore = seeded()) {
   );
   return { user, store, ...view };
 }
+
+/** The map's own markup (the search box above it has an input placeholder). */
+const mapHtml = () => screen.getByRole("group", { name: "Map of the 63 national parks" }).innerHTML;
 
 const PIN_LABEL = /National Park, (collected|not yet collected)$/;
 
@@ -146,14 +161,60 @@ describe("interactive map", () => {
     expect(screen.getAllByRole("option")).toHaveLength(63);
   });
 
-  it("fills Utah as state complete when all 5 Utah parks are collected", async () => {
+  it("fills Utah with Zion's art when all 5 Utah parks are collected", async () => {
     const { container } = setup(seeded(UTAH));
     const utah = container.querySelector('path[data-fips="49"]');
-    await waitFor(() => expect(utah).toHaveAttribute("fill", "var(--state-complete)"));
-    expect(container.querySelector('path[data-fips="08"]')).not.toHaveAttribute(
-      "fill",
-      "var(--state-complete)",
+    await waitFor(() => expect(utah).toHaveAttribute("data-fill", "art"));
+    const images = container.querySelectorAll(`[data-art-fips="49"] image`);
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) expect(image.getAttribute("href")).toMatch(/\/patches\/zion\.webp$/);
+    // Colorado isn't complete: plain land, no fill treatment.
+    const colorado = container.querySelector('path[data-fips="08"]');
+    expect(colorado).not.toHaveAttribute("data-fill");
+    expect(colorado).toHaveAttribute("fill", "var(--map-land)");
+    expect(mapHtml()).not.toMatch(/placeholder/);
+  });
+
+  it("gives Maine (small, no art) the stitched green and a badge, and loads no art", async () => {
+    const { container } = setup(seeded(["acadia"]));
+    const maine = container.querySelector('path[data-fips="23"]');
+    await waitFor(() => expect(maine).toHaveAttribute("data-fill", "stitched"));
+    expect(maine?.getAttribute("fill")).toMatch(/^url\(#.+\)$/);
+    expect(container.querySelector('[data-badge-fips="23"]')).not.toBeNull();
+    expect(container.querySelector("image")).toBeNull();
+    expect(mapHtml()).not.toMatch(/placeholder/);
+  });
+
+  it("stitches Alaska's inset when all 8 Alaska parks are collected", async () => {
+    const { container } = setup(seeded(ALASKA));
+    const alaska = container.querySelector('path[data-fips="02"]');
+    await waitFor(() => expect(alaska).toHaveAttribute("data-fill", "stitched"));
+    expect(container.querySelector('[data-badge-fips="02"]')).not.toBeNull();
+  });
+
+  it("server-renders no complete states (fills appear after hydration)", () => {
+    const html = renderToString(
+      <CollectionProvider store={seeded(UTAH)}>
+        <USMap />
+      </CollectionProvider>,
     );
+    expect(html).toContain('data-fips="49"');
+    expect(html).not.toContain("data-fill");
+    expect(html).not.toContain("<image");
+  });
+
+  it("uses SVG ids unique to each map instance", async () => {
+    const store = seeded(["acadia"]);
+    const { container } = render(
+      <CollectionProvider store={store}>
+        <USMap />
+        <USMap />
+      </CollectionProvider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll('path[data-fill="stitched"]')).toHaveLength(2));
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("on a phone the card opens in the drawer instead of a popover", async () => {
@@ -165,5 +226,17 @@ describe("interactive map", () => {
     expect(sheet).toHaveAttribute("data-slot", "drawer-popup");
     expect(document.querySelector('[data-slot="popover-content"]')).toBeNull();
     expect(within(sheet).getByRole("button", { name: "Collect" })).toBeInTheDocument();
+  });
+});
+
+describe("map legend", () => {
+  afterEach(cleanup);
+
+  it("explains both state-complete treatments", () => {
+    render(<MapLegend />);
+    expect(screen.getByText("Collected")).toBeInTheDocument();
+    expect(screen.getByText("Not yet")).toBeInTheDocument();
+    expect(screen.getByText("State complete")).toBeInTheDocument();
+    expect(screen.getByText("with park art")).toBeInTheDocument();
   });
 });

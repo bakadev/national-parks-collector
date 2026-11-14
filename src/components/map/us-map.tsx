@@ -1,15 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { MapPin } from "@/components/map/map-pin";
 import { INSET_LAYOUT, INSET_ORDER } from "@/components/map/inset-layout";
 import { ResponsiveParkCard } from "@/components/map/park-card";
+import { StateLayers } from "@/components/map/state-fill";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PARKS, type Park } from "@/data/parks";
-import { STATE_FIPS } from "@/data/states";
 import { useCollection } from "@/lib/collection/context";
 import { MAP, type MapRegionId } from "@/lib/map";
-import { completedStates } from "@/lib/states";
+import { stateFills } from "@/lib/state-fills";
 import { cn } from "@/lib/utils";
 
 type PinEntry = { park: Park } & (typeof MAP.pins)[string];
@@ -25,8 +25,6 @@ const PINS_BY_REGION: Record<MapRegionId, PinEntry[]> = (() => {
   return out;
 })();
 
-const FIPS_TO_STATE = Object.fromEntries(Object.entries(STATE_FIPS).map(([code, fips]) => [fips, code]));
-
 type Card = { slug: string | null; open: boolean; seq: number; from: "pin" | "external" };
 
 type USMapProps = {
@@ -37,11 +35,14 @@ type USMapProps = {
 };
 
 /**
- * The illustrated map: states as SVG paths (complete states in green), a paper texture,
- * and a pin button per park. Pins open the park card (popover on desktop, sheet on phones).
+ * The illustrated map: states as SVG paths (complete states show toned park art or a stitched
+ * green, see state-fill.tsx), a paper texture, and a pin button per park. Pins open the park
+ * card (popover on desktop, sheet on phones).
  */
 export function USMap({ selected, onSelectedChange, className }: USMapProps) {
-  const { collected } = useCollection();
+  const { data, collected } = useCollection();
+  // SVG ids (hatch, filters, clip paths) unique to this map instance.
+  const uid = `map${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const [card, setCard] = useState<Card>({ slug: null, open: false, seq: 0, from: "pin" });
@@ -54,10 +55,8 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
     else if (selected === null) setCard((c) => ({ ...c, open: false }));
   }
 
-  const complete = useMemo(() => {
-    const codes = new Set(completedStates(collected));
-    return (fips: string) => codes.has(FIPS_TO_STATE[fips]);
-  }, [collected]);
+  // Empty on the server and during hydration (the store's server snapshot), so fills appear after.
+  const fills = useMemo(() => stateFills(data), [data]);
 
   const pinEl = (slug: string | null) =>
     slug ? rootRef.current?.querySelector<HTMLElement>(`[data-pin="${slug}"]`) ?? null : null;
@@ -92,26 +91,13 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
   };
 
   const region = (id: MapRegionId) => {
-    const { viewBox, states } = MAP.regions[id];
+    const { viewBox } = MAP.regions[id];
     const [w, h] = viewBox;
     const leaders = PINS_BY_REGION[id].filter((p) => p.x !== p.ax || p.y !== p.ay);
     return (
       <div className="relative">
         <svg viewBox={`0 0 ${w} ${h}`} className="block h-auto w-full overflow-visible" aria-hidden>
-          <g strokeLinejoin="round">
-            {states.map((s) => (
-              <path
-                key={s.fips}
-                d={s.d}
-                data-fips={s.fips}
-                fill={complete(s.fips) ? "var(--state-complete)" : "var(--map-land)"}
-                stroke="var(--map-border)"
-                strokeWidth={0.75}
-                vectorEffect="non-scaling-stroke"
-                className="transition-[fill] duration-700"
-              />
-            ))}
-          </g>
+          <StateLayers region={id} fills={fills} idPrefix={uid} />
           {leaders.map((p) => (
             <g key={p.park.slug} fill="var(--map-pin-stroke)" stroke="var(--map-pin-stroke)">
               <line x1={p.ax} y1={p.ay} x2={p.x} y2={p.y} strokeWidth={1} vectorEffect="non-scaling-stroke" />

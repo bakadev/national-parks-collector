@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARKS } from "@/data/parks";
-import { MAP, pinRegion, type MapRegionId } from "@/lib/map";
+import { insideRings, parsePathRings } from "@/lib/geometry";
+import { BADGE_CLEARANCE, MAP, pinRegion, type MapRegionId } from "@/lib/map";
 
 const regionIds = Object.keys(MAP.regions) as MapRegionId[];
 
@@ -53,6 +54,40 @@ describe("map geometry", () => {
 
   it("agrees with pinRegion for every park", () => {
     for (const park of PARKS) expect(MAP.pins[park.slug].region, park.slug).toBe(pinRegion(park));
+  });
+
+  it("gives every state a bounding box inside its region", () => {
+    for (const id of regionIds) {
+      const [w, h] = MAP.regions[id].viewBox;
+      for (const s of MAP.regions[id].states) {
+        const [x, y, bw, bh] = s.bbox;
+        expect(bw, s.fips).toBeGreaterThan(0);
+        expect(bh, s.fips).toBeGreaterThan(0);
+        expect(x, s.fips).toBeGreaterThanOrEqual(0);
+        expect(y, s.fips).toBeGreaterThanOrEqual(0);
+        expect(x + bw, s.fips).toBeLessThanOrEqual(w + 0.1);
+        expect(y + bh, s.fips).toBeLessThanOrEqual(h + 0.1);
+      }
+    }
+  });
+
+  it("puts each state's badge inside the state and clear of every pin and leader anchor", () => {
+    for (const id of regionIds) {
+      const pins = Object.values(MAP.pins).filter((p) => p.region === id);
+      for (const s of MAP.regions[id].states) {
+        const [bx, by] = s.badge;
+        const rings = parsePathRings(s.d);
+        expect(insideRings(rings, bx, by), `${s.fips} badge inside`).toBe(true);
+        for (const p of pins) {
+          expect(Math.hypot(p.x - bx, p.y - by), `${s.fips} badge vs pin`).toBeGreaterThanOrEqual(
+            BADGE_CLEARANCE[id],
+          );
+          expect(Math.hypot(p.ax - bx, p.ay - by), `${s.fips} badge vs anchor`).toBeGreaterThanOrEqual(
+            BADGE_CLEARANCE[id],
+          );
+        }
+      }
+    }
   });
 
   it("applies pinOffset to the true projected point", () => {

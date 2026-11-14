@@ -14,6 +14,14 @@ export function patchSrc(slug: string): string {
   return ART.patches[slug] ?? ART.patches.placeholder ?? PLACEHOLDER_SVG;
 }
 
+/** True when the park has its own patch art (the generic placeholder doesn't count). */
+export function hasRealArt(slug: string): boolean {
+  return slug !== "placeholder" && Object.hasOwn(ART.patches, slug);
+}
+
+/** Patch art is imported at 580×720 (scripts/import-art.ts resizes to 720 tall). */
+export const PATCH_ASPECT = 580 / 720;
+
 /** Public URL of a milestone's badge art, or null when the badge should draw its icon fallback. */
 export function badgeSrc(id: MilestoneId): string | null {
   return ART.badges[id] ?? null;

@@ -111,6 +111,15 @@
   --shadow-map-card: 0 14px 36px rgba(29, 43, 40, 0.22);
   --shadow-map-menu: 0 14px 36px rgba(29, 43, 40, 0.18);
   --shadow-map-sheet: 0 -10px 30px rgba(0, 0, 0, 0.18);
+  /* Complete states (src/components/map/state-fill.tsx), from .superpowers/explorations/state-fill
+     option E: toned art with a cream keyline, or a hatched "stitched" green with a star badge. */
+  --map-complete-border: #8c7a52;
+  --map-complete-keyline: #fbf8f2;
+  --map-stitch: #a9c89d;
+  --map-stitch-line: rgba(31, 77, 58, 0.3);
+  --map-badge: #1f4d3a;
+  --map-badge-ring: #fbf8f2;
+  --map-badge-ink: #f1e8d4;
   /* Park page (src/components/park), from design/canvas/Park.dc.html. */
   --park-surface: #ffffff;
   --park-body: #34403b;
@@ -176,6 +185,13 @@
   --shadow-map-card: 0 14px 36px rgba(0, 0, 0, 0.5);
   --shadow-map-menu: 0 14px 36px rgba(0, 0, 0, 0.5);
   --shadow-map-sheet: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  --map-complete-border: #a39168;
+  --map-complete-keyline: #4a4232;
+  --map-stitch: #345a46;
+  --map-stitch-line: rgba(176, 214, 186, 0.22);
+  --map-badge: #e9e2d0;
+  --map-badge-ring: #1b2a25;
+  --map-badge-ink: #1f4d3a;
   --park-surface: #1b2a25;
   --park-body: #d9d4c8;
   --park-alert-warn: #3a2a1c;
