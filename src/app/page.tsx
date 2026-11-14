@@ -1,7 +1,13 @@
+import { HomeHero } from "@/components/home/home-hero";
+import { HomeMap } from "@/components/home/home-map";
+import { RecentlyCollected } from "@/components/home/recently-collected";
+
 export default function Home() {
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-4 py-8 md:px-6">
-      <h1 className="font-display text-4xl font-semibold text-primary">Map</h1>
+    <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-3.5 px-4 pt-4 pb-10 md:gap-8 md:px-6 md:pt-6 md:pb-14">
+      <HomeHero />
+      <HomeMap />
+      <RecentlyCollected />
     </div>
   );
 }
