@@ -111,6 +111,14 @@
   --shadow-map-card: 0 14px 36px rgba(29, 43, 40, 0.22);
   --shadow-map-menu: 0 14px 36px rgba(29, 43, 40, 0.18);
   --shadow-map-sheet: 0 -10px 30px rgba(0, 0, 0, 0.18);
+  /* Park page (src/components/park), from design/canvas/Park.dc.html. */
+  --park-surface: #ffffff;
+  --park-body: #34403b;
+  --park-alert-warn: #fdf1e4;
+  --park-alert-warn-border: #f0cfa8;
+  --park-chip: #eef2ea;
+  --park-note-border: #c9c0ae;
+  --park-stat-divider: #ece6da;
 }
 
 /* Dark: deep forest/charcoal, cream ink, same sunset orange. */
@@ -168,6 +176,13 @@
   --shadow-map-card: 0 14px 36px rgba(0, 0, 0, 0.5);
   --shadow-map-menu: 0 14px 36px rgba(0, 0, 0, 0.5);
   --shadow-map-sheet: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  --park-surface: #1b2a25;
+  --park-body: #d9d4c8;
+  --park-alert-warn: #3a2a1c;
+  --park-alert-warn-border: #6b4527;
+  --park-chip: #243630;
+  --park-note-border: #3b524a;
+  --park-stat-divider: #2d403a;
 }
 
 @layer base {
