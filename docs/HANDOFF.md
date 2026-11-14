@@ -67,3 +67,10 @@ The deploy pattern copies the owner's portfolio site. On the owner's machine tho
 ## Deviations log
 
 _(Append entries as you go: date, task, what changed, why.)_
+
+- **2026-11-14, Task 1.** `create-next-app` 16.4 now defaults to Turbopack and Cache Components. The app runs on **webpack** (`next dev/build --webpack`, Tailwind through `@tailwindcss/postcss`) with **Cache Components off**, because the plan's caching (`fetch` revalidate) and `dynamicParams = false` depend on the older model.
+- **2026-11-14, Task 1.** `@vitejs/plugin-react` is pinned to `^5` (v6 needs `--legacy-peer-deps` next to shadcn's dependencies). The Vitest config is `vitest.config.mts`. Added `.nvmrc` (24), `engines.node >=24`, and a wider `.env*` ignore.
+- **2026-11-14, Task 2.** The NPS API was returning 503s, so park coordinates come from Wikipedia's national parks table (mostly 2-decimal precision), as the plan allows.
+- **2026-11-14, planned.** Task 5 also runs the art-index script in a `pretest` hook, since tests import the generated file.
+- **2026-11-14, planned.** Task 13 adds a root `src/app/not-found.tsx` with the same "Park not found" content, because `dynamicParams = false` sends unknown slugs to the root not-found page.
+- **2026-11-14, planned (owner's call).** Task 14 builds and verifies the Docker images locally only. `.github/workflows/deploy.yml` and `deploy/*` are deferred until the owner asks for deploy work. No remote, no pushes.
