@@ -1,0 +1,15 @@
+# Local development with hot reload: docker compose up --build
+services:
+  web:
+    build:
+      context: .
+      target: dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    env_file: .env.local
+    environment:
+      WATCHPACK_POLLING: "true"

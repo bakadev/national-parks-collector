@@ -1,0 +1,29 @@
+# Production stack for the VPS. Copy to /opt/docker/national-parks-collector/docker-compose.yml.
+# See docs/deployment.md. No database, no published ports: Nginx Proxy Manager
+# reaches the container by name over the external `proxy` network.
+services:
+  app:
+    image: ghcr.io/bakadev/national-parks-collector:latest
+    container_name: national-parks-collector-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      # From the server's .env. Empty is fine: the app runs without it.
+      NPS_API_KEY: ${NPS_API_KEY:-}
+    networks:
+      - proxy
+    # The server's 8 GB is shared with other apps. This site idles well under
+    # 300 MB; the cap stops a runaway from starving the neighbours.
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  proxy:
+    external: true
