@@ -17,7 +17,7 @@ import type { Topology, GeometryCollection } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { PARKS } from "../src/data/parks";
 import { badgePoint, parsePathRings, ringsBBox } from "../src/lib/geometry";
-import { BADGE_CLEARANCE } from "../src/lib/map-badge";
+import { badgeClearance, badgeRadius } from "../src/lib/map-badge";
 import { pinRegion, type MapRegionId } from "../src/lib/pin-region";
 
 const require = createRequire(import.meta.url);
@@ -69,7 +69,7 @@ for (const id of ["60", "78"]) {
 }
 
 const projections = {} as Record<MapRegionId, GeoProjection>;
-type StateOut = { fips: string; d: string; bbox?: number[]; badge?: number[] };
+type StateOut = { fips: string; d: string; bbox?: number[]; badge?: number[] | null };
 type PinOut = { region: MapRegionId; x: number; y: number; ax: number; ay: number };
 const out = {
   regions: {} as Record<string, { viewBox: [number, number]; states: StateOut[] }>,
@@ -107,7 +107,8 @@ for (const park of PARKS) {
 }
 
 // Per state: its projected bounding box (the small-state rule and art cover-fit use it) and
-// where its completion badge sits (inside the shape, clear of every pin dot and leader anchor).
+// where its completion badge sits (wholly inside the shape, clear of every pin dot and leader
+// anchor), or null where no spot fits it.
 for (const id of Object.keys(REGIONS) as MapRegionId[]) {
   const avoid = Object.values(out.pins)
     .filter((p) => p.region === id)
@@ -115,7 +116,7 @@ for (const id of Object.keys(REGIONS) as MapRegionId[]) {
   for (const state of out.regions[id].states) {
     const rings = parsePathRings(state.d);
     state.bbox = ringsBBox(rings);
-    state.badge = badgePoint(rings, avoid, { clearance: BADGE_CLEARANCE[id] });
+    state.badge = badgePoint(rings, avoid, { clearance: badgeClearance(id), fit: badgeRadius(id) });
   }
 }
 

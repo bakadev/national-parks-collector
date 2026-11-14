@@ -68,31 +68,34 @@ export function distanceToRings(rings: Ring[], x: number, y: number): number {
 }
 
 /**
- * Where a state's completion badge goes: a grid point inside the shape that keeps `clearance`
- * from every point in `avoid` (pin dots, leader anchors), sits at least `depth` from the
- * edges where it can, and is otherwise as close to the bounding-box centre as possible.
+ * Where a state's completion badge goes, or null if it can't go anywhere. Hard constraints:
+ * the badge (radius `fit`) lies wholly inside the shape, and its centre keeps `clearance` from
+ * every point in `avoid` (pin dots, leader anchors). Among the grid points that pass, it
+ * prefers ones at least `depth` from the edges, then the one nearest the bounding-box centre.
  * Deterministic: the same input gives the same point.
  */
 export function badgePoint(
   rings: Ring[],
   avoid: { x: number; y: number }[],
-  { clearance, depth = 12 }: { clearance: number; depth?: number },
-): [number, number] {
+  { clearance, fit, depth = 12 }: { clearance: number; fit: number; depth?: number },
+): [number, number] | null {
   const [bx, by, bw, bh] = ringsBBox(rings);
   const cx = bx + bw / 2;
   const cy = by + bh / 2;
-  // A little over `clearance`, so rounding the result to one decimal can't bring it under.
+  // A little over each limit, so rounding the result to one decimal can't bring it under.
   const clear = clearance + 0.1;
+  const room = fit + 0.1;
   const step = Math.min(2, Math.max(0.25, Math.min(bw, bh) / 60));
   let best: { x: number; y: number; score: number } | null = null;
   for (let y = by + step / 2; y < by + bh; y += step) {
     for (let x = bx + step / 2; x < bx + bw; x += step) {
       if (!insideRings(rings, x, y)) continue;
-      const near = avoid.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y - y)), Infinity);
-      const score =
-        10 * Math.min(near, clear) + Math.min(distanceToRings(rings, x, y), depth) - 0.01 * Math.hypot(x - cx, y - cy);
+      if (avoid.some((p) => Math.hypot(p.x - x, p.y - y) < clear)) continue;
+      const edge = distanceToRings(rings, x, y);
+      if (edge < room) continue;
+      const score = Math.min(edge, Math.max(depth, room)) - 0.01 * Math.hypot(x - cx, y - cy);
       if (!best || score > best.score) best = { x, y, score };
     }
   }
-  return best ? [r1(best.x), r1(best.y)] : [r1(cx), r1(cy)];
+  return best ? [r1(best.x), r1(best.y)] : null;
 }

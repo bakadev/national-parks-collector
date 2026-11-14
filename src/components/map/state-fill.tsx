@@ -1,5 +1,6 @@
 import { patchSrc, PATCH_ASPECT } from "@/lib/art";
 import { BADGE_SCALE, MAP, type MapRegionId, type MapState } from "@/lib/map";
+import { BADGE_DISC_R, BADGE_RING_W } from "@/lib/map-badge";
 import { artFocus, artPlacement, stateCodeForFips, type StateFill } from "@/lib/state-fills";
 
 // Toning that prints the art into the map: desaturate, then lift toward the paper (light) or
@@ -26,11 +27,10 @@ function ToneFilter({ id, tone }: { id: string; tone: (typeof TONE)[keyof typeof
 }
 
 /** The stitched star badge: a forest disc, a dashed "stitch" ring and a star. */
-function Badge({ state, scale }: { state: MapState; scale: number }) {
-  const [x, y] = state.badge;
+function Badge({ fips, at: [x, y], scale }: { fips: string; at: [number, number]; scale: number }) {
   return (
-    <g data-badge-fips={state.fips} transform={`translate(${x} ${y}) scale(${scale})`}>
-      <circle r={8.6} fill="var(--map-badge)" stroke="var(--map-badge-ring)" strokeWidth={1.1} />
+    <g data-badge-fips={fips} transform={`translate(${x} ${y}) scale(${scale})`}>
+      <circle r={BADGE_DISC_R} fill="var(--map-badge)" stroke="var(--map-badge-ring)" strokeWidth={BADGE_RING_W} />
       <circle r={6.3} fill="none" stroke="var(--map-badge-ink)" strokeWidth={0.7} strokeDasharray="1.3 1.1" />
       <path d={STAR} fill="var(--map-badge-ink)" />
     </g>
@@ -145,9 +145,10 @@ export function StateLayers({
           />
         ))}
       </g>
-      {stitched.map((s) => (
-        <Badge key={s.fips} state={s} scale={BADGE_SCALE[region]} />
-      ))}
+      {/* A state with no room for the badge (badge: null) shows completion by its hatch alone. */}
+      {stitched.map((s) =>
+        s.badge ? <Badge key={s.fips} fips={s.fips} at={s.badge} scale={BADGE_SCALE[region]} /> : null,
+      )}
     </>
   );
 }

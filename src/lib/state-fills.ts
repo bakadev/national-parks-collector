@@ -42,8 +42,8 @@ export function smallStatesWithParks(): string[] {
   return statesWithParks().filter(isSmallState).sort();
 }
 
-const time = (iso: string) => {
-  const t = Date.parse(iso);
+const time = (iso: string | undefined) => {
+  const t = iso === undefined ? NaN : Date.parse(iso);
   return Number.isNaN(t) ? Infinity : t;
 };
 
@@ -63,7 +63,8 @@ export function stateFills(
       continue;
     }
     const featured = PARKS.filter((p) => p.states.includes(code) && hasArt(p.slug))
-      .map((p) => ({ slug: p.slug, at: time(data.parks[p.slug].collectedAt) }))
+      // A missing or malformed record sorts last rather than throwing.
+      .map((p) => ({ slug: p.slug, at: time(data.parks[p.slug]?.collectedAt) }))
       .sort((a, b) => a.at - b.at || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))[0];
     out[code] = featured ? { kind: "art", slug: featured.slug } : { kind: "stitched" };
   }

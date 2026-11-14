@@ -192,6 +192,13 @@ describe("interactive map", () => {
     expect(container.querySelector('[data-badge-fips="02"]')).not.toBeNull();
   });
 
+  it("stitches Hawaiʻi with no badge, since none fits clear of its pins", async () => {
+    const { container } = setup(seeded(["haleakala", "hawaii-volcanoes"]));
+    const hawaii = container.querySelector('path[data-fips="15"]');
+    await waitFor(() => expect(hawaii).toHaveAttribute("data-fill", "stitched"));
+    expect(container.querySelector('[data-badge-fips="15"]')).toBeNull();
+  });
+
   it("server-renders no complete states (fills appear after hydration)", () => {
     const html = renderToString(
       <CollectionProvider store={seeded(UTAH)}>

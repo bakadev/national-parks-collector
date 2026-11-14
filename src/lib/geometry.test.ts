@@ -31,24 +31,40 @@ describe("path geometry", () => {
     expect(distanceToRings(rings, 15, 15)).toBeCloseTo(15);
   });
 
-  it("puts the badge inside the shape, clear of the edges and of the points to avoid", () => {
+  it("puts the badge fully inside the shape, near the middle, and clear of the points to avoid", () => {
     const rings = parsePathRings("M0,0L200,0L200,60L0,60Z");
-    const [x, y] = badgePoint(rings, [], { clearance: 10 });
+    const point = badgePoint(rings, [], { clearance: 10, fit: 9 });
+    expect(point).not.toBeNull();
+    const [x, y] = point!;
     expect(insideRings(rings, x, y)).toBe(true);
-    // Deep enough inside, and near the middle of the box.
     expect(distanceToRings(rings, x, y)).toBeGreaterThanOrEqual(12);
     expect(Math.abs(x - 100)).toBeLessThanOrEqual(2);
 
     const pin = { x: 100, y: 30 };
-    const [px, py] = badgePoint(rings, [pin], { clearance: 20 });
+    const [px, py] = badgePoint(rings, [pin], { clearance: 20, fit: 9 })!;
     expect(Math.hypot(px - pin.x, py - pin.y)).toBeGreaterThanOrEqual(20);
-    expect(insideRings(rings, px, py)).toBe(true);
+    expect(distanceToRings(rings, px, py)).toBeGreaterThanOrEqual(9);
+  });
+
+  it("skips islands too small for the badge and uses one that fits", () => {
+    // A 10×10 islet far from the pin, and a 60×60 island holding the pin in one corner.
+    const rings = parsePathRings("M0,0L10,0L10,10L0,10Z" + "M100,0L160,0L160,60L100,60Z");
+    const [x, y] = badgePoint(rings, [{ x: 110, y: 10 }], { clearance: 20, fit: 9 })!;
+    expect(x).toBeGreaterThan(100);
+    expect(distanceToRings(rings, x, y)).toBeGreaterThanOrEqual(9);
+    expect(Math.hypot(x - 110, y - 10)).toBeGreaterThanOrEqual(20);
+  });
+
+  it("returns null when no point both fits and keeps clear of the pins", () => {
+    expect(badgePoint(parsePathRings("M0,0L10,0L10,10L0,10Z"), [], { clearance: 10, fit: 9 })).toBeNull();
+    const square = parsePathRings("M0,0L30,0L30,30L0,30Z");
+    expect(badgePoint(square, [{ x: 15, y: 15 }], { clearance: 20, fit: 9 })).toBeNull();
   });
 
   it("is deterministic", () => {
     const rings = parsePathRings(D);
-    expect(badgePoint(rings, [{ x: 20, y: 20 }], { clearance: 15 })).toEqual(
-      badgePoint(rings, [{ x: 20, y: 20 }], { clearance: 15 }),
+    expect(badgePoint(rings, [{ x: 20, y: 20 }], { clearance: 15, fit: 5 })).toEqual(
+      badgePoint(rings, [{ x: 20, y: 20 }], { clearance: 15, fit: 5 }),
     );
   });
 });

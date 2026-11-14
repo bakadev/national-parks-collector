@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PARKS } from "@/data/parks";
-import { insideRings, parsePathRings } from "@/lib/geometry";
-import { BADGE_CLEARANCE, MAP, pinRegion, type MapRegionId } from "@/lib/map";
+import { distanceToRings, insideRings, parsePathRings } from "@/lib/geometry";
+import { MAP, badgeRadius, pinRegion, type MapRegionId } from "@/lib/map";
+import { PIN_DOT_R } from "@/lib/map-badge";
+
+/**
+ * FIPS codes of states with no room for a badge clear of the pins: CT, DE, DC, MD, MA, NJ, RI
+ * (no parks), and Hawaiʻi, American Samoa and the Virgin Islands, whose islands are too small
+ * once the pins are avoided (the Big Island would need a badge under 2/3 size).
+ */
+const NO_BADGE = ["09", "10", "11", "15", "24", "25", "34", "44", "60", "78"];
 
 const regionIds = Object.keys(MAP.regions) as MapRegionId[];
 
@@ -71,23 +79,29 @@ describe("map geometry", () => {
     }
   });
 
-  it("puts each state's badge inside the state and clear of every pin and leader anchor", () => {
+  it("puts every badge fully inside its state and clear of every pin dot and leader anchor", () => {
     for (const id of regionIds) {
       const pins = Object.values(MAP.pins).filter((p) => p.region === id);
       for (const s of MAP.regions[id].states) {
+        if (!s.badge) continue;
         const [bx, by] = s.badge;
         const rings = parsePathRings(s.d);
         expect(insideRings(rings, bx, by), `${s.fips} badge inside`).toBe(true);
+        expect(distanceToRings(rings, bx, by), `${s.fips} badge fits`).toBeGreaterThanOrEqual(badgeRadius(id));
         for (const p of pins) {
-          expect(Math.hypot(p.x - bx, p.y - by), `${s.fips} badge vs pin`).toBeGreaterThanOrEqual(
-            BADGE_CLEARANCE[id],
-          );
-          expect(Math.hypot(p.ax - bx, p.ay - by), `${s.fips} badge vs anchor`).toBeGreaterThanOrEqual(
-            BADGE_CLEARANCE[id],
-          );
+          for (const [px, py] of [[p.x, p.y], [p.ax, p.ay]]) {
+            expect(Math.hypot(px - bx, py - by), `${s.fips} badge vs pin`).toBeGreaterThanOrEqual(
+              badgeRadius(id) + PIN_DOT_R[id],
+            );
+          }
         }
       }
     }
+  });
+
+  it("omits the badge only where it can't fit (snapshot)", () => {
+    const none = regionIds.flatMap((id) => MAP.regions[id].states.filter((s) => !s.badge).map((s) => s.fips));
+    expect(none.sort()).toEqual(NO_BADGE);
   });
 
   it("applies pinOffset to the true projected point", () => {

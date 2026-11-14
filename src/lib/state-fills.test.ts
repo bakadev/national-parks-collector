@@ -65,6 +65,17 @@ describe("stateFills", () => {
     expect(stateFills(collection(["acadia"]), everything).ME).toEqual({ kind: "stitched" });
   });
 
+  it("tolerates a park with art but no usable record (it sorts last instead of throwing)", () => {
+    const art = (slug: string) => slug === "arches" || slug === "zion";
+    // Corrupt entries: a null record, then one with no timestamp. Arches is collected first.
+    const nulled = collection(UTAH);
+    nulled.parks.arches = null as unknown as CollectionData["parks"][string];
+    expect(stateFills(nulled, art).UT).toEqual({ kind: "art", slug: "zion" });
+    const untimed = collection(UTAH);
+    untimed.parks.arches = {} as CollectionData["parks"][string];
+    expect(stateFills(untimed, art).UT).toEqual({ kind: "art", slug: "zion" });
+  });
+
   it("features the earliest-collected park with art; equal times break by slug", () => {
     const art = (slug: string) => slug === "arches" || slug === "zion";
     expect(stateFills(collection(UTAH), art).UT).toEqual({ kind: "art", slug: "arches" });
