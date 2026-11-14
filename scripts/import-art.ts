@@ -1,9 +1,10 @@
 // One-off import of the approved generated art into public/ (output is committed).
 // Run with `npm run import:art`, then `npx tsx scripts/build-art-index.ts`.
 // Art files never contain text: the app draws the patch frame and lettering.
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import sharp, { type ResizeOptions } from "sharp";
+import { PARKS } from "../src/data/parks";
 
 const root = path.resolve(import.meta.dirname, "..");
 const src = (p: string) => path.join(root, "design", p);
@@ -23,6 +24,15 @@ async function webp(from: string, to: string, resize: ResizeOptions, quality: nu
 async function main() {
   for (const slug of ["zion", "glacier", "everglades"]) {
     await webp(`generated/test-1/nbp-${slug}.png`, `public/patches/${slug}.webp`, { height: 720 }, 80);
+  }
+  // The other 60 park patches (Higgsfield, Nano Banana Pro, 2026-11-14): design/generated/patches/{slug}.png.
+  // Only files named after a real park are imported, so a stray file can't become a patch.
+  const slugs = new Set(PARKS.map((park) => park.slug));
+  const generated = existsSync(src("generated/patches")) ? readdirSync(src("generated/patches")) : [];
+  for (const file of generated.sort()) {
+    const slug = path.basename(file, ".png");
+    if (!file.endsWith(".png") || !slugs.has(slug)) continue;
+    await webp(`generated/patches/${file}`, `public/patches/${slug}.webp`, { height: 720 }, 80);
   }
   await webp("generated/support-1/placeholder.png", "public/patches/placeholder.webp", { height: 720 }, 80);
 

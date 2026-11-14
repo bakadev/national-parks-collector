@@ -272,7 +272,8 @@ test.describe("both layouts", () => {
     await page.goto("/");
     await waitForHydration(page);
     await expect(page.locator('path[data-fips="49"]')).toHaveAttribute("data-fill", "art");
-    await expect(page.locator('[data-art-fips="49"] image').first()).toHaveAttribute("href", /\/patches\/zion\.webp$/);
+    // Arches is collected first, so it's Utah's featured art.
+    await expect(page.locator('[data-art-fips="49"] image').first()).toHaveAttribute("href", /\/patches\/arches\.webp$/);
     // The art must actually paint: a loaded image with a real size, not just an attribute.
     const art = page.locator('[data-art-fips="49"] image').first();
     await expect(art).toBeVisible();

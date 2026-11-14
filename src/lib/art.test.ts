@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { buildArtIndex } from "@/lib/art-index";
+import { PARKS } from "@/data/parks";
 import { hasRealArt } from "@/lib/art";
 
 describe("hasRealArt", () => {
-  test("is true only for parks with their own patch art", () => {
-    expect(hasRealArt("zion")).toBe(true);
-    expect(hasRealArt("glacier")).toBe(true);
-    expect(hasRealArt("everglades")).toBe(true);
-    expect(hasRealArt("arches")).toBe(false);
+  test("every one of the 63 parks has its own patch art", () => {
+    const missing = PARKS.filter((park) => !hasRealArt(park.slug)).map((park) => park.slug);
+    expect(missing).toEqual([]);
+  });
+
+  test("is false for slugs that aren't parks", () => {
+    expect(hasRealArt("narnia")).toBe(false);
   });
 
   test("the placeholder is not real art", () => {

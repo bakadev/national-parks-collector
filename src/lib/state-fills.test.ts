@@ -25,19 +25,21 @@ function collection(slugs: string[], at?: Record<string, string>): CollectionDat
 }
 
 describe("stateFills", () => {
-  it("fills Utah with Zion's art, its only park with art, even when Zion was collected last", () => {
-    expect(stateFills(collection(UTAH)).UT).toEqual({ kind: "art", slug: "zion" });
+  it("fills Utah with the art of its earliest-collected park", () => {
+    expect(stateFills(collection(UTAH)).UT).toEqual({ kind: "art", slug: "arches" });
+    const zionFirst = ["zion", ...UTAH.filter((s) => s !== "zion")];
+    expect(stateFills(collection(zionFirst)).UT).toEqual({ kind: "art", slug: "zion" });
   });
 
-  it("Glacier + Yellowstone: Montana gets Glacier's art, Idaho is stitched, Wyoming is not complete", () => {
+  it("Yellowstone then Glacier: Montana and Idaho take Yellowstone's art, Wyoming is not complete", () => {
     const fills = stateFills(collection(["yellowstone", "glacier"]));
-    expect(fills.MT).toEqual({ kind: "art", slug: "glacier" });
-    expect(fills.ID).toEqual({ kind: "stitched" });
+    expect(fills.MT).toEqual({ kind: "art", slug: "yellowstone" });
+    expect(fills.ID).toEqual({ kind: "art", slug: "yellowstone" });
     expect(fills).not.toHaveProperty("WY");
   });
 
-  it("fills Florida with the Everglades", () => {
-    expect(stateFills(collection(FLORIDA)).FL).toEqual({ kind: "art", slug: "everglades" });
+  it("fills Florida with its first-collected park (Biscayne)", () => {
+    expect(stateFills(collection(FLORIDA)).FL).toEqual({ kind: "art", slug: "biscayne" });
   });
 
   it("keeps small states on stitched green (Maine via Acadia)", () => {
@@ -48,10 +50,18 @@ describe("stateFills", () => {
     expect(stateFills(collection(ALASKA)).AK).toEqual({ kind: "stitched" });
   });
 
-  it("stitches both states of a multi-state park with no art (Great Smoky Mountains)", () => {
+  it("fills both states of a multi-state park with its art (Great Smoky Mountains)", () => {
     const fills = stateFills(collection(["great-smoky-mountains"]));
+    expect(fills.TN).toEqual({ kind: "art", slug: "great-smoky-mountains" });
+    expect(fills.NC).toEqual({ kind: "art", slug: "great-smoky-mountains" });
+  });
+
+  it("stitches a large state when none of its parks has art", () => {
+    const noArt = () => false;
+    const fills = stateFills(collection(["great-smoky-mountains", ...UTAH]), noArt);
     expect(fills.TN).toEqual({ kind: "stitched" });
     expect(fills.NC).toEqual({ kind: "stitched" });
+    expect(fills.UT).toEqual({ kind: "stitched" });
   });
 
   it("only lists complete states", () => {

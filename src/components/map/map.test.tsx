@@ -167,13 +167,13 @@ describe("interactive map", () => {
     expect(screen.getAllByRole("option")).toHaveLength(63);
   });
 
-  it("fills Utah with Zion's art when all 5 Utah parks are collected", async () => {
+  it("fills Utah with its first-collected park's art (Arches) when all 5 Utah parks are collected", async () => {
     const { container } = setup(seeded(UTAH));
     const utah = container.querySelector('path[data-fips="49"]');
     await waitFor(() => expect(utah).toHaveAttribute("data-fill", "art"));
     const images = container.querySelectorAll(`[data-art-fips="49"] image`);
     expect(images.length).toBeGreaterThan(0);
-    for (const image of images) expect(image.getAttribute("href")).toMatch(/\/patches\/zion\.webp$/);
+    for (const image of images) expect(image.getAttribute("href")).toMatch(/\/patches\/arches\.webp$/);
     // Colorado isn't complete: plain land, no fill treatment.
     const colorado = container.querySelector('path[data-fips="08"]');
     expect(colorado).not.toHaveAttribute("data-fill");

@@ -1,6 +1,6 @@
 # Art prompts (Higgsfield)
 
-This file records how every image in `design/generated/` was made, plus the ready-to-use prompts for the **60 park patches not yet generated**. Generating them is the owner's task and isn't part of the app build: the app only needs the files dropped into `public/patches/{slug}.webp`.
+This file records how every image in `design/generated/` was made. All 63 park patches now exist (the last 60 were generated 2026-11-14). The originals are local-only in `design/generated/patches/`, and `npm run import:art` converts them to `public/patches/{slug}.webp`. To regenerate a patch, reuse its prompt below.
 
 ## Settings used
 
@@ -37,7 +37,11 @@ The bottom quarter is covered by the app's name band, which is why it must stay 
 | everglades | `test-1/nbp-everglades.png` | vast sawgrass marsh and still water reflecting a low orange sun, a white great egret standing in the shallows, a distant hammock of cypress and palm trees on the horizon (foreground: sawgrass and water) |
 | placeholder | `support-1/placeholder.png` | a generic American wilderness scene with no recognizable landmark: layered forested ridgelines receding into haze, one distant soft mountain, a calm lake in the middle distance, a low sun |
 
-## To generate (60 parks)
+## The other 60 parks (generated 2026-11-14)
+
+All generated with `nano_banana_pro` (4:5, 1k), with the three approved test patches (Zion, Glacier, Everglades) attached as `image_references`. Each prompt was STYLE + "Match the illustration style of the reference images (palette, flat layered shapes, grain) but compose a completely new scene; do not copy their subjects." + (from batch 2 on) "One continuous scene filling the whole frame: no inset panels, no margin, no frame." + SUBJECT + FRAMING. Some subject lines were sharpened a little from the table below, e.g. "a lone free-standing red sandstone arch". Hot Springs needed one retry; it now also says "The building facades are plain and blank: no signs, no nameplates, no lettering anywhere on the buildings." Use the same pattern if any patch is ever regenerated.
+
+Subject lines:
 
 | slug | State | Subject line | Foreground |
 |---|---|---|---|
