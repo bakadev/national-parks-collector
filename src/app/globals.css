@@ -92,6 +92,20 @@
   --sidebar-accent-foreground: #1d2b28;
   --sidebar-border: #e2dbcd;
   --sidebar-ring: #1f4d3a;
+  /* Illustrated map (src/components/map), from design/map-mockup.svg. */
+  --map-water: #dfeae7;
+  --map-inset: #e6efec;
+  --map-inset-border: #b9c9c4;
+  --map-land: #f1e8d4;
+  --map-border: #c9b892;
+  --map-coast: #c9b892;
+  --map-label: #5d665f;
+  --map-pin: #ffffff;
+  --map-pin-stroke: #7d7568;
+  --map-pin-collected-stroke: #ffffff;
+  --map-texture-opacity: 0.55;
+  --map-search: #ffffff;
+  --map-search-border: #d3cbbb;
 }
 
 /* Dark: deep forest/charcoal, cream ink, same sunset orange. */
@@ -131,6 +145,19 @@
   --sidebar-accent-foreground: #f1ece0;
   --sidebar-border: #2d403a;
   --sidebar-ring: #4f9a77;
+  --map-water: #172a2c;
+  --map-inset: #1b3032;
+  --map-inset-border: #2f4645;
+  --map-land: #3a3528;
+  --map-border: #5e5440;
+  --map-coast: #6b5f47;
+  --map-label: #a9b3ab;
+  --map-pin: #f1ece0;
+  --map-pin-stroke: #8f8676;
+  --map-pin-collected-stroke: #f1ece0;
+  --map-texture-opacity: 0.3;
+  --map-search: #1b2a25;
+  --map-search-border: #3b524a;
 }
 
 @layer base {
