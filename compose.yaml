@@ -1,15 +1,19 @@
 # Local development with hot reload: docker compose up --build
+# Host port 3000 busy? NPC_PORT=3100 docker compose up --build
+# .env.local is optional: without it the app runs with no NPS key.
 services:
   web:
     build:
       context: .
       target: dev
     ports:
-      - "3000:3000"
+      - "${NPC_PORT:-3000}:3000"
     volumes:
       - .:/app
       - /app/node_modules
       - /app/.next
-    env_file: .env.local
+    env_file:
+      - path: .env.local
+        required: false
     environment:
       WATCHPACK_POLLING: "true"

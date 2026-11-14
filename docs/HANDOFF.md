@@ -34,7 +34,7 @@ You're picking up a project that was **designed in another session**. The design
 - **Name:** "Parks Collector". The site is **not indexed** (noindex + `robots.txt` disallow) until the owner chooses to share it. The domain and repo visibility are set by the owner at deploy.
 - **Fonts:** Oswald + Inter. **Palette:** see the plan's Global Constraints. Light and dark mode.
 - **Deploy:** follows the owner's VPS guide; see `docs/deployment.md`. Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector`, tags `latest` and the commit SHA) via GitHub Actions on push to `main` (tests and lint first), then SSH to the VPS `docker compose pull && up -d`. Compose file `docker-compose.prod.yml` (container `national-parks-collector-app`, external `proxy` network, no published ports, `/api/health` healthcheck), served at `https://parks.bakadev.cloud` through Nginx Proxy Manager. `NPS_API_KEY` comes from a `.env` on the VPS.
-- Dev also runs in Docker (`compose.yaml` dev target with hot reload). Running natively with `npm run dev` is fine too.
+- Dev also runs in Docker (`compose.yaml` dev target with hot reload; `docker compose up --build`, or `NPC_PORT=3100 docker compose up --build` when host port 3000 is taken; `.env.local` is optional). Running natively with `npm run dev` is fine too.
 
 Where the spec says "left to the builder", the plan has already made the call. Follow the plan.
 

@@ -1,6 +1,6 @@
 # Deploying Parks Collector to parks.bakadev.cloud
 
-This is the step-by-step guide for putting the app on the existing Hostinger VPS, next to `bakadev.cloud` and `katagami.bakadev.cloud`. It follows your VPS guide. Each step is marked **You** (needs your accounts or secrets) or **Claude can do this** (browser steps Claude can do with you signed in and watching; see the last section but one).
+This is the step-by-step guide for putting the app on the existing Hostinger VPS, next to `bakadev.cloud` and `katagami.bakadev.cloud`. It follows your VPS guide. Each step is marked **You** (needs your accounts or secrets) or **Claude can do this** (browser steps Claude can do with you signed in and watching; see "What Claude can do in your browser" below).
 
 The site will be `https://parks.bakadev.cloud`.
 
@@ -37,22 +37,12 @@ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
 docker network ls                 # expect `proxy`
 ls /opt/docker                    # expect portfolio, katagami, etc.
 free -h && df -h /                # headroom (this app is capped at 512 MB)
-cat /root/.docker/config.json 2>/dev/null   # existing ghcr.io login?
+grep -c ghcr.io /root/.docker/config.json 2>/dev/null   # 1+ = an existing ghcr.io login
 ```
 
-## Step 1: first push starts the first deploy (You)
+This counts matches instead of printing the file, because `config.json` can hold registry credentials.
 
-The GitHub repo `bakadev/national-parks-collector` already exists and `origin` is set to `https://github.com/bakadev/national-parks-collector.git`. Nothing has been pushed yet.
-
-**The first `git push -u origin main` triggers the deploy workflow.** So do steps 2 to 5 before it, or accept that the first run's SSH step fails (step 6 explains why, and it is harmless). The workflow runs tests and lint, builds the image, pushes it to GHCR, then SSHes to the server.
-
-```bash
-git push -u origin main
-```
-
-Visibility (public or private) is your call. The app is noindex and `robots.txt` disallows everything either way.
-
-## Step 2: DNS A record (You, or Claude can do this)
+## Step 1: DNS A record (You, or Claude can do this)
 
 Hostinger hPanel -> Domains -> `bakadev.cloud` -> DNS / Nameservers -> Add record:
 
@@ -64,7 +54,7 @@ Check:
 dig +short parks.bakadev.cloud    # expect 72.62.80.77
 ```
 
-## Step 3: GitHub Actions secrets (You)
+## Step 2: GitHub Actions secrets (You)
 
 Repo -> Settings -> Secrets and variables -> Actions -> New repository secret:
 
@@ -84,16 +74,28 @@ ssh-copy-id -i ~/.ssh/national-parks-collector-deploy.pub root@72.62.80.77
 
 Claude will not handle any of these values. Do this step yourself.
 
-## Step 4: first image and the expected SSH failure
+## Step 3: first push, which starts the first workflow run (You)
 
-After the first push (step 1), the `test` job and the build and push steps should pass. The SSH step fails with "No such file or directory" because `/opt/docker/national-parks-collector` does not exist yet. That is expected. All you need from this run is an image in GHCR.
+The GitHub repo `bakadev/national-parks-collector` already exists and `origin` is set to `https://github.com/bakadev/national-parks-collector.git`. Nothing has been pushed yet. Do steps 0 to 2 first.
+
+**The first `git push -u origin main` triggers the deploy workflow.** It runs tests and lint, builds the image, pushes it to GHCR (this creates the package), then SSHes to the server. That last step is expected to fail this time (step 4).
+
+```bash
+git push -u origin main
+```
+
+Repo visibility (public or private) is your call. The app is noindex and `robots.txt` disallows everything either way. Later runs: `workflow_dispatch` only builds and deploys when run from `main`.
+
+## Step 4: the expected first-run SSH failure (You)
+
+Watch the run in the repo's Actions tab. The `test` job and the build and push steps should pass. The "Deploy on VPS via SSH" step then fails with `No such file or directory` (from `cd /opt/docker/national-parks-collector`), because the directory does not exist yet. That is expected and harmless: all you need from this run is an image in GHCR. A different failure is not expected: an authentication error means a bad `VPS_SSH_KEY` (step 2); a failed build or test job is a real problem to fix first.
 
 ## Step 5: let the server pull the image (You, or Claude can do this for the public option)
 
 GHCR packages start private. Pick one:
 
 - **Public:** `https://github.com/users/bakadev/packages/container/package/national-parks-collector` -> Package settings -> Danger Zone -> Change visibility -> Public. (Personal account, so the path says `/users/`.)
-- **Private:** create a classic personal access token with `read:packages` and run `docker login ghcr.io -u <github-username>` on the server. Skip this if step 0 showed a `ghcr.io` login that already has access.
+- **Private:** create a classic personal access token with `read:packages` and run `docker login ghcr.io -u <github-username>` on the server. Skip this if step 0 showed a `ghcr.io` entry that already has access. The package only exists after step 3, so this step cannot come earlier.
 
 ## Step 6: create the stack on the server (You)
 
@@ -166,7 +168,7 @@ curl -s  https://parks.bakadev.cloud/api/health       # {"status":"ok"}
 curl -sI https://parks.bakadev.cloud/parks/zion | head -n 1
 ```
 
-Re-run the workflow (Actions -> Deploy national-parks-collector to VPS -> Run workflow). Every step, including SSH, should now pass. From here every push to `main` deploys.
+Re-run the workflow (Actions -> Deploy national-parks-collector to VPS -> Run workflow, branch `main`). Every step, including SSH, should now pass. From here every push to `main` deploys.
 
 Confirm the neighbours are untouched:
 
@@ -192,11 +194,11 @@ docker compose restart app
 docker compose ps
 ```
 
-Roll back to an earlier commit's image:
+Roll back to an earlier commit's image. The tag is the full 40-character commit SHA (`git rev-parse <commit>`), not the short one:
 
 ```bash
 cd /opt/docker/national-parks-collector
-sed -i 's|ghcr.io/bakadev/national-parks-collector:.*|ghcr.io/bakadev/national-parks-collector:<sha>|' docker-compose.yml
+sed -i 's|ghcr.io/bakadev/national-parks-collector:.*|ghcr.io/bakadev/national-parks-collector:<full-40-char-sha>|' docker-compose.yml
 docker compose pull && docker compose up -d
 # set the tag back to :latest once main is fixed
 ```
@@ -219,12 +221,12 @@ With you signed in and watching, Claude (through the Chrome extension) can add t
 
 ## Outstanding checklist
 
-- [ ] Step 0 checks on the server
-- [ ] DNS A record `parks` -> `72.62.80.77`
-- [ ] GitHub secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
-- [ ] First `git push -u origin main` (starts the workflow)
-- [ ] GHCR package public, or `read:packages` login on the server
-- [ ] `/opt/docker/national-parks-collector/` with `docker-compose.yml` and `.env` (mode 600)
-- [ ] `docker compose up -d` and container `healthy`
-- [ ] NPM proxy host with SSL for `parks.bakadev.cloud`
-- [ ] Verify the site and health endpoint, re-run the workflow, check the neighbours
+- [ ] Step 0: read-only checks on the server
+- [ ] Step 1: DNS A record `parks` -> `72.62.80.77`
+- [ ] Step 2: GitHub secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`
+- [ ] Step 3: first `git push -u origin main` (starts the workflow)
+- [ ] Step 4: confirm the first run failed only at the SSH step
+- [ ] Step 5: GHCR package public, or `read:packages` login on the server
+- [ ] Step 6: `/opt/docker/national-parks-collector/` with `docker-compose.yml` and `.env` (mode 600), `docker compose up -d`, container `healthy`
+- [ ] Step 7: NPM proxy host with SSL for `parks.bakadev.cloud`
+- [ ] Step 8: verify the site and health endpoint, re-run the workflow, check the neighbours
