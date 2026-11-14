@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { Patch } from "@/components/patch";
 import { useCollection } from "@/lib/collection/context";
 import { getPark } from "@/lib/parks";
+import type { Park } from "@/data/parks";
 
 const LIMIT = 8;
 
@@ -15,11 +16,16 @@ export function RecentlyCollected() {
   const recent = useMemo(
     () =>
       Object.entries(data.parks)
-        .map(([slug, { collectedAt }]) => ({ park: getPark(slug), at: Date.parse(collectedAt) }))
-        .filter((e) => e.park !== undefined)
-        .sort((a, b) => b.at - a.at)
+        .map(([slug, { collectedAt }]) => {
+          const at = Date.parse(collectedAt);
+          // An unparsable date counts as the oldest.
+          return { park: getPark(slug), slug, at: Number.isNaN(at) ? -Infinity : at };
+        })
+        .filter((e): e is typeof e & { park: Park } => e.park !== undefined)
+        // Newest first; equal (or both unparsable) dates fall back to slug order.
+        .sort((a, b) => (a.at === b.at ? a.slug.localeCompare(b.slug) : a.at > b.at ? -1 : 1))
         .slice(0, LIMIT)
-        .map((e) => e.park!),
+        .map((e) => e.park),
     [data],
   );
 

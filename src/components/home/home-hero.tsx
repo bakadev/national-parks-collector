@@ -83,8 +83,10 @@ export function HomeHero() {
           src="/art/home-header.webp"
           alt=""
           fill
-          priority
-          sizes="(min-width: 1368px) 1320px, 100vw"
+          preload
+          // Rendered width = the page container: viewport minus its gutters (16px phones, 24px md),
+          // capped at 1320 - 48. The phone banner is width-bound too (art is 2.36:1, banner 2.87:1+).
+          sizes="(min-width: 1368px) 1272px, (min-width: 768px) calc(100vw - 48px), calc(100vw - 32px)"
           className="object-cover object-[60%_center] md:object-center dark:brightness-[0.82] dark:saturate-[0.9]"
         />
         <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(245,242,236,0.95)_0%,rgba(245,242,236,0.88)_34%,rgba(245,242,236,0)_58%)] md:block dark:bg-[linear-gradient(90deg,rgba(20,32,28,0.95)_0%,rgba(20,32,28,0.86)_34%,rgba(20,32,28,0)_58%)]" />

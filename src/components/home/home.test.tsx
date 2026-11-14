@@ -1,11 +1,40 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { HomeMap } from "@/components/home/home-map";
+import { NextMilestone } from "@/components/home/next-milestone";
+import { PARKS } from "@/data/parks";
 import { HomeHero } from "@/components/home/home-hero";
 import { pickNextMilestone } from "@/components/home/next-milestone";
 import { RecentlyCollected } from "@/components/home/recently-collected";
+import { MILESTONES } from "@/lib/milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
+
+vi.mock("canvas-confetti", () => {
+  const fire = Object.assign(vi.fn(), { reset: vi.fn() });
+  const confetti = Object.assign(vi.fn(), { create: vi.fn(() => fire) });
+  return { default: confetti };
+});
+
+function setViewport(desktop: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: desktop && query.includes("min-width: 768px"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
 
 const MOCK14 = [
   "acadia",
@@ -46,6 +75,8 @@ function renderWith(ui: React.ReactNode, slugs: string[] = []) {
 
 afterEach(cleanup);
 
+const ALL = PARKS.map((p) => p.slug);
+
 describe("pickNextMilestone", () => {
   it("picks Mighty 5 for MOCK14", () => {
     expect(pickNextMilestone(mockData(MOCK14))?.id).toBe("m5");
@@ -54,27 +85,155 @@ describe("pickNextMilestone", () => {
   it("picks First park for an empty collection", () => {
     expect(pickNextMilestone(mockData([]))?.id).toBe("first");
   });
+
+  it("is null when all 63 parks are collected", () => {
+    expect(ALL).toHaveLength(63);
+    expect(pickNextMilestone(mockData(ALL))).toBeNull();
+  });
+
+  it("resolves a tie to the earlier milestone in MILESTONES order", () => {
+    // 10 parks incl. 2 of Utah's Mighty 5 (arches, zion): "25 parks" is 10/25 and
+    // "Mighty 5" is 2/5, both 0.4. "25 parks" (q) comes first in MILESTONES.
+    const slugs = [...MOCK14.slice(0, 8), "arches", "zion"];
+    expect(pickNextMilestone(mockData(slugs))?.id).toBe("q");
+    expect(MILESTONES.findIndex((m) => m.id === "q")).toBeLessThan(MILESTONES.findIndex((m) => m.id === "m5"));
+  });
 });
 
+describe("NextMilestone", () => {
+  it("shows a set rule's name, progress and first remaining park", () => {
+    renderWith(<NextMilestone />, MOCK14);
+    const link = screen.getByRole("link");
+    expect(within(link).getByText("Mighty 5 · 4 of 5")).toBeInTheDocument();
+    expect(within(link).getByText("Capitol Reef to go")).toBeInTheDocument();
+    expect(link).toHaveAttribute("href", "/collection");
+  });
+
+  it("shows a count rule as parks to go", () => {
+    renderWith(<NextMilestone />, MOCK14.slice(0, 5));
+    expect(screen.getByText("5 parks to go")).toBeInTheDocument();
+    expect(screen.getByText("10 parks · 5 of 10")).toBeInTheDocument();
+  });
+
+  it("uses the singular for one park to go", () => {
+    renderWith(<NextMilestone />, ALL.slice(0, 24));
+    expect(screen.getByText("25 parks · 24 of 25")).toBeInTheDocument();
+    expect(screen.getByText("1 park to go")).toBeInTheDocument();
+  });
+
+  it("says all milestones are unlocked when there is nothing left", () => {
+    renderWith(<NextMilestone />, ALL);
+    expect(screen.getByText("All milestones unlocked")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+/** The stat tile a label belongs to. */
+function statFor(label: string) {
+  const tile = screen.getByText(label).closest("div");
+  if (!tile) throw new Error(`no stat for ${label}`);
+  return within(tile);
+}
+
 describe("HomeHero", () => {
-  it("shows parks and states counts for MOCK14", () => {
+  it("shows parks and states counts for MOCK14, each in its own stat", () => {
     renderWith(<HomeHero />, MOCK14);
-    expect(screen.getByText("14")).toBeInTheDocument();
-    expect(screen.getByText("/ 63")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("/ 32")).toBeInTheDocument();
+    const parks = statFor("parks collected");
+    expect(parks.getByText("14")).toBeInTheDocument();
+    expect(parks.getByText("/ 63")).toBeInTheDocument();
+    const states = statFor("states completed");
+    expect(states.getByText("4")).toBeInTheDocument();
+    expect(states.getByText("/ 32")).toBeInTheDocument();
+  });
+
+  it("renders the empty state used by the server render", () => {
+    renderWith(<HomeHero />);
+    const parks = statFor("parks collected");
+    expect(parks.getByText("0")).toBeInTheDocument();
+    expect(parks.getByText("/ 63")).toBeInTheDocument();
+    const states = statFor("states completed");
+    expect(states.getByText("0")).toBeInTheDocument();
+    expect(states.getByText("/ 32")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("has an accessible progress bar", () => {
+    renderWith(<HomeHero />, MOCK14);
+    const bar = screen.getByRole("progressbar", { name: "Parks collected" });
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "63");
+    expect(bar).toHaveAttribute("aria-valuenow", "14");
   });
 });
 
 describe("RecentlyCollected", () => {
+  const list = () => within(screen.getByRole("list", { name: "Recently collected" }));
+
   it("puts the newest park (zion) first", () => {
     renderWith(<RecentlyCollected />, MOCK14);
-    const links = within(screen.getByRole("list", { name: "Recently collected" })).getAllByRole("link");
-    expect(links[0]).toHaveAttribute("href", "/parks/zion");
+    expect(list().getAllByRole("link")[0]).toHaveAttribute("href", "/parks/zion");
+  });
+
+  it("shows at most 8 patches, newest first, each linking to its park", () => {
+    renderWith(<RecentlyCollected />, MOCK14);
+    const hrefs = list()
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(MOCK14.slice(-8).reverse().map((slug) => `/parks/${slug}`));
+  });
+
+  it("links to the full collection", () => {
+    renderWith(<RecentlyCollected />, MOCK14);
+    expect(screen.getByRole("link", { name: "See all patches →" })).toHaveAttribute("href", "/collection");
+  });
+
+  it("breaks equal timestamps by slug", () => {
+    const same = new Date(Date.UTC(2026, 5, 1));
+    const store = new LocalStorageStore(null);
+    for (const slug of ["zion", "arches", "yosemite"]) store.setCollected(slug, true, same);
+    render(
+      <CollectionProvider store={store}>
+        <RecentlyCollected />
+      </CollectionProvider>,
+    );
+    expect(
+      list()
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href")),
+    ).toEqual(["/parks/arches", "/parks/yosemite", "/parks/zion"]);
   });
 
   it("shows the empty state for an empty collection", () => {
     renderWith(<RecentlyCollected />);
     expect(screen.getByText("Collect your first park from the map or search.")).toBeInTheDocument();
+  });
+});
+
+describe("HomeMap", () => {
+  beforeEach(() => {
+    setViewport(true);
+    // jsdom gaps used by cmdk.
+    Element.prototype.scrollIntoView ??= () => {};
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+
+  it("picking a park in the search opens its card on the map", async () => {
+    const user = userEvent.setup();
+    render(
+      <CollectionProvider store={seeded([])}>
+        <CelebrationProvider>
+          <HomeMap />
+        </CelebrationProvider>
+      </CollectionProvider>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.type(screen.getByRole("combobox", { name: "Find a park" }), "arches");
+    await user.click(screen.getByRole("option", { name: /Arches/ }));
+    const card = await screen.findByRole("dialog", { name: "Arches National Park" });
+    expect(within(card).getByRole("button", { name: "Collect" })).toBeInTheDocument();
   });
 });
