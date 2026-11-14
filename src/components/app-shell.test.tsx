@@ -19,7 +19,8 @@ vi.mock("next/font/google", () => ({
 import { AppHeader } from "@/components/app-header";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import robots from "@/app/robots";
-import { metadata } from "@/app/layout";
+import RootLayout, { metadata } from "@/app/layout";
+import { renderToStaticMarkup } from "react-dom/server";
 
 function renderShell() {
   const header = render(<AppHeader />).container;
@@ -98,5 +99,18 @@ describe("app shell", () => {
     const rules = robots().rules;
     expect(Array.isArray(rules) ? rules[0] : rules).toMatchObject({ userAgent: "*", disallow: "/" });
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
+});
+
+describe("skip links", () => {
+  afterEach(cleanup);
+
+  test("the layout's first focusable link skips to the main content", () => {
+    const html = renderToStaticMarkup(<RootLayout params={Promise.resolve({})}>x</RootLayout>);
+    const skip = html.indexOf('href="#content"');
+    expect(skip).toBeGreaterThan(-1);
+    expect(html).toContain('id="content"');
+    expect(skip).toBeLessThan(html.indexOf("<header"));
+    expect(skip).toBeLessThan(html.indexOf("<main"));
   });
 });

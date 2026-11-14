@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getParkAlerts, getParkDetails } from "@/lib/nps/client";
+import { NPS_TIMEOUT_MS, getParkAlerts, getParkDetails } from "@/lib/nps/client";
 
 vi.mock("server-only", () => ({}));
 
@@ -209,5 +209,63 @@ describe("getParkAlerts", () => {
     expect(
       await getParkAlerts("seki", { apiKey: "test-key", fetchImpl }),
     ).toBeNull();
+  });
+});
+
+describe("timeout", () => {
+  it("allows NPS 90 seconds to answer", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    await getParkDetails("seki", { apiKey: "k", fetchImpl: fakeFetch(jsonResponse({ data: [PARK] })) });
+    expect(NPS_TIMEOUT_MS).toBe(90_000);
+    expect(spy).toHaveBeenCalledWith(90_000);
+  });
+});
+
+describe("NPS_DEBUG logging", () => {
+  it("logs nothing by default", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await getParkDetails("seki", { apiKey: "secret-key", fetchImpl: fakeFetch(jsonResponse({ data: [PARK] })) });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("logs one line per call with endpoint, park code, status and time, and never the key", async () => {
+    vi.stubEnv("NPS_DEBUG", "1");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await getParkDetails("SEKI", { apiKey: "secret-key", fetchImpl: fakeFetch(jsonResponse({ data: [PARK] })) });
+    await getParkAlerts("seki", { apiKey: "secret-key", fetchImpl: fakeFetch(jsonResponse({}, 503)) });
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls[0][0]).toMatch(/^\[nps\] parks seki 200 \d+ms$/);
+    expect(log.mock.calls[1][0]).toMatch(/^\[nps\] alerts seki 503 \d+ms$/);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-key");
+  });
+
+  it("logs timeout and error outcomes", async () => {
+    vi.stubEnv("NPS_DEBUG", "1");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const timeout = Object.assign(new Error("t"), { name: "TimeoutError" });
+    await getParkDetails("seki", { apiKey: "k", fetchImpl: fakeFetch(timeout) });
+    await getParkDetails("seki", { apiKey: "k", fetchImpl: fakeFetch(new Error("boom")) });
+    expect(log.mock.calls[0][0]).toMatch(/ timeout \d+ms$/);
+    expect(log.mock.calls[1][0]).toMatch(/ error \d+ms$/);
+  });
+});
+
+describe("text normalisation", () => {
+  it("strips tags and decodes entities in displayed fields, not in URLs", async () => {
+    const dirty = {
+      ...PARK,
+      fullName: "Sequoia &amp; Kings Canyon",
+      description: "Giant <b>trees</b>.",
+      activities: [{ id: "1", name: "Rock &amp; Roll" }],
+    };
+    const d = await getParkDetails("seki", { apiKey: "k", fetchImpl: fakeFetch(jsonResponse({ data: [dirty] })) });
+    expect(d?.fullName).toBe("Sequoia & Kings Canyon");
+    expect(d?.description).toBe("Giant trees.");
+    expect(d?.activities).toEqual(["Rock & Roll"]);
+    const a = await getParkAlerts("seki", {
+      apiKey: "k",
+      fetchImpl: fakeFetch(jsonResponse({ data: [{ ...ALERT, title: "<i>Closed</i> &lt;now&gt;" }] })),
+    });
+    expect(a?.[0].title).toBe("Closed <now>");
   });
 });

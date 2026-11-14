@@ -11,9 +11,10 @@ import { PARKS } from "@/data/parks";
 import { getPark } from "@/lib/parks";
 
 export const dynamicParams = false;
-// Matches the alerts fetch (1h). Also covers builds where no fetch ran (no key) or one failed,
-// so a page baked with the "unavailable" note still regenerates once the API answers.
-export const revalidate = 3600;
+// CI builds without the NPS key, so every page is prerendered with the "unavailable" note and
+// stays that way for one revalidate period after each deploy. Keep that window short.
+// NPS calls stay bounded by the fetch-level cache (1h alerts, 24h details), and failed fetches are not cached.
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return PARKS.map((p) => ({ slug: p.slug }));

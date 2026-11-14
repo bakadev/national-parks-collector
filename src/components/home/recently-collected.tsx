@@ -30,7 +30,7 @@ export function RecentlyCollected() {
   );
 
   return (
-    <section aria-labelledby="recent-title" className="flex flex-col gap-3.5 max-md:mt-4 md:gap-[18px]">
+    <section id="recently-collected" tabIndex={-1} aria-labelledby="recent-title" className="flex flex-col gap-3.5 outline-none max-md:mt-4 md:gap-[18px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="recent-title" className="font-display text-[22px] font-semibold tracking-[0.02em] md:text-[26px]">
           Recently collected

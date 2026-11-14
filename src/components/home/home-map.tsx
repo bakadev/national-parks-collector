@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { MapLegend } from "@/components/map/map-legend";
 import { ParkSearch } from "@/components/map/park-search";
+import { SkipLink } from "@/components/skip-link";
 import { USMap } from "@/components/map/us-map";
 
 /** Search, legend and map. A search pick opens that park's card on the map. */
@@ -23,6 +24,7 @@ export function HomeMap() {
 
   return (
     <section aria-label="Map" className="flex flex-col gap-3.5">
+      <SkipLink href="#recently-collected">Skip the map</SkipLink>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <ParkSearch onPick={pick} className="md:max-w-[420px] md:flex-[0_1_420px]" />
         <MapLegend className="max-md:hidden" />

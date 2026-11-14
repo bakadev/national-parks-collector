@@ -226,14 +226,11 @@ describe("collection page", () => {
       expect(replace.mock.calls[1][0]).toBe("/collection?group=region");
     });
 
-    it("selecting A–Z / All when already selected leaves the URL free of group and show", async () => {
+    it("selecting A–Z / All when already selected does not navigate", async () => {
       const { user } = renderPage();
       await user.click(screen.getByRole("button", { name: "A–Z" }));
       await user.click(screen.getByRole("button", { name: /^All ?63$/ }));
-      for (const [url] of replace.mock.calls) {
-        expect(url).not.toContain("group");
-        expect(url).not.toContain("show");
-      }
+      expect(replace).not.toHaveBeenCalled();
     });
 
     it("preserves other query params", async () => {

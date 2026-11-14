@@ -4,7 +4,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import Link from "next/link";
 import { useCollectAction } from "@/components/celebration/celebration-context";
 import { Patch } from "@/components/patch";
-import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Popover } from "@/components/ui/popover";
 import { STATE_NAMES } from "@/data/states";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
@@ -32,20 +32,22 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
   if (!park) return null;
   const collected = isCollected(slug);
   const sheet = variant === "sheet";
+  // In the sheet the park name is the drawer's accessible title; the popover is labelled by its container.
+  const NameTag = sheet ? DrawerTitle : "p";
 
   return (
     <div className={cn("flex flex-col", sheet ? "gap-4" : "gap-3.5")}>
       <div className={cn("flex items-center", sheet ? "gap-4" : "gap-3.5")}>
         <Patch slug={park.slug} name={park.name} collected={collected} size="sm" />
         <div className="flex min-w-0 flex-col gap-1">
-          <p
+          <NameTag
             className={cn(
-              "font-display font-semibold",
+              "m-0 font-display font-semibold text-foreground",
               sheet ? "text-[22px] leading-[1.1]" : "text-xl leading-tight tracking-[0.02em]",
             )}
           >
             {park.name} National Park
-          </p>
+          </NameTag>
           <p className="text-sm text-muted-foreground">{parkSubtitle(park.states, park.established)}</p>
         </div>
       </div>
@@ -139,13 +141,15 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
   return (
     <Drawer open={open} onOpenChange={(next) => onOpenChange(next)}>
       <DrawerContent
-        aria-label={label}
         finalFocus={finalFocus}
         className="rounded-t-[22px]! border-t-0! bg-card shadow-(--shadow-map-sheet)"
       >
         <div className="flex flex-col gap-4 px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))]">
           <div aria-hidden className="h-[5px] w-10 self-center rounded-full bg-(--map-search-border)" />
           <ParkCardContent slug={park.slug} variant="sheet" onBeforeCollect={beforeCollect} />
+          <DrawerClose className="relative -mt-1 min-h-9 cursor-pointer self-center rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
+            Close
+          </DrawerClose>
         </div>
       </DrawerContent>
     </Drawer>

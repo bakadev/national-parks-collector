@@ -35,9 +35,12 @@ export function NextMilestone({ className }: { className?: string }) {
   const progress = milestoneProgress(milestone, data);
   const { got, of, remaining } = progress;
   const left = of - got;
+  const first = getPark(remaining[0])?.name ?? remaining[0];
   const toGo =
     milestone.rule.kind === "set"
-      ? `${getPark(remaining[0])?.name ?? remaining[0]} to go`
+      ? remaining.length === 1
+        ? `${first} to go`
+        : `${first} + ${remaining.length - 1} more to go`
       : `${left} ${left === 1 ? "park" : "parks"} to go`;
 
   return (

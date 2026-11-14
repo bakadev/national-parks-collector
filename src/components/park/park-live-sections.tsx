@@ -3,7 +3,7 @@ import type { Park } from "@/data/parks";
 import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
 import { cn } from "@/lib/utils";
 import { loadParkAlerts, loadParkDetails } from "./nps-loaders";
-import { isNpsUrl } from "./park-links";
+import { isNpsLink, isNpsUrl } from "./park-links";
 
 const UNAVAILABLE = "Live park info is unavailable right now. Your collection is unaffected.";
 const WARNING_CATEGORIES = new Set(["Park Closure", "Danger"]);
@@ -23,8 +23,6 @@ function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-const isHttp = (url: string) => /^https?:\/\//.test(url);
-
 /**
  * Live NPS info: alerts, About + photos, and the visit sidebar. Details and alerts fail
  * independently; without details a quiet note stands in for About and the sidebar.
@@ -38,17 +36,19 @@ export async function ParkLiveSections({ park }: { park: Park }) {
   return (
     <div className="flex flex-col gap-[22px] md:gap-8">
       {alerts && alerts.length > 0 && <Alerts alerts={alerts} />}
-      {details ? (
-        <Details details={details} parkName={park.name} />
-      ) : (
-        <p
-          role="status"
-          className="rounded-[14px] border border-dashed border-(--park-note-border) bg-(--park-surface) px-5 py-[18px] text-[15px] text-muted-foreground"
-        >
-          {UNAVAILABLE}
-        </p>
-      )}
+      {details ? <Details details={details} parkName={park.name} /> : <Unavailable />}
     </div>
+  );
+}
+
+function Unavailable() {
+  return (
+    <p
+      role="status"
+      className="rounded-[14px] border border-dashed border-(--park-note-border) bg-(--park-surface) px-5 py-[18px] text-[15px] text-muted-foreground"
+    >
+      {UNAVAILABLE}
+    </p>
   );
 }
 
@@ -115,7 +115,7 @@ function AlertItem({ alert }: { alert: NpsAlert }) {
             {alert.description}
           </p>
         )}
-        {isHttp(alert.url) && (
+        {isNpsLink(alert.url) && (
           <a href={alert.url} target="_blank" rel="noopener noreferrer" className={cn(linkClass, "mt-1")}>
             More info ↗
           </a>
@@ -129,12 +129,13 @@ function Details({ details, parkName }: { details: NpsParkDetails; parkName: str
   const about = paragraphs(details.description);
   const images = details.images.filter((img) => isNpsUrl(img.url)).slice(0, MAX_IMAGES);
   const hours = details.operatingHours.find((h) => h.description.trim())?.description.trim();
-  const fee = details.entranceFees[0];
+  const fee = details.entranceFees.find((f) => f.cost.trim() || f.title.trim());
   const activities = details.activities.slice(0, MAX_ACTIVITIES);
   const showAbout = about.length > 0 || images.length > 0;
   const showVisit = Boolean(hours || fee || activities.length > 0);
 
-  if (!showAbout && !showVisit) return null;
+  // Present but empty: say so, the same as when there are no details at all.
+  if (!showAbout && !showVisit) return <Unavailable />;
 
   return (
     <div className="flex flex-col gap-[22px] md:flex-row md:flex-wrap md:gap-6">
@@ -192,8 +193,7 @@ function Details({ details, parkName }: { details: NpsParkDetails; parkName: str
             <div className="flex flex-col gap-1">
               <h3 className={labelClass}>Entrance fee</h3>
               <p className="text-[15px] leading-normal">
-                ${fee.cost}
-                {fee.title && ` · ${fee.title}`}
+                {[fee.cost.trim() && `$${fee.cost.trim()}`, fee.title.trim()].filter(Boolean).join(" · ")}
               </p>
             </div>
           )}

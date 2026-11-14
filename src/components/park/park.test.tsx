@@ -130,6 +130,39 @@ describe("park page", () => {
     expect(more).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("renders no More info link unless the URL is https on nps.gov", async () => {
+    details.mockResolvedValue(ZION_DETAILS);
+    for (const url of ["javascript:alert(1)", "http://www.nps.gov/zion/", "https://example.com/zion", "https://www.nps.gov.evil.test/"]) {
+      alerts.mockResolvedValue([{ ...CLOSURE, url }]);
+      const { unmount } = await renderLive("zion");
+      expect(screen.getByText("Kolob Canyons Road closed")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /More info/ })).not.toBeInTheDocument();
+      unmount();
+    }
+    alerts.mockResolvedValue([{ ...CLOSURE, url: "https://home.nps.gov/zion/alert" }]);
+    await renderLive("zion");
+    expect(screen.getByRole("link", { name: /More info/ })).toHaveAttribute("href", "https://home.nps.gov/zion/alert");
+  });
+
+  it("shows the entrance fee title alone when the cost is empty, and no row when both are empty", async () => {
+    alerts.mockResolvedValue([]);
+    details.mockResolvedValue({ ...ZION_DETAILS, entranceFees: [{ cost: "", title: "Free entry", description: "" }] });
+    const { unmount } = await renderLive("zion");
+    expect(screen.getByText("Free entry")).toBeInTheDocument();
+    expect(screen.queryByText(/^\$/)).not.toBeInTheDocument();
+    unmount();
+    details.mockResolvedValue({ ...ZION_DETAILS, entranceFees: [{ cost: "", title: "", description: "x" }] });
+    await renderLive("zion");
+    expect(screen.queryByText("Entrance fee")).not.toBeInTheDocument();
+  });
+
+  it("shows the unavailable note when details exist but every displayed field is empty", async () => {
+    alerts.mockResolvedValue([]);
+    details.mockResolvedValue({ fullName: "", description: "", url: "", images: [], operatingHours: [], entranceFees: [], activities: [] });
+    await renderLive("zion");
+    expect(screen.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeInTheDocument();
+  });
+
   it("shows alerts while details are null", async () => {
     details.mockResolvedValue(null);
     alerts.mockResolvedValue([CLOSURE]);

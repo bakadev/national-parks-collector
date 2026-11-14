@@ -234,6 +234,15 @@ describe("interactive map", () => {
     expect(document.querySelector('[data-slot="popover-content"]')).toBeNull();
     expect(within(sheet).getByRole("button", { name: "Collect" })).toBeInTheDocument();
   });
+
+  it("the phone sheet has a Close button that dismisses it", async () => {
+    setViewport(false);
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Zion National Park, not yet collected" }));
+    const sheet = await screen.findByRole("dialog", { name: "Zion National Park" });
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Zion National Park" })).toBeNull());
+  });
 });
 
 describe("map legend", () => {

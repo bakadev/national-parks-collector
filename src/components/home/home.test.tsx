@@ -109,6 +109,23 @@ describe("NextMilestone", () => {
     expect(link).toHaveAttribute("href", "/collection");
   });
 
+  it("names the park when exactly one remains in a set", () => {
+    renderWith(<NextMilestone />, ["arches", "bryce-canyon", "canyonlands", "capitol-reef"]);
+    expect(screen.getByText("Zion to go")).toBeInTheDocument();
+  });
+
+  it("says how many more when two parks remain in a set", () => {
+    renderWith(<NextMilestone />, ["arches", "bryce-canyon", "canyonlands"]);
+    expect(screen.getByText("Mighty 5 · 3 of 5")).toBeInTheDocument();
+    expect(screen.getByText("Capitol Reef + 1 more to go")).toBeInTheDocument();
+  });
+
+  it("says how many more when four parks remain in a set", () => {
+    renderWith(<NextMilestone />, ["zion"]);
+    expect(screen.getByText("Mighty 5 · 1 of 5")).toBeInTheDocument();
+    expect(screen.getByText("Arches + 3 more to go")).toBeInTheDocument();
+  });
+
   it("shows a count rule as parks to go", () => {
     renderWith(<NextMilestone />, MOCK14.slice(0, 5));
     expect(screen.getByText("5 parks to go")).toBeInTheDocument();
@@ -235,5 +252,26 @@ describe("HomeMap", () => {
     await user.click(screen.getByRole("option", { name: /Arches/ }));
     const card = await screen.findByRole("dialog", { name: "Arches National Park" });
     expect(within(card).getByRole("button", { name: "Collect" })).toBeInTheDocument();
+  });
+});
+
+describe("home skip link", () => {
+  afterEach(cleanup);
+
+  it("Skip the map comes before the map and targets the Recently collected section", () => {
+    setViewport(true);
+    const { container } = render(
+      <CollectionProvider store={new LocalStorageStore(null)}>
+        <CelebrationProvider>
+          <HomeMap />
+          <RecentlyCollected />
+        </CelebrationProvider>
+      </CollectionProvider>,
+    );
+    const skip = screen.getByRole("link", { name: "Skip the map" });
+    expect(skip).toHaveAttribute("href", "#recently-collected");
+    expect(container.querySelector("#recently-collected")).toBe(screen.getByRole("region", { name: "Recently collected" }));
+    const focusable = container.querySelectorAll("a[href], button, input");
+    expect(focusable[0]).toBe(skip);
   });
 });
