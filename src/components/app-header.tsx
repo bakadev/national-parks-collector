@@ -68,7 +68,7 @@ export function AppHeader() {
       <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-4 py-3.5 md:px-6">
         <Link
           href="/"
-          className={cn("-m-1 flex items-center gap-2 rounded-lg p-1 text-foreground md:gap-2.5", focusRing)}
+          className={cn("-m-1 flex min-h-11 items-center gap-2 rounded-lg p-1 text-foreground md:gap-2.5", focusRing)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
           <img src="/brand/mark.svg" alt="" width={34} height={34} className="size-7 md:size-[34px]" />
