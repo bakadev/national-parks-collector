@@ -33,7 +33,8 @@ export function CollectionProvider({
 }) {
   // Created once; the lazy initializer is safe during SSR (storage falls back to memory).
   const [fallback] = useState(() => (provided ? null : new LocalStorageStore()));
-  const store = provided ?? fallback ?? EMPTY_STORE;
+  const store = provided ?? fallback;
+  if (!store) throw new Error("CollectionProvider: no store (the fallback store is always created when none is provided)");
 
   // Wrapped so stores with prototype methods keep their `this`.
   const subscribe = useCallback((l: () => void) => store.subscribe(l), [store]);
@@ -53,12 +54,6 @@ export function CollectionProvider({
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;
 }
-
-const EMPTY_STORE: CollectionStore = {
-  getSnapshot: getServerSnapshot,
-  subscribe: () => () => {},
-  setCollected: () => {},
-};
 
 export function useCollection(): CollectionValue {
   const ctx = useContext(CollectionContext);

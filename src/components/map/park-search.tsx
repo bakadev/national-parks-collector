@@ -7,7 +7,7 @@ import { useCollection } from "@/lib/collection/context";
 import { Patch } from "@/components/patch";
 import { CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { PARKS, type Park } from "@/data/parks";
-import { STATE_NAMES } from "@/data/states";
+import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
 
 /** Lower-case, strip diacritics, ʻokina and punctuation: "Wrangell–St. Elias" → "wrangell st elias". */
@@ -21,13 +21,12 @@ export function normalize(text: string): string {
     .trim();
 }
 
-const stateNames = (park: Park) => park.states.map((s) => STATE_NAMES[s] ?? s);
 
 const INDEX = PARKS.map((park) => ({
   park,
   name: normalize(park.name),
   // Space-led, so each query word must start a word: "ut" finds Utah, not "Mount".
-  words: ` ${normalize([park.name, ...stateNames(park), ...park.states].join(" "))}`,
+  words: ` ${normalize([park.name, stateNamesOf(park, " "), ...park.states].join(" "))}`,
 }));
 
 /** Words every park shares, so "zion national park" still finds Zion. */
@@ -128,7 +127,7 @@ export function ParkSearch({ onPick, className }: ParkSearchProps) {
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-medium text-foreground">{park.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{stateNames(park).join(", ")}</span>
+                <span className="truncate text-xs text-muted-foreground">{stateNamesOf(park)}</span>
               </span>
             </CommandItem>
           ))}

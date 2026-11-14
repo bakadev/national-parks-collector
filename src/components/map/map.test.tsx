@@ -78,7 +78,7 @@ function setup(store: CollectionStore = seeded()) {
 /** The map's own markup (the search box above it has an input placeholder). */
 const mapHtml = () => screen.getByRole("group", { name: "Map of the 63 national parks" }).innerHTML;
 
-const PIN_LABEL = /National Park, (collected|not yet collected)$/;
+const PIN_LABEL = /National Park( of American Samoa)?, (collected|not yet collected)$/;
 
 describe("interactive map", () => {
   beforeEach(() => {
@@ -98,6 +98,12 @@ describe("interactive map", () => {
     expect(screen.getAllByRole("button", { name: PIN_LABEL })).toHaveLength(63);
   });
 
+  it("uses the official name for American Samoa", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "National Park of American Samoa, not yet collected" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /American Samoa National Park/ })).toBeNull();
+  });
+
   it("clicking the Zion pin opens its card, and Collect marks the pin collected", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Zion National Park, not yet collected" }));
@@ -107,7 +113,7 @@ describe("interactive map", () => {
     expect(card).toHaveAttribute("data-slot", "popover-content");
     expect(document.querySelector('[data-slot="drawer-popup"]')).toBeNull();
     expect(within(card).getByText("Zion National Park")).toBeInTheDocument();
-    await user.click(within(card).getByRole("button", { name: "Collect" }));
+    await user.click(within(card).getByRole("button", { name: "Collect Zion" }));
 
     // The card closes and the celebration has the stage to itself.
     expect(await screen.findByRole("heading", { level: 2, name: "Zion National Park" })).toBeInTheDocument();
@@ -127,7 +133,7 @@ describe("interactive map", () => {
 
     await user.click(screen.getByRole("option", { name: /Arches/ }));
     const card = await screen.findByRole("dialog", { name: "Arches National Park" });
-    expect(within(card).getByRole("button", { name: "Collect" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Collect Arches" })).toBeInTheDocument();
   });
 
   it("search ignores case, diacritics and punctuation", async () => {
@@ -232,7 +238,7 @@ describe("interactive map", () => {
     const sheet = await screen.findByRole("dialog", { name: "Zion National Park" });
     expect(sheet).toHaveAttribute("data-slot", "drawer-popup");
     expect(document.querySelector('[data-slot="popover-content"]')).toBeNull();
-    expect(within(sheet).getByRole("button", { name: "Collect" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Collect Zion" })).toBeInTheDocument();
   });
 
   it("the phone sheet has a Close button that dismisses it", async () => {

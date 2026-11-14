@@ -7,8 +7,8 @@ export type Show = "all" | "collected" | "not";
 
 export type ParkSection = { title: string | null; progress: string | null; parks: Park[] };
 
-export const GROUP_BYS: readonly GroupBy[] = ["az", "region", "recent"];
-export const SHOWS: readonly Show[] = ["all", "collected", "not"];
+const GROUP_BYS: readonly GroupBy[] = ["az", "region", "recent"];
+const SHOWS: readonly Show[] = ["all", "collected", "not"];
 
 /** Query values outside the known set fall back to the defaults (az / all). */
 export const parseGroupBy = (value: string | null): GroupBy =>

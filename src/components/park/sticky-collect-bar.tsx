@@ -1,8 +1,7 @@
 "use client";
 
-import { useCollectAction } from "@/components/celebration/celebration-context";
+import { CollectToggle } from "@/components/collect-toggle";
 import type { Park } from "@/data/parks";
-import { cn } from "@/lib/utils";
 import { NpsLink } from "./nps-link";
 import { npsHref } from "./park-links";
 
@@ -16,24 +15,9 @@ type StickyCollectBarProps = {
  * (whose height is 66px plus max(18px, safe-area inset)).
  */
 export function StickyCollectBar({ park, npsUrl }: StickyCollectBarProps) {
-  const { toggle, isCollected } = useCollectAction();
-  const collected = isCollected(park.slug);
-
   return (
     <div className="fixed inset-x-0 bottom-[calc(66px+max(18px,env(safe-area-inset-bottom)))] z-30 flex gap-2.5 border-t border-border bg-card px-4 py-3 md:hidden">
-      <button
-        type="button"
-        aria-pressed={collected}
-        onClick={() => toggle(park.slug)}
-        className={cn(
-          "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-full text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          collected
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : "border-2 border-primary bg-(--map-card-button) text-primary hover:bg-accent",
-        )}
-      >
-        {collected ? "✓ Collected" : "Collect"} <span className="sr-only">{park.name}</span>
-      </button>
+      <CollectToggle slug={park.slug} name={park.name} className="flex-1" />
       <NpsLink
         fallback={npsHref(park)}
         href={npsUrl}

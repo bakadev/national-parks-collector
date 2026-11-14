@@ -1,10 +1,12 @@
 "use client";
 
 import { useCollectAction } from "@/components/celebration/celebration-context";
+import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
 import type { Park } from "@/data/parks";
 import { REGIONS, type RegionId } from "@/data/regions";
-import { STATE_NAMES } from "@/data/states";
+import { parkFullName } from "@/lib/parks";
+import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
 import { NpsLink } from "./nps-link";
 import { mapsHref, npsHref } from "./park-links";
@@ -24,10 +26,6 @@ const REGION_SHORT: Record<RegionId, string> = {
 const linkClass =
   "inline-flex min-h-11 items-center rounded-md px-1.5 text-sm font-semibold text-primary outline-none hover:text-primary/80 focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function stateLine(states: readonly string[]): string {
-  return states.map((s) => STATE_NAMES[s] ?? s).join(" · ");
-}
-
 type ParkHeaderProps = {
   park: Park;
   /** The NPS details URL once the server has it (see `NpsLink`). */
@@ -39,7 +37,7 @@ type ParkHeaderProps = {
  * and links. Phones: the centred patch header and the 3-stat row (Collect lives in the sticky bar).
  */
 export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
-  const { toggle, isCollected } = useCollectAction();
+  const { isCollected } = useCollectAction();
   const collected = isCollected(park.slug);
   const region = REGIONS.find((r) => r.id === park.region)?.label ?? park.region;
   const acres = park.acres.toLocaleString("en-US");
@@ -47,7 +45,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
   return (
     <>
       <section
-        aria-label={`${park.name} National Park`}
+        aria-label={parkFullName(park)}
         className="flex flex-col items-center gap-3.5 text-center md:flex-row md:flex-wrap md:gap-9 md:rounded-[20px] md:border md:border-border md:bg-(--park-surface) md:p-8 md:text-left"
       >
         {/* Phones show the xl patch at 150×180, the board's size. */}
@@ -62,10 +60,10 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
         </div>
         <div className="flex min-w-0 flex-col items-center gap-1 md:flex-[1_1_320px] md:items-start md:gap-3.5">
           <h1 className="font-display text-[30px] leading-[1.1] font-semibold text-balance md:text-[52px] md:leading-[1.02] md:tracking-[0.01em]">
-            {park.name} National Park
+            {parkFullName(park)}
           </h1>
           <p className="text-[15px] text-muted-foreground md:order-first md:text-[13px] md:font-semibold md:tracking-[0.12em] md:text-accent-text md:uppercase">
-            {stateLine(park.states)}
+            {stateNamesOf(park, " · ")}
           </p>
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-[15px] text-muted-foreground max-md:hidden">
             <span>Established {park.established}</span>
@@ -75,19 +73,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
             <span>{region}</span>
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 md:pt-1.5">
-            <button
-              type="button"
-              aria-pressed={collected}
-              onClick={() => toggle(park.slug)}
-              className={cn(
-                "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full px-[22px] text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:hidden",
-                collected
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "border-2 border-primary bg-(--map-card-button) text-primary hover:bg-accent",
-              )}
-            >
-              {collected ? "✓ Collected" : "Collect"} <span className="sr-only">{park.name}</span>
-            </button>
+            <CollectToggle slug={park.slug} name={park.name} className="px-[22px] max-md:hidden" />
             <NpsLink fallback={npsHref(park)} href={npsUrl} className={cn(linkClass, "max-md:hidden")}>
               nps.gov ↗
             </NpsLink>

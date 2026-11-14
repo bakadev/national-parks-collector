@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { Park } from "@/data/parks";
 import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
 import { cn } from "@/lib/utils";
+import { parkFullName } from "@/lib/parks";
 import { loadParkAlerts, loadParkDetails } from "./nps-loaders";
 import { isNpsLink, isNpsUrl } from "./park-links";
 
@@ -36,7 +37,7 @@ export async function ParkLiveSections({ park }: { park: Park }) {
   return (
     <div className="flex flex-col gap-[22px] md:gap-8">
       {alerts && alerts.length > 0 && <Alerts alerts={alerts} />}
-      {details ? <Details details={details} parkName={park.name} /> : <Unavailable />}
+      {details ? <Details details={details} parkName={parkFullName(park)} /> : <Unavailable />}
     </div>
   );
 }
@@ -157,7 +158,7 @@ function Details({ details, parkName }: { details: NpsParkDetails; parkName: str
                     <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
                       <Image
                         src={img.url}
-                        alt={img.altText || img.title || `${parkName} National Park`}
+                        alt={img.altText || img.title || parkName}
                         fill
                         sizes="(min-width: 1120px) 230px, (min-width: 768px) 22vw, 33vw"
                         className="object-cover"

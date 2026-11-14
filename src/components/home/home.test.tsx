@@ -251,7 +251,7 @@ describe("HomeMap", () => {
     await user.type(screen.getByRole("combobox", { name: "Find a park" }), "arches");
     await user.click(screen.getByRole("option", { name: /Arches/ }));
     const card = await screen.findByRole("dialog", { name: "Arches National Park" });
-    expect(within(card).getByRole("button", { name: "Collect" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Collect Arches" })).toBeInTheDocument();
   });
 });
 

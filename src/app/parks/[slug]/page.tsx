@@ -8,7 +8,7 @@ import { npsHref } from "@/components/park/park-links";
 import { ParkLiveSections, ParkLiveSkeleton } from "@/components/park/park-live-sections";
 import { StickyCollectBar } from "@/components/park/sticky-collect-bar";
 import { PARKS } from "@/data/parks";
-import { getPark } from "@/lib/parks";
+import { getPark, parkFullName } from "@/lib/parks";
 
 export const dynamicParams = false;
 // CI builds without the NPS key, so every page is prerendered with the "unavailable" note and
@@ -23,7 +23,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/parks/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const park = getPark(slug);
-  return park ? { title: `${park.name} National Park` } : {};
+  return park ? { title: parkFullName(park) } : {};
 }
 
 export default async function ParkPage({ params }: PageProps<"/parks/[slug]">) {

@@ -2,7 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-const QUERY = "(min-width: 768px)";
+/** The `md` breakpoint and up. */
+export const DESKTOP_QUERY = "(min-width: 768px)";
+const QUERY = DESKTOP_QUERY;
 
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(QUERY);

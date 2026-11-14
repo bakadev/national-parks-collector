@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completedStates, newlyCompletedStates } from "@/lib/states";
+import { completedStates, newlyCompletedStates, stateNamesOf } from "@/lib/states";
 
 const MOCK14 = [
   "acadia",
@@ -45,5 +45,13 @@ describe("state completion", () => {
     expect(done).toContain("ID");
     expect(done).not.toContain("MT");
     expect(done).not.toContain("WY");
+  });
+});
+
+describe("stateNamesOf", () => {
+  it("joins state names with the given separator", () => {
+    const park = { states: ["TN", "NC"] };
+    expect(stateNamesOf(park)).toBe("Tennessee, North Carolina");
+    expect(stateNamesOf(park, " · ")).toBe("Tennessee · North Carolina");
   });
 });

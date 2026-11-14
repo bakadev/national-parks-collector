@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties, MouseEvent, Ref } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Park } from "@/data/parks";
+import { parkFullName } from "@/lib/parks";
 import { cn } from "@/lib/utils";
 
 type MapPinProps = {
@@ -12,7 +13,6 @@ type MapPinProps = {
   active?: boolean;
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
   style?: CSSProperties;
-  ref?: Ref<HTMLButtonElement>;
 };
 
 /**
@@ -22,14 +22,13 @@ type MapPinProps = {
  * at z 2: a dot always wins over a neighbour's hit area, and between dots the hovered or
  * focused one rises to z 3.
  */
-export function MapPin({ park, collected, active = false, onSelect, style, ref }: MapPinProps) {
+export function MapPin({ park, collected, active = false, onSelect, style }: MapPinProps) {
   return (
     <Tooltip>
       <TooltipTrigger
-        ref={ref}
         type="button"
         data-pin={park.slug}
-        aria-label={`${park.name} National Park, ${collected ? "collected" : "not yet collected"}`}
+        aria-label={`${parkFullName(park)}, ${collected ? "collected" : "not yet collected"}`}
         onClick={onSelect}
         style={style}
         delay={120}

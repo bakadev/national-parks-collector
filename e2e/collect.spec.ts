@@ -9,7 +9,7 @@ async function collectZionFromSearch(page: Page) {
   await page.getByRole("combobox", { name: "Find a park" }).fill("zion");
   await page.getByRole("option", { name: /Zion/ }).click();
   const card = page.getByRole("dialog", { name: "Zion National Park" });
-  await card.getByRole("button", { name: "Collect" }).click();
+  await card.getByRole("button", { name: /^Collect\s*Zion/ }).click();
 }
 
 test.describe("collect flow (desktop)", () => {
@@ -133,7 +133,7 @@ test.describe("collect flow (mobile)", { tag: "@webkit" }, () => {
     const drawer = page.getByRole("dialog", { name: "Zion National Park" });
     await expect(drawer).toBeVisible();
     await expect(page.locator('[data-slot="drawer-popup"]')).toBeVisible();
-    await drawer.getByRole("button", { name: "Collect" }).click();
+    await drawer.getByRole("button", { name: /^Collect\s*Zion/ }).click();
     await expect(page.getByRole("dialog", { name: "Zion National Park" }).getByText("Patch collected")).toBeVisible();
   });
 

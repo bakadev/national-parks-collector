@@ -7,17 +7,16 @@ import { MilestoneBadge } from "@/components/milestone-badge";
 import { Patch } from "@/components/patch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { PARKS } from "@/data/parks";
 import { STATE_NAMES } from "@/data/states";
 import { useCollection } from "@/lib/collection/context";
+import { formatCollectedDate } from "@/lib/format";
 import { MILESTONES, milestoneProgress } from "@/lib/milestones";
-import { getPark } from "@/lib/parks";
+import { getPark, parkFullName } from "@/lib/parks";
 import { cn } from "@/lib/utils";
 import type { CelebrationStep } from "./celebration-context";
 
-const TOTAL_PARKS = 63;
 const CONFETTI_COLORS = ["#e0782f", "#1f4d3a", "#b9d3b0", "#fbf8f2", "#f2b45c"];
-
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 type CelebrationDialogProps = {
   sessionId: number;
@@ -133,9 +132,9 @@ function StepBody({ step }: { step: CelebrationStep }) {
           <Patch slug={step.slug} name={name} collected size="xl" />
         </div>
         <div className="flex flex-col gap-1.5">
-          <DialogTitle className={TITLE}>{name} National Park</DialogTitle>
+          <DialogTitle className={TITLE}>{park ? parkFullName(park) : `${name} National Park`}</DialogTitle>
           <DialogDescription className={SUB}>
-            Collected · {dateFormat.format(new Date(step.collectedAt))} · park {step.count} of {TOTAL_PARKS}
+            Collected · {formatCollectedDate(step.collectedAt)} · park {step.count} of {PARKS.length}
           </DialogDescription>
         </div>
       </>

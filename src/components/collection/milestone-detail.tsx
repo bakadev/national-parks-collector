@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MilestoneBadge } from "@/components/milestone-badge";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { formatCollectedDate } from "@/lib/format";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useCollection } from "@/lib/collection/context";
 import { milestoneProgress, type Milestone } from "@/lib/milestones";
@@ -12,9 +13,6 @@ import { getPark } from "@/lib/parks";
 import { cn } from "@/lib/utils";
 
 const CHIP_LIMIT = 8;
-
-// Same format as the celebration dialog.
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 type Variant = "dialog" | "sheet";
 
@@ -42,7 +40,7 @@ function MilestoneDetailContent({ milestone, variant }: { milestone: Milestone; 
         </Description>
         <p className={cn("m-0 font-semibold text-accent-text", sheet ? "text-sm" : "text-[15px]")}>
           {unlocked && unlockedAt
-            ? `Unlocked ${dateFormat.format(new Date(unlockedAt))}`
+            ? `Unlocked ${formatCollectedDate(unlockedAt)}`
             : `${got} of ${of} collected`}
         </p>
       </div>

@@ -3,12 +3,14 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import Link from "next/link";
 import { useCollectAction } from "@/components/celebration/celebration-context";
+import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Popover } from "@/components/ui/popover";
-import { STATE_NAMES } from "@/data/states";
+import type { Park } from "@/data/parks";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
-import { getPark } from "@/lib/parks";
+import { getPark, parkFullName } from "@/lib/parks";
+import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
 
 type Variant = "popover" | "sheet";
@@ -21,13 +23,13 @@ type ParkCardContentProps = {
   onBeforeCollect?: () => void;
 };
 
-export function parkSubtitle(states: readonly string[], established: number): string {
-  return `${states.map((s) => STATE_NAMES[s] ?? s).join(", ")} · Est. ${established}`;
+export function parkSubtitle(park: Pick<Park, "states" | "established">): string {
+  return `${stateNamesOf(park)} · Est. ${park.established}`;
 }
 
 /** Patch, name, states and year, a Collect toggle and a link to the park page. */
 export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: ParkCardContentProps) {
-  const { toggle, isCollected } = useCollectAction();
+  const { isCollected } = useCollectAction();
   const park = getPark(slug);
   if (!park) return null;
   const collected = isCollected(slug);
@@ -46,29 +48,21 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
               sheet ? "text-[22px] leading-[1.1]" : "text-xl leading-tight tracking-[0.02em]",
             )}
           >
-            {park.name} National Park
+            {parkFullName(park)}
           </NameTag>
-          <p className="text-sm text-muted-foreground">{parkSubtitle(park.states, park.established)}</p>
+          <p className="text-sm text-muted-foreground">{parkSubtitle(park)}</p>
         </div>
       </div>
       <div className={cn(sheet ? "grid grid-cols-2 gap-2.5" : "flex items-center justify-between gap-2.5")}>
-        <button
-          type="button"
-          aria-pressed={collected}
-          onClick={() => {
-            if (!collected) onBeforeCollect?.();
-            toggle(slug);
+        <CollectToggle
+          slug={slug}
+          name={park.name}
+          size={sheet ? "lg" : "md"}
+          className={sheet ? "text-[15px]" : undefined}
+          onBeforeToggle={(wasCollected) => {
+            if (!wasCollected) onBeforeCollect?.();
           }}
-          className={cn(
-            "inline-flex cursor-pointer items-center justify-center rounded-full font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            sheet ? "min-h-12 text-[15px]" : "min-h-11 px-4 text-sm",
-            collected
-              ? "bg-primary text-primary-foreground hover:bg-primary/90"
-              : "border-2 border-primary bg-(--map-card-button) text-primary hover:bg-accent",
-          )}
-        >
-          {collected ? "✓ Collected" : "Collect"}
-        </button>
+        />
         <Link
           href={`/parks/${park.slug}`}
           className={cn(
@@ -105,7 +99,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
   const park = slug ? getPark(slug) : undefined;
   if (!park) return null;
 
-  const label = `${park.name} National Park`;
+  const label = parkFullName(park);
   const finalFocus = () => returnFocus?.() ?? true;
   const beforeCollect = () => {
     returnFocus?.()?.focus();

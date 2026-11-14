@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { patchSrc } from "@/lib/art";
+import { getPark, parkFullName } from "@/lib/parks";
 import { letterName, PATCH_SIZES, type PatchSize } from "@/lib/patch-lettering";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,8 @@ type PatchProps = {
 
 export function Patch({ slug, name, collected, size = "md", className }: PatchProps) {
   const { w, h } = PATCH_SIZES[size];
+  const park = getPark(slug);
+  const fullName = park ? parkFullName(park) : `${name} National Park`;
   const s = w / 190;
   const { lines, fontSize, tracking, bandTop } = letterName(name, w);
   const twoLines = lines.length > 1;
@@ -36,7 +39,7 @@ export function Patch({ slug, name, collected, size = "md", className }: PatchPr
   return (
     <div
       role="img"
-      aria-label={`${name} National Park patch${collected ? "" : ", not yet collected"}`}
+      aria-label={`${fullName} patch${collected ? "" : ", not yet collected"}`}
       className={cn("relative shrink-0 select-none", className)}
       style={wrap}
     >

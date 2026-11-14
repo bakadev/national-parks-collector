@@ -1,4 +1,5 @@
 import type { Park } from "@/data/parks";
+import { parkFullName } from "@/lib/parks";
 
 /** True for `https://www.nps.gov/...` URLs (the only host we link to or load images from). */
 export function isNpsUrl(url: string): boolean {
@@ -20,6 +21,6 @@ export function npsHref(park: Pick<Park, "npsParkCode">, apiUrl?: string | null)
   return apiUrl && isNpsUrl(apiUrl) ? apiUrl : `https://www.nps.gov/${park.npsParkCode}/`;
 }
 
-export function mapsHref(park: Pick<Park, "name">): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${park.name} National Park`)}`;
+export function mapsHref(park: Pick<Park, "slug" | "name">): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parkFullName(park))}`;
 }

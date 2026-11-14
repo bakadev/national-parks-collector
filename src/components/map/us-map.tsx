@@ -7,6 +7,7 @@ import { ResponsiveParkCard } from "@/components/map/park-card";
 import { StateLayers } from "@/components/map/state-fill";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PARKS, type Park } from "@/data/parks";
+import { DESKTOP_QUERY } from "@/hooks/use-is-desktop";
 import { useCollection } from "@/lib/collection/context";
 import { MAP, type MapRegionId } from "@/lib/map";
 import { stateFills } from "@/lib/state-fills";
@@ -67,7 +68,7 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
     const active = document.activeElement;
     returnTo.current = active instanceof HTMLElement && active !== document.body ? active : pinEl(card.slug);
     const pin = pinEl(card.slug);
-    if (pin && window.matchMedia("(min-width: 768px)").matches) {
+    if (pin && window.matchMedia(DESKTOP_QUERY).matches) {
       const r = pin.getBoundingClientRect();
       if (r.top < 80 || r.bottom > window.innerHeight - 80) {
         pin.scrollIntoView({ block: "center", behavior: "smooth" });

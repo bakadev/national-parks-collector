@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARKS } from "@/data/parks";
 import { STATE_NAMES } from "@/data/states";
-import { getPark, parksByRegion, statesWithParks } from "@/lib/parks";
+import { getPark, parkFullName, parksByRegion, statesWithParks } from "@/lib/parks";
 
 describe("park manifest", () => {
   it("has 63 parks with unique slugs", () => {
@@ -49,5 +49,12 @@ describe("park manifest", () => {
     expect(states).toContain("ID");
     expect(states).toContain("AS");
     expect(states).toContain("VI");
+  });
+});
+
+describe("parkFullName", () => {
+  it("adds National Park, except for American Samoa's official name", () => {
+    expect(parkFullName(getPark("zion")!)).toBe("Zion National Park");
+    expect(parkFullName(getPark("american-samoa")!)).toBe("National Park of American Samoa");
   });
 });

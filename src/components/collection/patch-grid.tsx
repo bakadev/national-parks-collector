@@ -2,23 +2,20 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { useCollectAction } from "@/components/celebration/celebration-context";
+import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
-import type { Park } from "@/data/parks";
+import { PARKS, type Park } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
-import { cn } from "@/lib/utils";
 import { groupParks, type GroupBy, type Show } from "./group-parks";
 
 const EMPTY_MESSAGE: Record<Show, string> = {
   all: "No parks to show.",
   collected: "No patches yet. Collect your first park from the map, or right here.",
-  not: "Every patch collected. That's all 63!",
+  not: `Every patch collected. That's all ${PARKS.length}!`,
 };
 
 /** One patch: the patch and name link to the park page; the toggle beneath collects it. */
 function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
-  const { toggle } = useCollectAction();
-
   return (
     <li className="flex min-w-0 flex-col items-center gap-1.5 md:gap-2">
       <Link
@@ -39,20 +36,7 @@ function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
           {park.name}
         </span>
       </Link>
-      <button
-        type="button"
-        aria-pressed={collected}
-        onClick={() => toggle(park.slug)}
-        className={cn(
-          "mt-auto inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          collected
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : "border-[1.5px] border-primary bg-transparent text-primary hover:bg-accent",
-        )}
-      >
-        {collected ? "✓ Collected" : "Collect"}{" "}
-        <span className="sr-only">{park.name}</span>
-      </button>
+      <CollectToggle slug={park.slug} name={park.name} size="sm" className="mt-auto" />
     </li>
   );
 }
