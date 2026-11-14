@@ -11,7 +11,10 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "gen:map": "tsx scripts/build-map.ts",
-    "import:art": "tsx scripts/import-art.ts"
+    "import:art": "tsx scripts/import-art.ts",
+    "predev": "tsx scripts/build-art-index.ts",
+    "prebuild": "tsx scripts/build-art-index.ts",
+    "pretest": "tsx scripts/build-art-index.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
