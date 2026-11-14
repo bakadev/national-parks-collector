@@ -45,6 +45,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# local scratch for the build process (plans, reviews, notes)
+.superpowers/
+
 # playwright
 /playwright-report/
 /test-results/

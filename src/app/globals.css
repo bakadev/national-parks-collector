@@ -108,8 +108,8 @@
   --shadow-map-card: 0 14px 36px rgba(29, 43, 40, 0.22);
   --shadow-map-menu: 0 14px 36px rgba(29, 43, 40, 0.18);
   --shadow-map-sheet: 0 -10px 30px rgba(0, 0, 0, 0.18);
-  /* Complete states (src/components/map/state-fill.tsx), from .superpowers/explorations/state-fill
-     option E: toned art with a cream keyline, or a hatched "stitched" green with a star badge. */
+  /* Complete states (src/components/map/state-fill.tsx): the park's art toned into the map with a cream
+     keyline, or, where there is no art, a hatched "stitched" green with a star badge. */
   --map-complete-border: #8c7a52;
   --map-complete-keyline: #fbf8f2;
   --map-stitch: #a9c89d;

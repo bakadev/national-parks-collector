@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run lint
+      - run: npm run typecheck
 
   build-and-deploy:
     needs: test
@@ -61,5 +62,6 @@ jobs:
             set -e
             cd /opt/docker/national-parks-collector
             docker compose pull
-            docker compose up -d
+            # --wait blocks until the container reports healthy and fails the job if it never does.
+            docker compose up -d --wait
             docker image prune -f
