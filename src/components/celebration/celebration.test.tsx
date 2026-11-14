@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelebrationProvider, useCollectAction } from "@/components/celebration/celebration-context";
 import { CollectionProvider } from "@/lib/collection/context";
@@ -64,6 +65,25 @@ function setup(store: CollectionStore = seeded()) {
   return { user, store };
 }
 
+/** Renders the providers and hands back `toggle`, for sequences a modal dialog would block clicks on. */
+function setupApi(store: CollectionStore = seeded()) {
+  let latest: (slug: string) => void = () => {};
+  const api = { toggle: (slug: string) => latest(slug) };
+  const Capture = ({ onToggle }: { onToggle: (t: (slug: string) => void) => void }) => {
+    const { toggle } = useCollectAction();
+    useEffect(() => onToggle(toggle), [onToggle, toggle]);
+    return null;
+  };
+  render(
+    <CollectionProvider store={store}>
+      <CelebrationProvider>
+        <Capture onToggle={(t) => (latest = t)} />
+      </CelebrationProvider>
+    </CollectionProvider>,
+  );
+  return { api, store, user: userEvent.setup() };
+}
+
 const dialog = () => screen.queryByRole("dialog");
 const heading = () => screen.getByRole("heading", { level: 2 });
 
@@ -78,17 +98,17 @@ describe("collect celebration", () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
 
-    expect(heading()).toHaveTextContent("Capitol Reef National Park");
+    expect(screen.getByRole("dialog", { name: "Capitol Reef National Park" })).toBeInTheDocument();
     expect(screen.getByText("Patch collected")).toBeInTheDocument();
     expect(screen.getByText(/park 5 of 63/)).toBeInTheDocument();
     expect(screen.getByText(/^Collected · [A-Z][a-z]{2} \d{1,2}, \d{4} · park 5 of 63$/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(heading()).toHaveTextContent("Mighty 5");
+    expect(screen.getByRole("dialog", { name: "Mighty 5" })).toBeInTheDocument();
     expect(screen.getByText("Milestone unlocked")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(heading()).toHaveTextContent("Utah");
+    expect(screen.getByRole("dialog", { name: "Utah" })).toBeInTheDocument();
     expect(screen.getByText("State complete")).toBeInTheDocument();
     expect(screen.getByText("Every national park in Utah collected")).toBeInTheDocument();
 
@@ -177,8 +197,9 @@ describe("collect celebration", () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
     expect(heading()).toHaveTextContent("Capitol Reef National Park");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await new Promise((r) => setTimeout(r, 20));
+    // Let the lazy confetti import settle (the path that fires without reduced motion), then check.
+    await act(() => vi.dynamicImportSettled());
+    await act(() => vi.dynamicImportSettled());
     expect(confettiFire).not.toHaveBeenCalled();
   });
 
@@ -188,7 +209,7 @@ describe("collect celebration", () => {
     await waitFor(() => expect(confettiFire).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await new Promise((r) => setTimeout(r, 20));
+    await act(() => vi.dynamicImportSettled());
     expect(confettiFire).toHaveBeenCalledTimes(1);
   });
 
@@ -197,5 +218,63 @@ describe("collect celebration", () => {
     act(() => store.setCollected("capitol-reef", true));
     expect(screen.getByRole("button", { name: "toggle capitol-reef (collected)" })).toBeInTheDocument();
     expect(dialog()).toBeNull();
+  });
+
+  describe("rapid toggles", () => {
+    it("collect then un-collect in one go: not collected, no dialog", () => {
+      const { api, store } = setupApi();
+      act(() => {
+        api.toggle("capitol-reef");
+        api.toggle("capitol-reef");
+      });
+      expect(store.getSnapshot().parks["capitol-reef"]).toBeUndefined();
+      expect(dialog()).toBeNull();
+    });
+
+    it("un-collecting the park being celebrated closes the dialog", async () => {
+      const { api, store } = setupApi();
+      act(() => api.toggle("capitol-reef"));
+      expect(screen.getByRole("dialog", { name: "Capitol Reef National Park" })).toBeInTheDocument();
+      act(() => api.toggle("capitol-reef"));
+      expect(store.getSnapshot().parks["capitol-reef"]).toBeUndefined();
+      await waitFor(() => expect(dialog()).toBeNull());
+    });
+
+    it("toggle a, toggle b, toggle a: only b's steps remain", async () => {
+      const { api, user } = setupApi(seeded(["zion"]));
+      act(() => api.toggle("acadia")); // park + Maine
+      act(() => api.toggle("yosemite")); // park
+      act(() => api.toggle("acadia")); // un-collect: Acadia and Maine go
+      expect(screen.getByRole("dialog", { name: "Yosemite National Park" })).toBeInTheDocument();
+      expect(screen.queryByText(/Acadia/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      await waitFor(() => expect(dialog()).toBeNull());
+    });
+
+    it("skips a queued park step whose park was un-collected elsewhere", async () => {
+      const { api, store, user } = setupApi(seeded(["zion"]));
+      act(() => api.toggle("yosemite"));
+      act(() => api.toggle("acadia"));
+      act(() => store.setCollected("acadia", false)); // e.g. another tab
+      expect(screen.getByRole("dialog", { name: "Yosemite National Park" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      await waitFor(() => expect(dialog()).toBeNull());
+    });
+
+    it("closing mid-queue, then collecting again, fires confetti once more", async () => {
+      const { api, user } = setupApi();
+      act(() => api.toggle("capitol-reef"));
+      expect(screen.getByRole("dialog", { name: "Capitol Reef National Park" })).toBeInTheDocument();
+      await act(() => vi.dynamicImportSettled());
+      expect(confettiFire).toHaveBeenCalledTimes(1);
+
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(dialog()).toBeNull());
+
+      act(() => api.toggle("acadia"));
+      expect(screen.getByRole("dialog", { name: "Acadia National Park" })).toBeInTheDocument();
+      await act(() => vi.dynamicImportSettled());
+      expect(confettiFire).toHaveBeenCalledTimes(2);
+    });
   });
 });

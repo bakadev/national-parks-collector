@@ -15,13 +15,21 @@ export type CelebrationStep =
   | { kind: "milestone"; id: MilestoneId }
   | { kind: "state"; code: string };
 
-/**
- * One open of the dialog. `index` past the end means closed; the steps are kept
- * so the dialog can still render the last step while it animates out.
- */
-type Session = { id: number; steps: CelebrationStep[]; index: number };
+/** A queued step, tagged with the park whose collect produced it. */
+type Queued = { step: CelebrationStep; from: string };
 
-type CelebrationValue = { enqueue(steps: CelebrationStep[]): void };
+/**
+ * One open of the dialog. `index` is the next step to show; past the end means
+ * closed. Shown steps are kept so the dialog can still render the last one
+ * while it animates out.
+ */
+type Session = { id: number; steps: Queued[]; index: number };
+
+type CelebrationValue = {
+  enqueue(from: string, steps: CelebrationStep[]): void;
+  /** Drops the pending steps a collect of `slug` queued (it was un-collected). */
+  drop(slug: string): void;
+};
 
 const CelebrationContext = createContext<CelebrationValue | null>(null);
 
@@ -29,28 +37,57 @@ const CLOSED: Session = { id: 0, steps: [], index: 0 };
 
 export function CelebrationProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>(CLOSED);
+  const { collected, store } = useCollection();
 
-  const enqueue = useCallback((steps: CelebrationStep[]) => {
-    if (steps.length === 0) return;
-    setSession((s) =>
-      s.index < s.steps.length
-        ? { ...s, steps: [...s.steps, ...steps] } // already showing: append
-        : { id: s.id + 1, steps, index: 0 }, // closed: a fresh open
-    );
-  }, []);
+  const enqueue = useCallback(
+    (from: string, steps: CelebrationStep[]) => {
+      if (steps.length === 0) return;
+      const tagged = steps.map((step) => ({ step, from }));
+      setSession((s) => {
+        const parks = store.getSnapshot().parks;
+        const showing = s.steps.slice(s.index).some((q) => q.from in parks);
+        return showing
+          ? { ...s, steps: [...s.steps, ...tagged] } // already showing: append
+          : { id: s.id + 1, steps: tagged, index: 0 }; // closed: a fresh open
+      });
+    },
+    [store],
+  );
 
-  const advance = useCallback(() => setSession((s) => ({ ...s, index: s.index + 1 })), []);
+  const drop = useCallback(
+    (slug: string) =>
+      setSession((s) => {
+        const pending = s.steps.slice(s.index);
+        if (!pending.some((q) => q.from === slug)) return s;
+        return { ...s, steps: [...s.steps.slice(0, s.index), ...pending.filter((q) => q.from !== slug)] };
+      }),
+    [],
+  );
+
+  // Pending steps whose park is no longer collected (e.g. un-collected in another tab) are skipped.
+  const shown = session.steps.slice(0, session.index);
+  const pending = session.steps.slice(session.index).filter((q) => collected.has(q.from));
+  const current = pending[0];
+
+  const advance = () => {
+    if (!current) return;
+    setSession((s) => {
+      const at = s.steps.indexOf(current);
+      return at < 0 ? s : { ...s, index: at + 1 };
+    });
+  };
   const close = useCallback(() => setSession((s) => ({ ...s, index: s.steps.length })), []);
 
-  const value = useMemo(() => ({ enqueue }), [enqueue]);
+  const value = useMemo(() => ({ enqueue, drop }), [enqueue, drop]);
+  const visible = [...shown, ...pending].map((q) => q.step);
 
   return (
     <CelebrationContext.Provider value={value}>
       {children}
       <CelebrationDialog
         sessionId={session.id}
-        steps={session.steps}
-        index={session.index}
+        steps={visible}
+        index={shown.length}
         onAdvance={advance}
         onClose={close}
       />
@@ -70,7 +107,7 @@ const byStateName = (a: string, b: string) =>
 export function useCollectAction(): { toggle(slug: string): void; isCollected(slug: string): boolean } {
   const ctx = useContext(CelebrationContext);
   if (!ctx) throw new Error("useCollectAction must be used within a CelebrationProvider");
-  const { enqueue } = ctx;
+  const { enqueue, drop } = ctx;
   const { store, collected } = useCollection();
 
   const toggle = useCallback(
@@ -80,7 +117,11 @@ export function useCollectAction(): { toggle(slug: string): void; isCollected(sl
       const before = store.getSnapshot();
       const wasCollected = slug in before.parks;
       store.setCollected(slug, !wasCollected);
-      if (wasCollected) return;
+      if (wasCollected) {
+        // Un-collecting never celebrates: drop anything this park's collect still has queued.
+        drop(slug);
+        return;
+      }
 
       const after = store.getSnapshot();
       const entry = after.parks[slug];
@@ -91,13 +132,13 @@ export function useCollectAction(): { toggle(slug: string): void; isCollected(sl
         new Set(Object.keys(after.parks)),
       ).sort(byStateName);
 
-      enqueue([
+      enqueue(slug, [
         { kind: "park", slug, collectedAt: entry.collectedAt, count: countKnown(after) },
         ...newlyUnlocked(before, after).map((m) => ({ kind: "milestone" as const, id: m.id })),
         ...states.map((code) => ({ kind: "state" as const, code })),
       ]);
     },
-    [store, enqueue],
+    [store, enqueue, drop],
   );
 
   const isCollected = useCallback((slug: string) => collected.has(slug), [collected]);

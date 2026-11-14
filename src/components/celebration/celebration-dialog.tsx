@@ -97,7 +97,8 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose 
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="absolute top-3 right-3 z-20 rounded-full text-muted-foreground"
+                  // 28px to look at, 44px to hit: the pseudo-element extends the target 8px each side.
+                  className="absolute top-3 right-3 z-20 rounded-full text-muted-foreground after:absolute after:-inset-2 after:content-['']"
                 />
               }
             >
