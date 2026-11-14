@@ -55,6 +55,16 @@ describe("CollectionProvider", () => {
     expect(screen.getByTestId("h").textContent).toBe("true");
   });
 
+  it("marks <body data-hydrated> once mounted, as a signal for e2e tests", () => {
+    delete document.body.dataset.hydrated;
+    render(
+      <CollectionProvider store={seeded()}>
+        <Probe />
+      </CollectionProvider>,
+    );
+    expect(document.body.dataset.hydrated).toBe("true");
+  });
+
   it("exposes collected parks from a seeded store after hydration", () => {
     render(
       <CollectionProvider store={seeded()}>

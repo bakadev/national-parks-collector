@@ -2,7 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The port is configurable because 3000 is often taken on a dev machine.
 const PORT = Number(process.env.E2E_PORT ?? 3217);
-const BASE_URL = `http://localhost:${PORT}`;
+// One host for both the server and the tests, so they cannot disagree about localhost vs 127.0.0.1.
+const HOST = "127.0.0.1";
+const BASE_URL = `http://${HOST}:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -24,15 +26,18 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // WebKit: the phone scenarios plus the state-fill check (see e2e/collect.spec.ts).
+    { name: "Mobile Safari", use: { ...devices["iPhone 14"] }, grep: /@webkit/ },
   ],
   webServer: {
     // Mirrors production: the standalone server, with public/ and .next/static copied beside it.
     command: `npm run build && node scripts/start-standalone.mjs`,
     url: BASE_URL,
+    // Locally this can reuse a server running a stale build; stop it or run `npm run build` to test fresh code.
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
     stdout: "pipe",
     // Empty on purpose: the e2e run must never call the NPS API.
-    env: { NPS_API_KEY: "", PORT: String(PORT), HOSTNAME: "127.0.0.1" },
+    env: { NPS_API_KEY: "", PORT: String(PORT), HOSTNAME: HOST },
   },
 });

@@ -41,8 +41,12 @@ export function CollectionProvider({
   const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [hydrated, setHydrated] = useState(false);
   // Deliberate post-mount flip: `hydrated` must be false for the first (server-matching) render.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setHydrated(true), []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(true);
+    // A signal that only exists after hydration; the e2e tests wait for it before interacting.
+    document.body.dataset.hydrated = "true";
+  }, []);
 
   const collected = useMemo<ReadonlySet<string>>(() => new Set(Object.keys(data.parks)), [data]);
   const value = useMemo(() => ({ data, collected, hydrated, store }), [data, collected, hydrated, store]);

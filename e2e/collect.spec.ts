@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedCollection, storedSlugs } from "./helpers";
+import { HYDRATION_RE, STORAGE_KEY, seedCollection, storedSlugs, waitForHydration } from "./helpers";
 
 const hero = (page: Page, text: string) => page.getByText(text, { exact: true }).first();
 
 /** Collects Zion from the map's search and dismisses the celebration. */
 async function collectZionFromSearch(page: Page) {
+  await waitForHydration(page);
   await page.getByRole("combobox", { name: "Find a park" }).fill("zion");
   await page.getByRole("option", { name: /Zion/ }).click();
   const card = page.getByRole("dialog", { name: "Zion National Park" });
@@ -38,6 +39,7 @@ test.describe("collect flow (desktop)", () => {
     await expect(page.getByRole("button", { name: /^✓ Collected\s*Zion/ })).toBeVisible();
 
     await page.goto("/parks/zion");
+    await waitForHydration(page);
     await expect(page.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeVisible();
     await expect(page.getByRole("button", { name: /^✓ Collected/ }).first()).toBeVisible();
   });
@@ -45,27 +47,52 @@ test.describe("collect flow (desktop)", () => {
   test("un-collecting returns the hero to 0 and shows no dialog", async ({ page }) => {
     await seedCollection(page, ["zion"]);
     await page.goto("/collection");
+    await waitForHydration(page);
     const toggle = page.getByRole("button", { name: /^✓ Collected\s*Zion/ });
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
-    await expect(page.getByRole("button", { name: /^Collect\s*Zion/ })).toHaveAttribute("aria-pressed", "false");
+    // Wait for positive signals that the un-collect landed before asserting that nothing else appeared.
+    const after = page.getByRole("button", { name: /^Collect\s*Zion/ });
+    await expect(after).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("heading", { level: 1, name: "0 of 63 patches" })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/");
+    await waitForHydration(page);
     await expect(hero(page, "0 / 63")).toBeVisible();
     expect(await storedSlugs(page)).toEqual([]);
   });
 
-  test("the celebration plays with motion enabled and can be dismissed", async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
-    const page = await context.newPage();
+  test("collecting again after an un-collect celebrates again", async ({ page }) => {
     await page.goto("/");
-    await expect(hero(page, "0 / 63")).toBeVisible();
     await collectZionFromSearch(page);
     const celebration = page.getByRole("dialog", { name: "Zion National Park" });
     await expect(celebration).toBeVisible();
-    await celebration.getByRole("button", { name: /^(Done|Continue)$/ }).click();
-    await expect(celebration).toBeHidden();
-    await context.close();
+    await celebration.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.goto("/collection");
+    await waitForHydration(page);
+    await page.getByRole("button", { name: /^✓ Collected\s*Zion/ }).click();
+    await expect(page.getByRole("button", { name: /^Collect\s*Zion/ })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Collect\s*Zion/ }).click();
+    await expect(page.getByRole("dialog", { name: "Zion National Park" })).toBeVisible();
+  });
+
+  test.describe("with motion allowed", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    test("the celebration plays and can be dismissed", async ({ page }) => {
+      await page.goto("/");
+      await expect(hero(page, "0 / 63")).toBeVisible();
+      await collectZionFromSearch(page);
+      const celebration = page.getByRole("dialog", { name: "Zion National Park" });
+      await expect(celebration).toBeVisible();
+      await celebration.getByRole("button", { name: /^(Done|Continue)$/ }).click();
+      await expect(celebration).toBeHidden();
+    });
   });
 
   test("a second tab updates without a reload and shows no celebration", async ({ context }) => {
@@ -73,6 +100,8 @@ test.describe("collect flow (desktop)", () => {
     const second = await context.newPage();
     await first.goto("/");
     await second.goto("/");
+    await waitForHydration(first);
+    await waitForHydration(second);
     await expect(hero(second, "0 / 63")).toBeVisible();
     await expect(hero(first, "0 / 63")).toBeVisible();
 
@@ -84,11 +113,12 @@ test.describe("collect flow (desktop)", () => {
   });
 });
 
-test.describe("collect flow (mobile)", () => {
+test.describe("collect flow (mobile)", { tag: "@webkit" }, () => {
   test.skip(({ isMobile }) => !isMobile, "phone layout");
 
   test("tab bar, sticky collect bar and the park drawer", async ({ page }) => {
     await page.goto("/");
+    await waitForHydration(page);
     await expect(hero(page, "0 / 63")).toBeVisible();
 
     const tabBar = page.getByRole("navigation", { name: "Main" });
@@ -109,6 +139,7 @@ test.describe("collect flow (mobile)", () => {
 
   test("the park page has a sticky Collect bar", async ({ page }) => {
     await page.goto("/parks/zion");
+    await waitForHydration(page);
     const collect = page.getByRole("button", { name: /^Collect\s*Zion/ });
     await expect(collect).toBeVisible();
     await collect.click();
@@ -117,28 +148,75 @@ test.describe("collect flow (mobile)", () => {
 });
 
 test.describe("both layouts", () => {
-  test("a corrupt stored collection still renders 0 / 63 with no error overlay", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("parks-collector:v1", "{oops"));
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/");
-    await expect(hero(page, "0 / 63")).toBeVisible();
-    await expect(page.locator("nextjs-portal")).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
+  const corrupt: Array<[string, string]> = [
+    ["unparseable JSON", "{oops"],
+    ["an unknown version", JSON.stringify({ version: 2 })],
+    ["an unknown park slug", JSON.stringify({ version: 1, parks: { narnia: { collectedAt: "x" } } })],
+  ];
+  for (const [label, value] of corrupt) {
+    test(`a stored collection with ${label} loads as empty and the app still works`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript(
+        ([key, v]) => {
+          if (sessionStorage.getItem("seeded") === null) {
+            sessionStorage.setItem("seeded", "1");
+            localStorage.setItem(key, v);
+          }
+        },
+        [STORAGE_KEY, value],
+      );
+      await page.goto("/");
+      await waitForHydration(page);
+      await expect(hero(page, "0 / 63")).toBeVisible();
 
-  test("no hydration warnings with a stored collection, across reloads", async ({ page }) => {
+      // Only a working, hydrated app can do this.
+      await collectZionFromSearch(page);
+      await expect(hero(page, "1 / 63")).toBeVisible();
+      const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), STORAGE_KEY);
+      expect(stored.version).toBe(1);
+      expect(Object.keys(stored.parks)).toContain("zion");
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("no hydration errors with a stored collection, across reloads", async ({ page }) => {
+    // Listeners first: the production build reports mismatches as minified React errors.
+    const errors: string[] = [];
     const messages: string[] = [];
     page.on("console", (m) => messages.push(m.text()));
-    page.on("pageerror", (e) => messages.push(e.message));
+    page.on("pageerror", (e) => errors.push(e.message));
     await seedCollection(page, ["zion", "acadia"]);
     await page.goto("/");
+    await waitForHydration(page);
     await expect(hero(page, "2 / 63")).toBeVisible();
     await page.reload();
+    await waitForHydration(page);
     await expect(hero(page, "2 / 63")).toBeVisible();
     await page.goto("/collection");
+    await waitForHydration(page);
     await expect(page.getByRole("button", { name: /^✓ Collected\s*Zion/ })).toBeVisible();
-    expect(messages.filter((m) => /hydrat/i.test(m))).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(messages.filter((m) => HYDRATION_RE.test(m))).toEqual([]);
+  });
+
+  test("the server HTML never shows the stored collection", async ({ request }) => {
+    // The server cannot see localStorage, so even for a visitor with a collection the first HTML is "not collected".
+    // Visible text only: React separates adjacent text nodes with comments, and tags carry attributes.
+    const textOf = async (path: string) =>
+      (await (await request.get(path)).text()).replace(/<!--.*?-->/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    const home = await textOf("/");
+    expect(home).toContain("0 / 63");
+    expect(home).not.toContain("✓ Collected");
+    const collection = await textOf("/collection");
+    expect(collection).toContain("0 of 63 patches");
+    expect(collection).not.toContain("✓ Collected");
+  });
+
+  test("/parks/ ends at a 404 page", async ({ page }) => {
+    const response = await page.goto("/parks/");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Park not found" })).toBeVisible();
   });
 
   for (const path of ["/parks/zoin", "/parks/ZION"]) {
@@ -152,11 +230,18 @@ test.describe("both layouts", () => {
     });
   }
 
-  test("completed states fill with park art or stitched green", async ({ page }) => {
+  test("completed states fill with park art or stitched green", { tag: "@webkit" }, async ({ page }) => {
     await seedCollection(page, ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion", "acadia"]);
     await page.goto("/");
+    await waitForHydration(page);
     await expect(page.locator('path[data-fips="49"]')).toHaveAttribute("data-fill", "art");
     await expect(page.locator('[data-art-fips="49"] image').first()).toHaveAttribute("href", /\/patches\/zion\.webp$/);
+    // The art must actually paint: a loaded image with a real size, not just an attribute.
+    const art = page.locator('[data-art-fips="49"] image').first();
+    await expect(art).toBeVisible();
+    const box = await art.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(0);
+    expect(box?.height ?? 0).toBeGreaterThan(0);
     await expect(page.locator('path[data-fips="23"]')).toHaveAttribute("data-fill", "stitched");
   });
 
@@ -166,7 +251,7 @@ test.describe("both layouts", () => {
     expect(await health.json()).toEqual({ status: "ok" });
 
     const robots = await (await request.get("/robots.txt")).text();
-    expect(robots).toMatch(/Disallow:\s*\//);
+    expect(robots).toMatch(/^Disallow:\s*\/\s*$/m);
 
     await page.goto("/");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
