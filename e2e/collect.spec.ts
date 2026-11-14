@@ -84,6 +84,41 @@ test.describe("collect flow (desktop)", () => {
   test.describe("with motion allowed", () => {
     test.use({ reducedMotion: "no-preference" });
 
+    test("closing the celebration fades the scrim out without snapping back", async ({ page }) => {
+      await page.goto("/");
+      await collectZionFromSearch(page);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("button", { name: "Continue" })).toBeVisible();
+      await dialog.getByRole("button", { name: "Continue" }).click();
+      const done = page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" });
+      await expect(done).toBeVisible();
+      await page.waitForTimeout(800); // let the entrance finish
+
+      // Sample the overlay's opacity on every frame until it leaves the DOM.
+      await page.evaluate(() => {
+        const w = window as unknown as { __series: number[]; __closed: boolean };
+        w.__series = [];
+        w.__closed = false;
+        const tick = () => {
+          const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+          if (!overlay) {
+            w.__closed = true;
+            return;
+          }
+          w.__series.push(Number(getComputedStyle(overlay).opacity));
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      await done.click();
+      await page.waitForFunction(() => (window as unknown as { __closed: boolean }).__closed);
+      const series = await page.evaluate(() => (window as unknown as { __series: number[] }).__series);
+
+      expect(Math.min(...series)).toBeLessThan(0.5); // it did fade
+      // Once it starts to fall it must never rise again (small tolerance for rounding).
+      for (let i = 1; i < series.length; i++) expect(series[i]).toBeLessThanOrEqual(series[i - 1] + 0.02);
+    });
+
     test("the celebration plays and can be dismissed", async ({ page }) => {
       await page.goto("/");
       await expect(hero(page, "0 / 63")).toBeVisible();

@@ -122,7 +122,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
               data-slot="popover-content"
               aria-label={label}
               finalFocus={finalFocus}
-              className="w-[300px] origin-(--transform-origin) rounded-[18px] bg-card p-4 text-card-foreground shadow-(--shadow-map-card) ring-1 ring-border outline-none duration-150 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
+              className="w-[300px] origin-(--transform-origin) rounded-[18px] bg-card p-4 text-card-foreground shadow-(--shadow-map-card) ring-1 ring-border outline-none duration-150 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
             >
               <ParkCardContent slug={park.slug} onBeforeCollect={beforeCollect} />
             </PopoverPrimitive.Popup>

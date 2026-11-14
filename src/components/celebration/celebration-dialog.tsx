@@ -48,7 +48,7 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose 
     >
       {step && (
         <DialogPortal>
-          <DialogOverlay className="bg-[rgba(20,28,26,0.62)] supports-backdrop-filter:backdrop-blur-[2px] dark:bg-[rgba(5,10,8,0.72)]" />
+          <DialogOverlay className="duration-200 bg-[rgba(20,28,26,0.62)] supports-backdrop-filter:backdrop-blur-[2px] dark:bg-[rgba(5,10,8,0.72)]" />
           <DialogPrimitive.Popup
             data-slot="dialog-content"
             initialFocus={primaryRef}
@@ -56,7 +56,7 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose 
               "fixed top-1/2 left-1/2 z-50 flex w-[440px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[18px] overflow-hidden",
               "rounded-[24px] bg-popover px-7 pt-9 pb-7 text-center text-popover-foreground outline-none sm:px-9",
               "shadow-[0_24px_64px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/8",
-              "duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95",
               "motion-reduce:data-open:zoom-in-100 motion-reduce:data-closed:zoom-out-100",
             )}
           >
