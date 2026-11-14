@@ -144,3 +144,39 @@
     @apply font-sans;
   }
 }
+
+/* Collect celebration (src/components/celebration). The park step "stamps" the patch in
+   from faded to full colour; milestone and state steps rise in more lightly. Components
+   swap these for celebrate-fade under prefers-reduced-motion. */
+@keyframes patch-stamp {
+  from {
+    transform: scale(0.6);
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1);
+    filter: grayscale(0);
+    opacity: 1;
+  }
+}
+
+@keyframes celebrate-rise {
+  from {
+    transform: translateY(10px) scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes celebrate-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
