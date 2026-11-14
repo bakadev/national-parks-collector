@@ -111,7 +111,7 @@ export function MilestoneDetail({ milestone, open, onOpenChange, returnFocus }: 
             )}
           >
             <MilestoneDetailContent milestone={milestone} variant="dialog" />
-            <DialogClose className="mt-1 min-h-[46px] w-full cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50">
+            <DialogClose className="mt-1 min-h-[46px] w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50">
               Close
             </DialogClose>
           </DialogPrimitive.Popup>
@@ -129,7 +129,7 @@ export function MilestoneDetail({ milestone, open, onOpenChange, returnFocus }: 
         <div className="flex flex-col items-center gap-3.5 overflow-y-auto px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))] text-center">
           <div aria-hidden className="h-[5px] w-10 shrink-0 rounded-full bg-(--map-search-border)" />
           <MilestoneDetailContent milestone={milestone} variant="sheet" />
-          <DrawerClose className="relative -mt-1 min-h-9 cursor-pointer rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
+          <DrawerClose className="relative -mt-1 min-h-9 rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
             Close
           </DrawerClose>
         </div>

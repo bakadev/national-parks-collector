@@ -32,7 +32,7 @@ function MoreMenu() {
       <DropdownMenuTrigger
         aria-label="More"
         className={cn(
-          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent data-popup-open:bg-accent",
+          "flex size-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent data-popup-open:bg-accent",
           focusRing,
         )}
       >

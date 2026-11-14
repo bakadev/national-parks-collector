@@ -89,6 +89,8 @@ test.describe("collect flow (desktop)", () => {
       await collectZionFromSearch(page);
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("button", { name: "Continue" })).toBeVisible();
+      // Preflight resets buttons to the default cursor; the global base rule restores the pointer.
+      await expect(dialog.getByRole("button", { name: "Continue" })).toHaveCSS("cursor", "pointer");
       await dialog.getByRole("button", { name: "Continue" }).click();
       const done = page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" });
       await expect(done).toBeVisible();

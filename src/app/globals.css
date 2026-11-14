@@ -206,6 +206,24 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind v4's preflight resets buttons to the default cursor; restore the pointer for everything clickable
+     in one place (Base UI menu items, cmdk options and tabs use these roles). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [role="option"],
+  [role="tab"],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
 /* Collect celebration (src/components/celebration). The park step "stamps" the patch in

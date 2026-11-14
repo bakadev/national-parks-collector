@@ -28,7 +28,7 @@ const SHOW_OPTIONS: { value: Show; label: ReactNode }[] = [
 // The desktop pill track (both groups) and the phone segmented control (Group by).
 const TRACK = "rounded-full bg-[#e9e3d6] p-1 gap-1 dark:bg-muted";
 const PILL = cn(
-  "h-auto min-h-[38px] cursor-pointer rounded-full px-3.5 text-[13px] font-semibold text-muted-foreground",
+  "h-auto min-h-[38px] rounded-full px-3.5 text-[13px] font-semibold text-muted-foreground",
   "hover:bg-transparent hover:text-foreground",
   "aria-pressed:bg-white aria-pressed:text-foreground aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.12)]",
   "dark:aria-pressed:bg-[#3a5249] dark:aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.4)]",

@@ -36,7 +36,7 @@ export function CollectToggle({ slug, name, size = "lg", className, onBeforeTogg
         toggle(slug);
       }}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center rounded-full font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "inline-flex items-center justify-center rounded-full font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         SIZES[size],
         collected
           ? "bg-primary text-primary-foreground hover:bg-primary/90"

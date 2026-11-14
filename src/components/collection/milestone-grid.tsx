@@ -41,7 +41,7 @@ export function MilestoneGrid() {
                   setSelected(m.id);
                   setOpen(true);
                 }}
-                className="group flex w-[84px] cursor-pointer flex-col items-center gap-1.5 rounded-2xl pt-0.5 pb-1 text-center text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-full md:max-w-[160px] md:gap-2.5"
+                className="group flex w-[84px] flex-col items-center gap-1.5 rounded-2xl pt-0.5 pb-1 text-center text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-full md:max-w-[160px] md:gap-2.5"
               >
                 <span
                   aria-hidden

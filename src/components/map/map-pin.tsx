@@ -32,7 +32,7 @@ export function MapPin({ park, collected, active = false, onSelect, style }: Map
         onClick={onSelect}
         style={style}
         delay={120}
-        className="group/pin absolute -mt-[22px] -ml-[22px] flex size-11 cursor-pointer items-center justify-center rounded-full outline-none"
+        className="group/pin absolute -mt-[22px] -ml-[22px] flex size-11 items-center justify-center rounded-full outline-none"
       >
         <span
           aria-hidden

@@ -141,7 +141,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
         <div className="flex flex-col gap-4 px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))]">
           <div aria-hidden className="h-[5px] w-10 self-center rounded-full bg-(--map-search-border)" />
           <ParkCardContent slug={park.slug} variant="sheet" onBeforeCollect={beforeCollect} />
-          <DrawerClose className="relative -mt-1 min-h-9 cursor-pointer self-center rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
+          <DrawerClose className="relative -mt-1 min-h-9 self-center rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
             Close
           </DrawerClose>
         </div>
