@@ -115,12 +115,14 @@ nano .env          # one line: NPS_API_KEY=<your key>   (leave empty or omit to 
 chmod 600 .env
 ```
 
+`docker-compose.yml` on the server is a manual copy of `docker-compose.prod.yml`. Copy it again whenever that file changes; a deploy only pulls the image, it does not update the compose file.
+
 Start it:
 
 ```bash
 docker compose pull
-docker compose up -d
-docker compose ps                  # wait for "healthy" (up to ~20 s start period)
+docker compose up -d --wait        # returns once the container is healthy, fails if it never is
+docker compose ps                  # "healthy" (up to ~20 s start period)
 docker compose logs -f app         # Ctrl-C to stop following
 ```
 
@@ -168,7 +170,9 @@ curl -s  https://parks.bakadev.cloud/api/health       # {"status":"ok"}
 curl -sI https://parks.bakadev.cloud/parks/zion | head -n 1
 ```
 
-Re-run the workflow (Actions -> Deploy national-parks-collector to VPS -> Run workflow, branch `main`). Every step, including SSH, should now pass. From here every push to `main` deploys.
+Then open a park page in a browser and confirm an NPS photo loads (needs `NPS_API_KEY`). Image optimisation inside the container is otherwise unproven.
+
+Re-run the workflow (Actions -> Deploy national-parks-collector to VPS -> Run workflow, branch `main`). Every step, including SSH, should now pass. The deploy step waits for the container to report healthy (`docker compose up -d --wait`), so a container that never starts fails the workflow. From here every push to `main` deploys.
 
 Confirm the neighbours are untouched:
 
@@ -181,7 +185,9 @@ curl -sI https://katagami.bakadev.cloud | head -n 1
 
 - **Not indexed.** Every page is `noindex` and `robots.txt` disallows `/`. Change that only when you decide to share the site.
 - **Collection data lives in each visitor's browser** (localStorage). A deploy never loses or shares anyone's collection. There is nothing to back up on the server.
-- **`NPS_API_KEY` is optional at runtime.** Without it the park pages show a quiet "unavailable" note for live NPS sections; the map, collection and milestones are unaffected. With a key, pages refresh hourly. The key is read only on the server and is not in the image.
+- **`NPS_API_KEY` is optional at runtime.** Without it the park pages show a quiet "unavailable" note for live NPS sections; the map, collection and milestones are unaffected. With a key, park pages regenerate in the background at most every 5 minutes (NPS responses are cached for 1 hour for alerts and 24 hours for park details). The key is read only on the server and is not in the image.
+- **After each deploy, live info is briefly missing.** The image is built without the key, so for a few minutes after every deploy park pages show "Live park info is unavailable right now" until they regenerate. Without a key they always do.
+- **NPS can be slow.** The client waits up to 90 seconds for each NPS call (details and alerts run in parallel). A local build with the key present can take several minutes when NPS is slow; CI and the Docker image build without the key and are fast. Set `NPS_DEBUG=1` in the server `.env` to log one line per NPS call (endpoint, park code, status or timeout, elapsed ms; never the key).
 - **Memory:** the compose file caps the container at 512 MB so a fault here cannot starve the other apps sharing the 8 GB.
 - **Image optimizer cache** lives inside the container and resets on each deploy. That is fine.
 

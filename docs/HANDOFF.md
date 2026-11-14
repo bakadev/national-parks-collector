@@ -1,24 +1,63 @@
 # Handoff: National Parks Collector
 
-You're picking up a project that was **designed in another session**. The design is approved and the build plan is written, but **no app code exists yet**. This page tells you what to read, what's already decided, and how to work. You won't have the earlier conversation, so everything you need is in this repo.
+The site is **built**: all 16 tasks are done (the plan's 15 plus the state fill added later), reviewed, and covered by unit and end-to-end tests. The code is in a local git repo with `origin` set to `https://github.com/bakadev/national-parks-collector.git`. At the time of writing nothing has been pushed and nothing is deployed; the owner does that using `docs/deployment.md`. This page says where things are, what was decided, and how to work on it.
 
 ## Status (2026-11-14)
 
 | Item | State |
 |---|---|
-| Design spec | ✅ Approved by the owner: `docs/superpowers/specs/2026-11-14-national-parks-collector-design.md` |
-| Visual mockups | ✅ Approved. Sources in `design/canvas/` (read `design/canvas/README.md`) |
-| Art | ✅ Logo, 8 badges, placeholder, home header, map texture, and 3 park patches (Zion, Glacier, Everglades) in `design/generated/`. ⏳ The 60 other patches are the owner's job later; prompts are in `design/art-prompts.md` |
-| Build plan | ✅ `docs/superpowers/plans/2026-11-14-national-parks-collector.md`: 15 tasks |
-| Code / git repo | ❌ Not started. Task 1 runs `git init` |
+| Design spec | Approved: `docs/superpowers/specs/2026-11-14-national-parks-collector-design.md` |
+| Visual mockups | Approved. Sources in `design/canvas/` (read `design/canvas/README.md`) |
+| Build plan | `docs/superpowers/plans/2026-11-14-national-parks-collector.md`: 15 tasks, all done, plus Task 16 (state fill) |
+| App | Built: map, collection, milestones, celebrations, park pages with live NPS info, light and dark mode, phone and desktop layouts |
+| Tests | Vitest unit tests, plus Playwright e2e against the production standalone build in three projects (desktop Chrome, Pixel 7, iPhone 14 WebKit) |
+| Art | Logo, badges, placeholder, home header, map texture and 3 park patches (Zion, Glacier, Everglades) in place. The other 60 patches are the owner's job later; prompts are in `design/art-prompts.md`. Missing art falls back to the placeholder |
+| Git | Local repo, `origin` set, not pushed |
+| Deploy | Not done yet. See `docs/deployment.md` |
 
 ## Read in this order
 
-1. **This file.**
-2. **The plan.** It's your work order. Every task lists files, interfaces, tests, and the exact values to use.
-3. **The spec.** The plan argues from it. Where the plan says "per spec", the spec is the authority.
-4. **`design/canvas/README.md`**, then the board for whatever UI you're building. The boards are HTML with inline styles: copy sizes, colors, copy and layout from them.
-5. `design/art-prompts.md`, only if you touch art.
+1. **This file**, for decisions and the deviations log.
+2. `README.md`, for how to run it.
+3. **The spec**, where behaviour is in question. The plan argues from it.
+4. **The plan**, for what each part was meant to do and why.
+5. `design/canvas/README.md`, then the board for whatever UI you touch. The boards are HTML with inline styles; match them.
+6. `docs/deployment.md`, for putting it on the VPS. `design/art-prompts.md`, only if you touch art.
+
+## Run it
+
+- **Node 24 is required** (`nvm use`; Node 22 breaks Vitest).
+- `npm ci` to install.
+- `npm run dev -- -p <port>` for the dev server (webpack). Host ports 3000 to 3002 are often taken.
+- `npm test` for unit tests. `npm run lint`. `npm run typecheck` (`next typegen && tsc --noEmit`).
+- `npm run build`, then `npm start` (runs `scripts/start-standalone.mjs`; `PORT` and `HOSTNAME` come from the environment). A local build with `NPS_API_KEY` present calls NPS for every park and can take a few minutes when NPS is slow (each call may wait up to 90 seconds). CI and the Docker image build without the key, so they are fast.
+- `npm run test:e2e` builds, starts the standalone server on `E2E_PORT` (default 3217) and runs Playwright. One-time: `npx playwright install chromium webkit`. With `reuseExistingServer` a server already on that port is reused, which can mean testing a stale build.
+- Docker dev: `NPC_PORT=3100 docker compose up --build` (hot reload; `.env.local` is optional).
+- `NPS_DEBUG=1` turns on one server-side log line per NPS call (endpoint, park code, status or timeout/error, and elapsed time). It never logs the key, headers or URL. Off by default.
+
+## Environment
+
+- **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). Without it the app must still work, and does: the map, collection and milestones never need the key or the network. Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable. It is read only in server code.
+- **Tools:** Node 24 LTS, npm, Docker.
+- **Not needed:** Higgsfield, the design canvas, Context7, Figma. Everything is in the repo. Library versions move (Next.js, Tailwind v4, shadcn on Base UI); check current docs when an API does not match.
+
+## How to work
+
+- Test-first: write or tighten the test, see it fail for the right reason, then fix.
+- Commit in small, named steps. Keep `.env.local` out of git; check `git status` before committing.
+- Visual work: compare against the matching board in `design/canvas/` at 1440px and 390px.
+- When the plan and reality disagree, fix it in the smallest way that keeps the spec's intent, and note the change in the **Deviations log** below.
+
+## Don't do these without the owner
+
+- Push to GitHub, add secrets, or touch the VPS (SSH, DNS, Nginx Proxy Manager). `docs/deployment.md` documents those steps for the owner.
+- Generate art or spend credits on any service.
+- Add features outside the spec: accounts, sharing, trip planning, other NPS units.
+- Change the visual direction (fonts, palette, patch frame).
+
+## Owner's existing setup (for reference)
+
+The deploy pattern copies the owner's portfolio site. On the owner's machine those files sit next to this repo: `../portfolio/.github/workflows/deploy.yml` and `../vps/portfolio.docker-compose.yml`. The repo's own `.github/workflows/deploy.yml` and `docker-compose.prod.yml` are the result, so you don't need them.
 
 ## Decisions already made: don't reopen these
 
@@ -33,36 +72,9 @@ You're picking up a project that was **designed in another session**. The design
 - On phones: a **bottom tab bar** (Map, Collection), a **sticky Collect bar** on the park page, and a milestone detail sheet. The collection page groups by **A–Z, Region or Recent**.
 - **Name:** "Parks Collector". The site is **not indexed** (noindex + `robots.txt` disallow) until the owner chooses to share it. The domain and repo visibility are set by the owner at deploy.
 - **Fonts:** Oswald + Inter. **Palette:** see the plan's Global Constraints. Light and dark mode.
-- **Deploy:** follows the owner's VPS guide; see `docs/deployment.md`. Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector`, tags `latest` and the commit SHA) via GitHub Actions on push to `main` (tests and lint first), then SSH to the VPS `docker compose pull && up -d`. Compose file `docker-compose.prod.yml` (container `national-parks-collector-app`, external `proxy` network, no published ports, `/api/health` healthcheck), served at `https://parks.bakadev.cloud` through Nginx Proxy Manager. `NPS_API_KEY` comes from a `.env` on the VPS.
+- **Deploy:** follows the owner's VPS guide; see `docs/deployment.md`. Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector`, tags `latest` and the commit SHA) via GitHub Actions on push to `main` (tests, lint and typecheck first), then SSH to the VPS `docker compose pull && docker compose up -d --wait`, so the job fails if the container never becomes healthy. Compose file `docker-compose.prod.yml` (container `national-parks-collector-app`, external `proxy` network, no published ports, `/api/health` healthcheck), served at `https://parks.bakadev.cloud` through Nginx Proxy Manager. `NPS_API_KEY` comes from a `.env` on the VPS. The server's `docker-compose.yml` is a manual copy of `docker-compose.prod.yml` and must be re-copied when that file changes.
 - Dev also runs in Docker (`compose.yaml` dev target with hot reload; `docker compose up --build`, or `NPC_PORT=3100 docker compose up --build` when host port 3000 is taken; `.env.local` is optional). Running natively with `npm run dev` is fine too.
 
-Where the spec says "left to the builder", the plan has already made the call. Follow the plan.
-
-## Environment
-
-- **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). If you're in a fresh checkout without it, the app must still work (that's a requirement). Ask the owner for the key only when you need to verify live NPS data (Task 13). Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable.
-- **Tools:** Node 24 LTS, npm, Docker. Task 2 needs network access to `developer.nps.gov` (park coordinates) and Wikipedia (established year and acreage). Task 7 needs npm to install `us-atlas`.
-- **Not needed:** Higgsfield, the design canvas, Context7, Figma. Everything is in the repo. Library versions may have moved since the plan was written (Next.js, Tailwind v4, shadcn CLI). Check their current docs when a command or API in the plan doesn't match.
-
-## How to work
-
-- Do tasks **in order**. Each one depends on names the earlier tasks define; the **Interfaces** block is the contract.
-- Work **test-first** as each task's steps say. Run the stated command, see it fail, implement, see it pass.
-- **Commit after every task** with the message given. Keep `.env.local` out of git; check `git status` before the first commit.
-- If you have the superpowers skills, use `superpowers:subagent-driven-development` or `superpowers:executing-plans` as the plan header says. If not, just follow the checkboxes.
-- Visual work (Tasks 8–13): compare against the matching board in `design/canvas/` at 1440px and 390px before committing.
-- When the plan and reality disagree (a package API changed, a test value is wrong), fix it in the smallest way that keeps the spec's intent. Note the change in the commit message and at the bottom of this file under **Deviations log**.
-
-## Don't do these without the owner
-
-- Create or push to a GitHub repo, add secrets, or touch the VPS. `docs/deployment.md` documents those steps for the owner.
-- Generate art or spend credits on any service.
-- Add features outside the spec: accounts, sharing, trip planning, other NPS units.
-- Change the visual direction (fonts, palette, patch frame).
-
-## Owner's existing setup (for reference)
-
-The deploy pattern copies the owner's portfolio site. On the owner's machine those files sit next to this repo: `../portfolio/.github/workflows/deploy.yml` and `../vps/portfolio.docker-compose.yml`. The plan's Task 14 has their full content, so you don't need them.
 
 ## Deviations log
 
@@ -75,7 +87,7 @@ _(Append entries as you go: date, task, what changed, why.)_
 - **2026-11-14, Task 5.** `buildArtIndex` lives in `src/lib/art-index.ts` (no Node APIs) and `src/lib/art.ts` re-exports it, so the index script can run before the generated JSON exists. Patch band: names that won't fit on one line at ~70% of the board's 19px break onto two lines at a space or dash, and the band then starts at 68% instead of 74%, so the "· NATIONAL PARK ·" line stays clear of the shield point. The band content also sits higher than the board's 11px top padding (6px at xl) for the same reason. `sm` patches drop the "· NATIONAL PARK ·" line.
 - **2026-11-14, Task 5.** `src/data/art-index.generated.json` is committed, not gitignored, so a fresh clone can lint, typecheck and test; the `predev`/`prebuild`/`pretest` hooks still regenerate it when art is added.
 - **2026-11-14, Task 13 (done).** Added a root `src/app/not-found.tsx` with the same "Park not found" content (shared `src/components/park/park-not-found.tsx`), because `dynamicParams = false` sends unknown slugs to the root not-found page. Every unknown URL returns 404 inside the app shell.
-- **2026-11-14, planned (owner's call).** Task 14 builds and verifies the Docker images locally only. `.github/workflows/deploy.yml` and `deploy/*` are deferred until the owner asks for deploy work. No remote, no pushes.
+- **2026-11-14, planned (owner's call). Superseded by the Task 14 entry below.** Task 14 builds and verifies the Docker images locally only. `.github/workflows/deploy.yml` and `deploy/*` are deferred until the owner asks for deploy work. No remote, no pushes.
 - **2026-11-14, Task 8.** Tokens: `--accent`/`--accent-foreground` are now shadcn's neutral hover/focus pair (warm `#ece6d9` light, `#263a33` dark; same for `--sidebar-accent`), because shadcn menus and ghost buttons use `bg-accent` and were highlighting solid orange. The brand orange is its own token, `--sunset` (`#e0782f`, Tailwind `sunset`), next to the existing `--accent-text`; the milestone ring now strokes `var(--sunset)`. Use `sunset`/`accent-text` for intentional orange, never `accent`.
 - **2026-11-14, Task 8.** Shell details beyond the boards: nav pills are 44px tall (board: 40px) with the header padding cut to 14px so the header stays 72px; the desktop header gets the same borderless "More" (ellipsis) button as the phone board, holding only Appearance (Light/Dark/System). In dark mode the active pill uses `text-primary-foreground` (dark ink) instead of white, since white on the dark-theme primary `#4f9a77` is only ~3.4:1. The Map/Collection matching lives in `src/components/nav-items.ts`. The tab bar uses the board's own icon paths.
 - **2026-11-14, Task 9.** `CelebrationStep`'s park step also carries `count` (known parks collected right after the action), captured in `toggle`, so "park {count} of 63" stays right when two collects queue up inside the same millisecond. Newly completed states are queued in alphabetical order of state *name*. The celebration keyframes (`patch-stamp`, `celebrate-rise`, `celebrate-fade`) live in `globals.css`. The dialog adds a ghost close button (not on the board) and keeps its visual area at the xl patch height (228px) so its size doesn't jump between steps. The state step (not on the board) shows the postal code on a `--state-complete` medallion with a check chip, in the milestone badge's language. Confetti draws on a canvas inside the dialog, behind the patch, like the board's confetti zone.
@@ -86,9 +98,13 @@ _(Append entries as you go: date, task, what changed, why.)_
 - **2026-11-14, Task 13.** Park page: besides the brief's files, `nps-loaders.ts` (React `cache` around the two NPS calls so the header's nps.gov link and the live sections share one request), `nps-link.tsx` (the nps.gov link renders at once with `https://www.nps.gov/{code}/` and switches to the API's `url` when it resolves), `park-links.ts` and `park-not-found.tsx`. Page colours are `--park-*` tokens with dark equivalents. Collect copy follows the app convention ("Collect" / "✓ Collected") instead of the board's "Collect this park". Header facts read "Established {year} · {acres} acres · {region}" (board: sq mi); the phone stat row shows year, acres and a one-word region ("Pacific", "Rockies"…). On phones the header also keeps "Open in Google Maps ↗" (not on the phone board); nps.gov is the sticky bar's icon. The phone state line is plain case as on the phone board (desktop uppercase). The sidebar card sits at the top of its column (board: stretched). Photos show their NPS credit beneath; only `https://www.nps.gov/` images are used. Alerts show all returned (up to 20), with "Live from NPS" beside the heading on desktop. The page also sets `revalidate = 3600`: a keyless build makes no fetch, so without it the 63 pages would keep the "unavailable" note forever.
 
 - **2026-11-14, Task 14.** Deployment follows the owner's VPS guide instead of the plan's `deploy/` files: container `national-parks-collector-app`, compose file `docker-compose.prod.yml` at the repo root (with a 512 MB `mem_limit`), image tags `latest` plus the commit SHA, `GET /api/health` (healthcheck in both the Dockerfile and compose), and the guide at `docs/deployment.md` (subdomain `parks`). `.github/workflows/deploy.yml` has a `test` job the deploy job needs. Images were built and run locally only; nothing was pushed or deployed.
+- **2026-11-14, Task 15.** The e2e port is configurable (`E2E_PORT`, default 3217) instead of the plan's fixed 3000, because 3000 is often taken on a dev machine. The web server is the production standalone build started by `scripts/start-standalone.mjs` (copies `public/` and `.next/static` beside `.next/standalone`, like the Dockerfile), with `NPS_API_KEY` empty. Extra scenarios beyond the plan: two tabs (no celebration on the second), un-collect, state fill (Utah art, Maine stitched), `/api/health`, noindex, and one desktop run with motion enabled. Playwright runs with reduced motion otherwise.
 - **2026-11-14, Task 16 (owner-requested, not in the plan).** Complete states follow option E of `.superpowers/explorations/state-fill`: toned park art where the state's featured park (earliest-collected park in it with real art, ties by slug) has a patch, clipped to the state with a cream keyline and a darker border; otherwise the hatched "stitched" green with a star badge. Insets and small states (lower-48 bbox area under 7,000 units: IN, ME, OH, SC, WV among states with parks) always get the stitched green; the placeholder never appears on the map. `scripts/build-map.ts` now writes a `bbox` and a `badge` point per state (badge inside the shape, clear of every pin and leader anchor; `src/lib/geometry.ts`). Logic: `src/lib/state-fills.ts`; crop hints: `src/data/state-art.ts`; drawing: `src/components/map/state-fill.tsx`; tokens `--map-complete-*`, `--map-stitch*`, `--map-badge*`. Not copied from the exploration: its letterpress relief under the land and its stronger texture (0.72), so incomplete states look exactly as before. No fade on completion (the fill previously faded in 700ms). The legend adds "with park art" after "State complete". `--state-complete` stays for the celebration's state medallion.
+- **2026-11-14, final fix wave (whole-project review, e2e review, owner reports).** Park pages now `revalidate = 300` (was 3600): CI builds without the key, so every page is prerendered with the "unavailable" note and keeps it for one period after each deploy; NPS calls stay bounded by the fetch cache (1h alerts, 24h details) and failed fetches are not cached. The NPS client timeout is 90 s (`NPS_TIMEOUT_MS`; the API has answered correctly but slowly) and `next.config.ts` sets `staticPageGenerationTimeout: 240` so a slow NPS cannot fail static generation; details and alerts are still fetched in parallel. NPS text is normalised (`src/lib/nps/text.ts`: tags stripped, common entities decoded, newlines kept for paragraphs); alert "More info" links must be `https:` on nps.gov. The collection provider sets `<body data-hydrated="true">` after mount, the signal the e2e tests wait for. One `CollectToggle` replaces four hand copies (the idle background token is now `--collect-idle`, was `--map-card-button`); the patch grid's toggle gets the same 2px border as the others. `parkFullName` gives "National Park of American Samoa". Skip links: "Skip to content" in the layout and "Skip the map" on Home. Exit animations hold their last frame (`fill-mode-forwards`) so closing a dialog no longer flashes the scrim back, and one base-layer rule gives every button, menu item, option and tab a pointer cursor. The e2e suite gained a WebKit project ("Mobile Safari", iPhone 14) that runs the phone scenarios and the state-fill check. `npm start` runs the standalone server. CI adds a typecheck step and the deploy waits for the container to be healthy.
+
 
 ## Backlog (owner's ideas, not scheduled)
 
 - **Country image reveal (2026-11-14).** A long-term replacement for per-state fills: one custom illustration of the whole country in the patch style. Completing a state reveals that state's piece of the image. Collecting the last of the 63 parks fills in the entire country, including states with no national park, to show the full picture. This avoids choosing between several parks' art in one state, leaves no gaps for states without parks, and removes the problems of neighbouring images not matching and of states too small to show art. It needs one commissioned or generated country-wide image (owner's approval required before generating any art) and would build on the state-fill work in Task 16.
-- **2026-11-14, Task 15.** The e2e port is configurable (`E2E_PORT`, default 3217) instead of the plan's fixed 3000, because 3000 is often taken on a dev machine. The web server is the production standalone build started by `scripts/start-standalone.mjs` (copies `public/` and `.next/static` beside `.next/standalone`, like the Dockerfile), with `NPS_API_KEY` empty. Extra scenarios beyond the plan: two tabs (no celebration on the second), un-collect, state fill (Utah art, Maine stitched), `/api/health`, noindex, and one desktop run with motion enabled. Playwright runs with reduced motion otherwise.
+- **Live NPS sections per request.** Render them per request with a small server-side TTL cache, so alerts are never stale on first view (today they come from a static page that regenerates every 5 minutes).
+- **Halve home-page HTML.** Draw state paths once (`<defs>` + `<use>`) instead of repeating them.
