@@ -35,4 +35,11 @@ describe("MilestoneBadge", () => {
     );
     expect(container.querySelector('[style*="grayscale"]')).not.toBeNull();
   });
+
+  test("unlocked badges are not grayscale", () => {
+    const { container } = render(
+      <MilestoneBadge milestone={get("ten")} progress={progress(10, 10)} size={112} />,
+    );
+    expect(container.querySelector('[style*="grayscale"]')).toBeNull();
+  });
 });

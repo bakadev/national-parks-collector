@@ -1,0 +1,18 @@
+{
+  "patches": {
+    "everglades": "/patches/everglades.webp",
+    "glacier": "/patches/glacier.webp",
+    "placeholder": "/patches/placeholder.webp",
+    "zion": "/patches/zion.webp"
+  },
+  "badges": {
+    "ak": "/badges/ak.webp",
+    "all": "/badges/all.webp",
+    "b48": "/badges/b48.webp",
+    "f": "/badges/f.webp",
+    "first": "/badges/first.webp",
+    "m5": "/badges/m5.webp",
+    "q": "/badges/q.webp",
+    "ten": "/badges/ten.webp"
+  }
+}

@@ -23,4 +23,12 @@ describe("Patch", () => {
     const wrapper = screen.getByRole("img");
     expect(wrapper.getAttribute("style")).toContain("grayscale(1)");
   });
+
+  test("sets a long name on two lines", () => {
+    render(
+      <Patch slug="black-canyon-of-the-gunnison" name="Black Canyon of the Gunnison" collected size="xl" />,
+    );
+    expect(screen.getByText("BLACK CANYON")).toBeInTheDocument();
+    expect(screen.getByText("OF THE GUNNISON")).toBeInTheDocument();
+  });
 });

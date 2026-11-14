@@ -1,5 +1,6 @@
 // Scans public/patches and public/badges and writes src/data/art-index.generated.json.
-// Runs before dev, build and test (see package.json). The output is gitignored.
+// Runs before dev, build and test (see package.json). The output is committed (sorted, so
+// it is stable) so a fresh clone can lint, typecheck and test; the hooks refresh it when art changes.
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildArtIndex } from "../src/lib/art-index";

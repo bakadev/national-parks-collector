@@ -44,6 +44,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# generated art index (scripts/build-art-index.ts)
-/src/data/art-index.generated.json
