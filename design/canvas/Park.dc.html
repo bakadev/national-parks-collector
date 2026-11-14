@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Park page — Zion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4d3a}a:hover{color:#163828}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f2ec; color: #1d2b28; font-family: Inter, system-ui, sans-serif">
+  <header style="border-bottom: 1px solid #e2dbcd">
+    <div style="max-width: 1320px; margin: 0 auto; padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <a href="Home.dc.html" style="display: flex; gap: 10px; align-items: center; text-decoration: none; color: #1d2b28">
+        <img src="../generated/support-1/web/mark.svg" alt="" style="width: 34px; height: 34px">
+        <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 20px; letter-spacing: 0.04em">PARKS COLLECTOR</span>
+      </a>
+      <nav aria-label="Main" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+        <a href="Home.dc.html" style="padding: 10px 14px; border-radius: 999px; color: #1d2b28; text-decoration: none; font-size: 14px; font-weight: 600">Map</a>
+        <a href="Collection.dc.html" style="padding: 10px 14px; border-radius: 999px; color: #1d2b28; text-decoration: none; font-size: 14px; font-weight: 600">Collection</a>
+        <button type="button" style="padding: 10px 14px; border-radius: 999px; border: 1px solid #d3cbbb; background: transparent; color: #1d2b28; font: 600 14px Inter, sans-serif; cursor: pointer">Backup</button>
+      </nav>
+    </div>
+  </header>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 32px">
+    <a href="Home.dc.html" style="font-size: 14px; font-weight: 600; text-decoration: none">← Back to map</a>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 36px; align-items: center; background: #ffffff; border: 1px solid #e2dbcd; border-radius: 20px; padding: 32px">
+      <div role="img" aria-label="Zion National Park patch" style="{{patchStyle}}">
+        <div style="position: absolute; inset: 0; background: #ffffff; clip-path: polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)"></div>
+        <div style="position: absolute; inset: 0; clip-path: polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)">
+          <img src="../generated/test-1/web/nbp-zion.jpg" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block">
+          <div style="position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: rgba(24,32,30,0.9); display: flex; flex-direction: column; align-items: center; padding-top: 10px; gap: 3px">
+            <span style="font-family: Oswald, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.16em; color: #ffffff">ZION</span>
+            <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 7px; letter-spacing: 0.3em; color: #f2b45c">· NATIONAL PARK ·</span>
+          </div>
+        </div>
+      </div>
+      <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px">
+        <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #b4521a">Utah</p>
+        <h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 52px; line-height: 1.02; letter-spacing: 0.01em">Zion National Park</h1>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 15px; color: #4f5a54">
+          <span>Established 1919</span>
+          <span>229 sq mi</span>
+          <span>Southwest region</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-top: 6px">
+          <sc-if value="{{collected}}" hint-placeholder-val="{{ true }}">
+            <button type="button" aria-pressed="true" onClick="{{toggle}}" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: none; background: #1f4d3a; color: #ffffff; font: 600 16px Inter, sans-serif; cursor: pointer; display: flex; gap: 8px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Collected</button>
+          </sc-if>
+          <sc-if value="{{notCollected}}" hint-placeholder-val="{{ false }}">
+            <button type="button" aria-pressed="false" onClick="{{toggle}}" style="min-height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid #1f4d3a; background: #ffffff; color: #1f4d3a; font: 600 16px Inter, sans-serif; cursor: pointer">Collect this park</button>
+          </sc-if>
+          <a href="https://www.nps.gov/zion/" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 6px">nps.gov ↗</a>
+          <a href="https://www.google.com/maps/search/Zion+National+Park" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 6px">Open in Google Maps ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <sc-if value="{{live}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 32px">
+        <section aria-labelledby="alerts" style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap">
+            <h2 id="alerts" style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 26px; letter-spacing: 0.02em">Current alerts</h2>
+            <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5d665f">Live from NPS · sample shown</span>
+          </div>
+          <div style="display: flex; gap: 14px; align-items: flex-start; background: #fdf1e4; border: 1px solid #f0cfa8; border-radius: 14px; padding: 16px 18px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b4521a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg>
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <p style="margin: 0; font-weight: 600; font-size: 15px">Angels Landing requires a permit</p>
+              <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4f5a54">Hikers need a permit to continue past Scout Lookout. Apply through the seasonal or day-before lottery.</p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 14px; align-items: flex-start; background: #ffffff; border: 1px solid #e2dbcd; border-radius: 14px; padding: 16px 18px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f4d3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <p style="margin: 0; font-weight: 600; font-size: 15px">Zion Canyon Scenic Drive: shuttle-only in season</p>
+              <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4f5a54">Private vehicles aren’t allowed on the Scenic Drive while the park shuttle runs.</p>
+            </div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-wrap: wrap; gap: 24px">
+          <div style="flex: 2 1 420px; display: flex; flex-direction: column; gap: 14px">
+            <h2 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 26px; letter-spacing: 0.02em">About</h2>
+            <p style="margin: 0; font-size: 16px; line-height: 1.65; color: #34403b">Sheer Navajo sandstone cliffs in cream, pink and red rise above the Virgin River. Trails run from easy riverside walks to The Narrows and Angels Landing.</p>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+              <div role="img" aria-label="Park photo from NPS" style="aspect-ratio: 4 / 3; border-radius: 12px; background: #e3c2a8; display: flex; align-items: flex-end; padding: 10px; font-size: 12px; color: #5a3f2e">NPS photo</div>
+              <div role="img" aria-label="Park photo from NPS" style="aspect-ratio: 4 / 3; border-radius: 12px; background: #d9a483; display: flex; align-items: flex-end; padding: 10px; font-size: 12px; color: #4a2f20">NPS photo</div>
+              <div role="img" aria-label="Park photo from NPS" style="aspect-ratio: 4 / 3; border-radius: 12px; background: #b9c9b5; display: flex; align-items: flex-end; padding: 10px; font-size: 12px; color: #2f4030">NPS photo</div>
+            </div>
+          </div>
+          <aside style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 14px; background: #ffffff; border: 1px solid #e2dbcd; border-radius: 16px; padding: 20px">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5d665f">Hours</p>
+              <p style="margin: 0; font-size: 15px">Open 24 hours, year-round</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5d665f">Entrance fee</p>
+              <p style="margin: 0; font-size: 15px">[From NPS: private vehicle, 7 days]</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5d665f">Activities</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                <span style="padding: 6px 10px; border-radius: 999px; background: #eef2ea; font-size: 13px">Hiking</span>
+                <span style="padding: 6px 10px; border-radius: 999px; background: #eef2ea; font-size: 13px">Canyoneering</span>
+                <span style="padding: 6px 10px; border-radius: 999px; background: #eef2ea; font-size: 13px">Camping</span>
+                <span style="padding: 6px 10px; border-radius: 999px; background: #eef2ea; font-size: 13px">Biking</span>
+                <span style="padding: 6px 10px; border-radius: 999px; background: #eef2ea; font-size: 13px">Stargazing</span>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>
+    </sc-if>
+    <sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="background: #ffffff; border: 1px dashed #c9c0ae; border-radius: 14px; padding: 18px 20px; font-size: 15px; color: #4f5a54">Live park info is unavailable right now. Your collection is unaffected.</div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"apiAvailable":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1420}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { collected: true }; }
+  renderVals() {
+    const live = this.props.apiAvailable ?? true;
+    const c = this.state.collected;
+    return {
+      collected: c,
+      notCollected: !c,
+      toggle: () => this.setState({ collected: !c }),
+      live: live,
+      offline: !live,
+      patchStyle: 'position: relative; width: 180px; height: 216px; flex: none; filter: ' + (c ? 'drop-shadow(0 8px 14px rgba(40,30,20,0.2))' : 'grayscale(1)') + '; opacity: ' + (c ? '1' : '0.42'),
+    };
+  }
+}
+</script>
+</body>
+</html>

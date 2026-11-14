@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+  <defs>
+    <clipPath id="clip"><path d="M100 10 L188 36 L188 204 L100 230 L12 204 L12 36 Z"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ee7f3b"/>
+      <stop offset="0.5" stop-color="#f7bb63"/>
+      <stop offset="1" stop-color="#fde2a4"/>
+    </linearGradient>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd0c8"/>
+      <stop offset="1" stop-color="#3f9b9a"/>
+    </linearGradient>
+  </defs>
+  <path d="M100 3 L195 31 L195 209 L100 237 L5 209 L5 31 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <g clip-path="url(#clip)">
+    <rect width="200" height="240" fill="url(#sky)"/>
+    <circle cx="100" cy="88" r="24" fill="#fff2cf"/>
+    <path d="M0 122 L38 120 L50 104 L78 104 L90 116 L118 114 L130 98 L158 98 L170 110 L200 110 L200 240 L0 240 Z" fill="#ea9560"/>
+    <path d="M60 140 L76 128 L96 132 L112 126 L140 140 L140 180 L60 180 Z" fill="#d8784a"/>
+    <path d="M0 44 L16 40 L26 52 L40 50 L52 66 L58 90 L66 118 L74 148 L84 180 L0 180 Z" fill="#c4532f"/>
+    <path d="M6 84 L46 82 M10 106 L56 104 M14 128 L64 126" stroke="#de7a4f" stroke-width="2" opacity="0.6"/>
+    <path d="M0 70 L14 66 L30 86 L44 112 L56 142 L66 180 L0 180 Z" fill="#9b3a23"/>
+    <path d="M200 36 L184 34 L172 46 L160 46 L148 62 L140 90 L132 120 L124 150 L116 180 L200 180 Z" fill="#b6462a"/>
+    <path d="M196 80 L152 78 M196 104 L144 102 M196 128 L136 126" stroke="#d26a44" stroke-width="2" opacity="0.6"/>
+    <path d="M200 62 L186 60 L170 82 L158 110 L146 142 L136 180 L200 180 Z" fill="#83301e"/>
+    <path d="M58 152 Q100 140 142 152 L150 180 L50 180 Z" fill="#7d9148"/>
+    <path d="M97 144 Q110 150 99 158 Q86 167 103 180 L121 180 Q102 168 113 159 Q122 151 103 144 Z" fill="url(#river)"/>
+    <path d="M44 180 L50 158 L56 180 Z M54 180 L61 152 L68 180 Z M64 180 L69 164 L74 180 Z" fill="#244a33"/>
+    <path d="M128 180 L134 162 L140 180 Z M138 180 L145 150 L152 180 Z M150 180 L156 160 L162 180 Z" fill="#244a33"/>
+    <rect y="178" width="200" height="62" fill="#3a1c16"/>
+    <text x="104" y="205" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Impact, sans-serif" font-weight="700" font-size="26" letter-spacing="8" fill="#ffffff">ZION</text>
+    <text x="101" y="220" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Helvetica, sans-serif" font-weight="600" font-size="8" letter-spacing="2.5" fill="#f3c46a">· NATIONAL PARK ·</text>
+  </g>
+  <path d="M100 10 L188 36 L188 204 L100 230 L12 204 L12 36 Z" fill="none" stroke="#2a1410" stroke-width="2" stroke-linejoin="round"/>
+</svg>

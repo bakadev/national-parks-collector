@@ -1,0 +1,6 @@
+# secrets
+.env*.local
+.env
+
+# macOS
+.DS_Store

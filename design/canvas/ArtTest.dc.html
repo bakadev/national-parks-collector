@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Generated art test</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4d3a}a:hover{color:#163828}
+</style>
+</helmet>
+<div style="width: 1400px; height: 900px; box-sizing: border-box; padding: 52px 64px; background: #f5f2ec; color: #1d2b28; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 30px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #b4521a">Generated art · test 1</p>
+    <h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 40px">Vintage poster art, masked into the patch</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 15px; line-height: 1.55; color: #4f5a54">Same prompt, two models. Each image is text-free art. The shield, white border and name band are drawn by the app on top.</p>
+  </div>
+  <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+    <div style="display: flex; gap: 40px; align-items: center">
+      <div style="width: 220px; flex: none; display: flex; flex-direction: column; gap: 6px">
+        <p style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 22px">{{r.model}}</p>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4f5a54">{{r.note}}</p>
+      </div>
+      <sc-for list="{{r.items}}" as="p" hint-placeholder-count="3">
+        <div style="position: relative; width: 210px; height: 252px; flex: none; filter: drop-shadow(0 6px 10px rgba(40,30,20,0.18))">
+          <div style="position: absolute; inset: 0; background: #ffffff; clip-path: polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)"></div>
+          <div style="position: absolute; inset: 0; clip-path: polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)">
+            <img src="{{p.img}}" alt="{{p.alt}}" style="width: 100%; height: 100%; object-fit: cover; display: block">
+            <div style="position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: rgba(24,32,30,0.9); display: flex; flex-direction: column; align-items: center; padding-top: 12px; gap: 3px">
+              <span style="font-family: Oswald, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.16em; color: #ffffff">{{p.name}}</span>
+              <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 8px; letter-spacing: 0.3em; color: #f2b45c">· NATIONAL PARK ·</span>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mk = (z, g, e) => [
+      { img: z, name: 'ZION', alt: 'Zion art' },
+      { img: g, name: 'GLACIER', alt: 'Glacier art' },
+      { img: e, name: 'EVERGLADES', alt: 'Everglades art' },
+    ];
+    return {
+      size: 'position: relative; width: 210px; height: 252px; flex: none; filter: drop-shadow(0 6px 10px rgba(40,30,20,0.18))',
+      rows: [
+        { model: 'Nano Banana Pro', note: 'Flat screen-print look. Bold, reads well small. 2 credits each.', items: mk('../generated/test-1/web/nbp-zion.jpg', '../generated/test-1/web/nbp-glacier.jpg', '../generated/test-1/web/nbp-everglades.jpg') },
+        { model: 'GPT Image 2.6', note: 'Painterly gouache look, closest to your reference. 0.5 credits each.', items: mk('../generated/test-1/web/gpt-zion.jpg', '../generated/test-1/web/gpt-glacier.jpg', '../generated/test-1/web/gpt-everglades.jpg') },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+  <defs>
+    <clipPath id="clip"><path d="M100 10 L188 36 L188 204 L100 230 L12 204 L12 36 Z"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2603a"/>
+      <stop offset="0.5" stop-color="#f29a4c"/>
+      <stop offset="1" stop-color="#f9d27e"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8590"/>
+      <stop offset="1" stop-color="#1f5560"/>
+    </linearGradient>
+  </defs>
+  <path d="M100 3 L195 31 L195 209 L100 237 L5 209 L5 31 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <g clip-path="url(#clip)">
+    <rect width="200" height="240" fill="url(#sky)"/>
+    <circle cx="100" cy="128" r="32" fill="#ffe6a6"/>
+    <path d="M6 130 Q14 118 26 123 Q34 115 44 124 Q50 122 54 130 Z" fill="#3b4a33"/>
+    <path d="M140 130 Q148 120 158 124 Q166 114 178 122 Q188 120 196 130 Z" fill="#3b4a33"/>
+    <rect y="130" width="200" height="50" fill="url(#water)"/>
+    <rect x="78" y="134" width="44" height="2.5" rx="1.2" fill="#ffd889" opacity="0.8"/>
+    <rect x="84" y="140" width="32" height="2.5" rx="1.2" fill="#ffd889" opacity="0.7"/>
+    <rect x="90" y="146" width="20" height="2.5" rx="1.2" fill="#ffd889" opacity="0.6"/>
+    <rect x="95" y="152" width="10" height="2.5" rx="1.2" fill="#ffd889" opacity="0.5"/>
+    <path d="M0 180 L0 158 L5 148 L9 160 L14 144 L18 158 L24 150 L28 162 L33 146 L37 160 L43 152 L47 164 L52 150 L56 164 L62 156 L66 168 L70 158 L74 170 L78 164 L82 180 Z" fill="#7b9a3c"/>
+    <path d="M200 180 L200 154 L195 146 L191 158 L186 142 L182 156 L176 148 L172 160 L167 146 L163 160 L157 152 L153 166 L148 156 L144 168 L138 160 L134 172 L128 180 Z" fill="#7b9a3c"/>
+    <path d="M0 180 L0 166 L6 158 L10 170 L16 160 L22 172 L28 164 L34 176 L40 168 L46 180 Z M200 180 L200 168 L194 160 L190 172 L184 162 L178 174 L172 166 L166 180 Z" fill="#4f6e2b"/>
+    <path d="M139 178 L141 152 M147 178 L146 152" stroke="#2f2a22" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="146" cy="146" rx="12" ry="7" fill="#fbfaf6" transform="rotate(-18 146 146)"/>
+    <path d="M134 150 L126 156 L136 152 Z" fill="#fbfaf6"/>
+    <path d="M154 141 Q162 132 154 124 Q148 118 154 111" stroke="#fbfaf6" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+    <circle cx="155.5" cy="110" r="3.4" fill="#fbfaf6"/>
+    <path d="M158 110 L169 112" stroke="#e8b23a" stroke-width="1.8" stroke-linecap="round"/>
+    <rect y="178" width="200" height="62" fill="#1e3c2c"/>
+    <text x="102" y="204" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Impact, sans-serif" font-weight="700" font-size="20" letter-spacing="3" fill="#ffffff">EVERGLADES</text>
+    <text x="101" y="220" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Helvetica, sans-serif" font-weight="600" font-size="8" letter-spacing="2.5" fill="#f2b45c">· NATIONAL PARK ·</text>
+  </g>
+  <path d="M100 10 L188 36 L188 204 L100 230 L12 204 L12 36 Z" fill="none" stroke="#10241a" stroke-width="2" stroke-linejoin="round"/>
+</svg>

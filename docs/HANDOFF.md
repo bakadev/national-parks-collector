@@ -1,0 +1,69 @@
+# Handoff: National Parks Collector
+
+You're picking up a project that was **designed in another session**. The design is approved and the build plan is written, but **no app code exists yet**. This page tells you what to read, what's already decided, and how to work. You won't have the earlier conversation, so everything you need is in this repo.
+
+## Status (2026-11-14)
+
+| Item | State |
+|---|---|
+| Design spec | ✅ Approved by the owner: `docs/superpowers/specs/2026-11-14-national-parks-collector-design.md` |
+| Visual mockups | ✅ Approved. Sources in `design/canvas/` (read `design/canvas/README.md`) |
+| Art | ✅ Logo, 8 badges, placeholder, home header, map texture, and 3 park patches (Zion, Glacier, Everglades) in `design/generated/`. ⏳ The 60 other patches are the owner's job later; prompts are in `design/art-prompts.md` |
+| Build plan | ✅ `docs/superpowers/plans/2026-11-14-national-parks-collector.md`: 15 tasks |
+| Code / git repo | ❌ Not started. Task 1 runs `git init` |
+
+## Read in this order
+
+1. **This file.**
+2. **The plan.** It's your work order. Every task lists files, interfaces, tests, and the exact values to use.
+3. **The spec.** The plan argues from it. Where the plan says "per spec", the spec is the authority.
+4. **`design/canvas/README.md`**, then the board for whatever UI you're building. The boards are HTML with inline styles: copy sizes, colors, copy and layout from them.
+5. `design/art-prompts.md`, only if you touch art.
+
+## Decisions already made: don't reopen these
+
+- Scope is the **63 designated National Parks** only. A park is either collected or not, with one checkmark.
+- Optional visit details ("memories": dates, notes, photos) are **later**, not v1, and never affect collected status.
+- Single user, **no sign-in**. Storage is **localStorage now, Postgres later**, behind the `CollectionStore` interface. localStorage is a short-lived POC: there is **no backup, export or import feature**, so don't add one. The mockups' "Backup" button is dropped.
+- **Stylized illustrated map** from real `us-atlas` geography, not a zoomable tile map. Insets for AK, HI, American Samoa and the Virgin Islands. States turn green when all their parks are collected. "Find a park" search sits above the map.
+- **Patch art** is AI-generated vintage poster art (Higgsfield, Nano Banana Pro) with **no text in the images**. The app draws the shield frame, name band and lettering. Missing art falls back to the placeholder.
+- Clicking a map pin opens a **park card** with Collect + "View park →". On desktop it's a popover; on phones, a bottom sheet.
+- **Collect celebration** dialog, plus milestone and state-complete steps. Respects reduced motion. Un-collecting never celebrates.
+- **8 milestones:** First park, 10, 25, 50, All 63, Mighty 5, Last Frontier (Alaska 8), Beyond the Lower 48 (12). No "want to go" list.
+- On phones: a **bottom tab bar** (Map, Collection), a **sticky Collect bar** on the park page, and a milestone detail sheet. The collection page groups by **A–Z, Region or Recent**.
+- **Name:** "Parks Collector". The site is **not indexed** (noindex + `robots.txt` disallow) until the owner chooses to share it. The domain and repo visibility are set by the owner at deploy.
+- **Fonts:** Oswald + Inter. **Palette:** see the plan's Global Constraints. Light and dark mode.
+- **Deploy:** Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector:latest`) via GitHub Actions on push to `main`, then SSH to the VPS `docker compose pull && up -d`. External `proxy` network (Nginx Proxy Manager), no published ports, `NPS_API_KEY` from a `.env` on the VPS.
+- Dev also runs in Docker (`compose.yaml` dev target with hot reload). Running natively with `npm run dev` is fine too.
+
+Where the spec says "left to the builder", the plan has already made the call. Follow the plan.
+
+## Environment
+
+- **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). If you're in a fresh checkout without it, the app must still work (that's a requirement). Ask the owner for the key only when you need to verify live NPS data (Task 13). Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable.
+- **Tools:** Node 24 LTS, npm, Docker. Task 2 needs network access to `developer.nps.gov` (park coordinates) and Wikipedia (established year and acreage). Task 7 needs npm to install `us-atlas`.
+- **Not needed:** Higgsfield, the design canvas, Context7, Figma. Everything is in the repo. Library versions may have moved since the plan was written (Next.js, Tailwind v4, shadcn CLI). Check their current docs when a command or API in the plan doesn't match.
+
+## How to work
+
+- Do tasks **in order**. Each one depends on names the earlier tasks define; the **Interfaces** block is the contract.
+- Work **test-first** as each task's steps say. Run the stated command, see it fail, implement, see it pass.
+- **Commit after every task** with the message given. Keep `.env.local` out of git; check `git status` before the first commit.
+- If you have the superpowers skills, use `superpowers:subagent-driven-development` or `superpowers:executing-plans` as the plan header says. If not, just follow the checkboxes.
+- Visual work (Tasks 8–13): compare against the matching board in `design/canvas/` at 1440px and 390px before committing.
+- When the plan and reality disagree (a package API changed, a test value is wrong), fix it in the smallest way that keeps the spec's intent. Note the change in the commit message and at the bottom of this file under **Deviations log**.
+
+## Don't do these without the owner
+
+- Create or push to a GitHub repo, add secrets, or touch the VPS. `deploy/README.md` (Task 14) documents those steps for the owner.
+- Generate art or spend credits on any service.
+- Add features outside the spec: accounts, sharing, trip planning, other NPS units.
+- Change the visual direction (fonts, palette, patch frame).
+
+## Owner's existing setup (for reference)
+
+The deploy pattern copies the owner's portfolio site. On the owner's machine those files sit next to this repo: `../portfolio/.github/workflows/deploy.yml` and `../vps/portfolio.docker-compose.yml`. The plan's Task 14 has their full content, so you don't need them.
+
+## Deviations log
+
+_(Append entries as you go: date, task, what changed, why.)_

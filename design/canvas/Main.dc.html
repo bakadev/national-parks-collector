@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Art kit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4d3a}a:hover{color:#163828}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1180px; box-sizing: border-box; padding: 56px 64px; background: #f5f2ec; color: #1d2b28; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+  <div style="display: flex; gap: 20px; align-items: center">
+    <img src="../generated/support-1/web/mark.svg" alt="Parks Collector logo mark" style="width: 72px; height: 72px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #b4521a">Art kit · generated on Higgsfield</p>
+      <h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 44px; letter-spacing: 0.02em">PARKS COLLECTOR</h1>
+    </div>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 22px">Patches · art + app frame</h2>
+    <div style="display: flex; gap: 32px; align-items: flex-end">
+      <sc-for list="{{patches}}" as="p" hint-placeholder-count="4">
+        <figure style="margin: 0; display: flex; flex-direction: column; gap: 10px; width: 190px">
+          <div style="{{p.wrap}}">
+            <div style="position: absolute; inset: 0; background: #ffffff; clip-path: polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)"></div>
+            <div style="position: absolute; inset: 0; clip-path: polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)">
+              <img src="{{p.img}}" alt="{{p.alt}}" style="width: 100%; height: 100%; object-fit: cover; display: block">
+              <div style="position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: rgba(24,32,30,0.9); display: flex; flex-direction: column; align-items: center; padding-top: 11px; gap: 3px">
+                <span style="font-family: Oswald, sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 0.14em; color: #ffffff">{{p.name}}</span>
+                <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 7px; letter-spacing: 0.3em; color: #f2b45c">· NATIONAL PARK ·</span>
+              </div>
+            </div>
+          </div>
+          <figcaption style="font-size: 13px; line-height: 1.45; color: #4f5a54"><strong style="color: #1d2b28">{{p.caption}}</strong><br>{{p.note}}</figcaption>
+        </figure>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 22px">Milestone badges · art + app ring and number</h2>
+    <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{badges}}" as="b" hint-placeholder-count="8">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+          <div style="position: relative; width: 112px; height: 112px">
+            <div style="position: absolute; inset: 0; border-radius: 999px; box-shadow: 0 0 0 3px #e0782f"></div>
+            <div style="position: absolute; inset: 6px; border-radius: 999px; overflow: hidden">
+              <img src="{{b.img}}" alt="" style="width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); display: block">
+            </div>
+            <sc-if value="{{b.hasNum}}" hint-placeholder-val="{{ true }}">
+              <span style="position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); min-width: 30px; padding: 2px 8px; border-radius: 999px; background: #1d2b28; color: #ffffff; font-family: Oswald, sans-serif; font-weight: 700; font-size: 14px; text-align: center; box-sizing: border-box">{{b.num}}</span>
+            </sc-if>
+          </div>
+          <span style="font-size: 13px; font-weight: 600; padding-top: 4px">{{b.name}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: flex; gap: 32px; align-items: flex-start">
+    <figure style="margin: 0; flex: 3; display: flex; flex-direction: column; gap: 10px">
+      <img src="../generated/support-1/web/home-header.jpg" alt="Panorama: green hills, granite domes, sequoias, a sandstone arch, snowy peaks and a rocky coast with a lighthouse" style="width: 100%; aspect-ratio: 21 / 9; object-fit: cover; border-radius: 14px; display: block">
+      <figcaption style="font-size: 13px; color: #4f5a54"><strong style="color: #1d2b28">Home header</strong> · calm left third holds the progress text</figcaption>
+    </figure>
+    <figure style="margin: 0; flex: 1; display: flex; flex-direction: column; gap: 10px">
+      <img src="../generated/support-1/web/map-texture.jpg" alt="Cream paper texture" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; display: block; border: 1px solid #e2dbcd">
+      <figcaption style="font-size: 13px; color: #4f5a54"><strong style="color: #1d2b28">Map texture</strong> · laid under the SVG map at low opacity</figcaption>
+    </figure>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const wrap = 'position: relative; width: 190px; height: 228px; filter: drop-shadow(0 6px 10px rgba(40,30,20,0.18))';
+    const patches = [
+      { img: '../generated/test-1/web/nbp-zion.jpg', name: 'ZION', alt: 'Zion patch', caption: 'Zion', note: 'Generated test art', wrap: wrap },
+      { img: '../generated/test-1/web/nbp-glacier.jpg', name: 'GLACIER', alt: 'Glacier patch', caption: 'Glacier', note: 'Generated test art', wrap: wrap },
+      { img: '../generated/test-1/web/nbp-everglades.jpg', name: 'EVERGLADES', alt: 'Everglades patch', caption: 'Everglades', note: 'Generated test art', wrap: wrap },
+      { img: '../generated/support-1/web/placeholder.jpg', name: 'YOSEMITE', alt: 'Placeholder patch', caption: 'Placeholder', note: 'Generic scene, real park name', wrap: wrap },
+      { img: '../generated/test-1/web/nbp-zion.jpg', name: 'ZION', alt: 'Zion patch, not yet collected', caption: 'Not yet collected', note: 'Same file, faded by CSS', wrap: wrap + '; filter: grayscale(1); opacity: 0.42' },
+    ];
+    const B = (img, name, num) => ({ img: img, name: name, num: num || '', hasNum: !!num });
+    return {
+      patches: patches,
+      badges: [
+        B('../generated/support-1/web/badge-first.jpg', 'First park', '1'),
+        B('../generated/support-1/web/badge-ten.jpg', '10 parks', '10'),
+        B('../generated/support-1/web/badge-q.jpg', '25 parks', '25'),
+        B('../generated/support-1/web/badge-f.jpg', '50 parks', '50'),
+        B('../generated/support-1/web/badge-all.jpg', 'All 63', '63'),
+        B('../generated/support-1/web/badge-m5.jpg', 'Mighty 5'),
+        B('../generated/support-1/web/badge-ak.jpg', 'Last Frontier'),
+        B('../generated/support-1/web/badge-b48.jpg', 'Beyond the Lower 48'),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

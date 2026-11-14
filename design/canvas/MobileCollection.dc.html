@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone — collection and milestone sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4d3a}a:hover{color:#163828}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #f5f2ec; color: #1d2b28; font-family: Inter, system-ui, sans-serif">
+  <div style="position: absolute; left: 0; right: 0; top: 0; bottom: 84px; overflow-y: auto">
+    <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #e2dbcd">
+      <span style="display: flex; gap: 8px; align-items: center">
+        <img src="../generated/support-1/web/mark.svg" alt="" style="width: 28px; height: 28px">
+        <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 17px; letter-spacing: 0.04em">PARKS COLLECTOR</span>
+      </span>
+      <button type="button" aria-label="More: backup and restore" style="width: 44px; height: 44px; border-radius: 999px; border: none; background: transparent; color: #1d2b28; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+    </header>
+
+    <div style="padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 22px">
+      <h1 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 30px">14 of 63 patches</h1>
+
+      <section aria-labelledby="ms" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 id="ms" style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 20px">Milestones</h2>
+        <div style="display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px">
+          <sc-for list="{{milestones}}" as="m" hint-placeholder-count="5">
+            <button type="button" onClick="{{m.open}}" aria-label="{{m.aria}}" style="flex: none; width: 84px; border: none; background: transparent; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: Inter, sans-serif; color: #1d2b28">
+              <div style="position: relative; width: 76px; height: 76px">
+                <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true" style="position: absolute; inset: 0"><circle cx="38" cy="38" r="34" fill="none" stroke="#e4ddcf" stroke-width="4"/><circle cx="38" cy="38" r="34" fill="none" stroke="#e0782f" stroke-width="4" stroke-linecap="round" stroke-dasharray="{{m.dash}}" transform="rotate(-90 38 38)"/></svg>
+                <div style="position: absolute; inset: 7px; border-radius: 999px; overflow: hidden">
+                  <img src="{{m.img}}" alt="" style="{{m.imgStyle}}">
+                </div>
+                <sc-if value="{{m.hasNum}}" hint-placeholder-val="{{ true }}">
+                  <span style="position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); min-width: 24px; padding: 1px 6px; border-radius: 999px; background: #1d2b28; color: #ffffff; font-family: Oswald, sans-serif; font-weight: 700; font-size: 11px; box-sizing: border-box">{{m.glyph}}</span>
+                </sc-if>
+              </div>
+              <span style="font-size: 12px; font-weight: 600; text-align: center; line-height: 1.2">{{m.name}}</span>
+              <span style="font-size: 11px; color: #5d665f">{{m.status}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div role="radiogroup" aria-label="Group by" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px; background: #e9e3d6">
+          <button type="button" role="radio" aria-checked="false" style="min-height: 38px; border-radius: 999px; border: none; background: transparent; color: #4f5a54; font: 600 13px Inter, sans-serif">A–Z</button>
+          <button type="button" role="radio" aria-checked="true" style="min-height: 38px; border-radius: 999px; border: none; background: #ffffff; color: #1d2b28; font: 600 13px Inter, sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">Region</button>
+          <button type="button" role="radio" aria-checked="false" style="min-height: 38px; border-radius: 999px; border: none; background: transparent; color: #4f5a54; font: 600 13px Inter, sans-serif">Recent</button>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <span style="padding: 7px 12px; border-radius: 999px; background: #1f4d3a; color: #ffffff; font-size: 13px; font-weight: 600">All</span>
+          <span style="padding: 7px 12px; border-radius: 999px; border: 1px solid #d3cbbb; font-size: 13px; font-weight: 600">Collected</span>
+          <span style="padding: 7px 12px; border-radius: 999px; border: 1px solid #d3cbbb; font-size: 13px; font-weight: 600">Not yet</span>
+        </div>
+      </div>
+
+      <sc-for list="{{regions}}" as="r" hint-placeholder-count="2">
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; display: flex; justify-content: space-between; align-items: baseline; font-family: Oswald, sans-serif; font-weight: 600; font-size: 20px">{{r.name}}<span style="font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; color: #5d665f">{{r.progress}}</span></h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px">
+            <sc-for list="{{r.parks}}" as="p" hint-placeholder-count="6">
+              <a href="MobilePark.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: #1d2b28">
+                <div style="{{p.wrap}}">
+                  <div style="position: absolute; inset: 0; background: #ffffff; clip-path: polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)"></div>
+                  <div style="position: absolute; inset: 0; clip-path: polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)">
+                    <img src="{{p.img}}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block">
+                    <div style="position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: rgba(24,32,30,0.9); display: flex; justify-content: center; align-items: flex-start; padding: 6px 12px 0; text-align: center">
+                      <span style="font-family: Oswald, sans-serif; font-weight: 700; font-size: 8.5px; line-height: 1.1; letter-spacing: 0.05em; color: #ffffff">{{p.label}}</span>
+                    </div>
+                  </div>
+                </div>
+                <span style="font-size: 12px; font-weight: 500; text-align: center; line-height: 1.2">{{p.name}}</span>
+              </a>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+  </div>
+
+  <sc-if value="{{sheet}}" hint-placeholder-val="{{ true }}">
+    <button type="button" aria-label="Close milestone" onClick="{{close}}" style="position: absolute; inset: 0; width: 100%; border: none; padding: 0; background: rgba(20,28,26,0.38); cursor: pointer"></button>
+    <div role="dialog" aria-label="Mighty 5 milestone" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fbf8f2; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,0.18); padding: 10px 20px 104px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <div aria-hidden="true" style="width: 40px; height: 5px; border-radius: 999px; background: #d3cbbb"></div>
+      <div style="position: relative; width: 112px; height: 112px">
+        <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true" style="position: absolute; inset: 0"><circle cx="56" cy="56" r="51" fill="none" stroke="#e4ddcf" stroke-width="5"/><circle cx="56" cy="56" r="51" fill="none" stroke="#e0782f" stroke-width="5" stroke-linecap="round" stroke-dasharray="256 321" transform="rotate(-90 56 56)"/></svg>
+        <div style="position: absolute; inset: 11px; border-radius: 999px; overflow: hidden">
+          <img src="../generated/support-1/web/badge-m5.jpg" alt="" style="width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); display: block; filter: grayscale(1); opacity: 0.55">
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <p style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 24px">Mighty 5</p>
+        <p style="margin: 0; font-size: 14px; color: #4f5a54">Collect all five of Utah’s national parks.</p>
+        <p style="margin: 0; font-size: 14px; font-weight: 600; color: #b4521a">4 of 5 collected</p>
+      </div>
+      <div style="width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left">
+        <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5d665f">Still to go</p>
+        <a href="MobilePark.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 14px; background: #ffffff; border: 1px solid #e2dbcd; text-decoration: none; font-weight: 600; font-size: 15px">Capitol Reef<span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </sc-if>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #fbf8f2; border-top: 1px solid #e2dbcd; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 18px; box-sizing: border-box">
+    <a href="MobileHome.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5d665f; font-size: 12px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map
+    </a>
+    <a href="MobileCollection.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #1f4d3a; font-size: 12px; font-weight: 600">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v12l-8 3-8-3V6z"/><path d="M8 15l3-4 2 2 3-4"/></svg>Collection
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sheet: true }; }
+  renderVals() {
+    const C = 2 * Math.PI * 34;
+    const ms = [
+      { name: 'First park', glyph: '1', have: 1, of: 1, img: '../generated/support-1/web/badge-first.jpg' },
+      { name: '10 parks', glyph: '10', have: 10, of: 10, img: '../generated/support-1/web/badge-ten.jpg' },
+      { name: 'Mighty 5', glyph: '', have: 4, of: 5, img: '../generated/support-1/web/badge-m5.jpg' },
+      { name: '25 parks', glyph: '25', have: 14, of: 25, img: '../generated/support-1/web/badge-q.jpg' },
+      { name: 'Last Frontier', glyph: '', have: 0, of: 8, img: '../generated/support-1/web/badge-ak.jpg' },
+      { name: '50 parks', glyph: '50', have: 14, of: 50, img: '../generated/support-1/web/badge-f.jpg' },
+    ];
+    const milestones = ms.map((m) => {
+      const done = m.have >= m.of;
+      const len = Math.round(C * Math.min(m.have / m.of, 1));
+      return {
+        name: m.name, glyph: m.glyph,
+        status: done ? 'Unlocked' : m.have + ' / ' + m.of,
+        aria: m.name + ', ' + (done ? 'unlocked' : m.have + ' of ' + m.of),
+        dash: len + ' ' + Math.round(C),
+        img: m.img, hasNum: !!m.glyph,
+        imgStyle: 'width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); display: block; ' + (done ? '' : 'filter: grayscale(1); opacity: 0.5'),
+        open: () => this.setState({ sheet: true }),
+      };
+    });
+    const ART = { 'Zion': '../generated/test-1/web/nbp-zion.jpg', 'Glacier': '../generated/test-1/web/nbp-glacier.jpg', 'Everglades': '../generated/test-1/web/nbp-everglades.jpg' };
+    const PH = '../generated/support-1/web/placeholder.jpg';
+    const have = new Set(['Zion', 'Bryce Canyon', 'Arches', 'Canyonlands', 'Grand Canyon', 'Yosemite', 'Sequoia', 'Kings Canyon', 'Joshua Tree', 'Death Valley']);
+    const cell = (n) => {
+      const c = have.has(n);
+      return {
+        name: n, img: ART[n] || PH, label: n.toUpperCase(),
+        wrap: 'position: relative; width: 100px; height: 120px; filter: ' + (c ? 'drop-shadow(0 3px 5px rgba(40,30,20,0.16))' : 'grayscale(1)') + '; opacity: ' + (c ? '1' : '0.42'),
+      };
+    };
+    const sw = ['Arches', 'Big Bend', 'Bryce Canyon', 'Canyonlands', 'Capitol Reef', 'Carlsbad Caverns', 'Grand Canyon', 'Guadalupe Mountains', 'Petrified Forest', 'Saguaro', 'White Sands', 'Zion'];
+    const pw = ['Channel Islands', 'Crater Lake', 'Death Valley', 'Great Basin', 'Joshua Tree', 'Kings Canyon', 'Lassen Volcanic', 'Mount Rainier', 'North Cascades', 'Olympic', 'Pinnacles', 'Redwood', 'Sequoia', 'Yosemite'];
+    const region = (name, list) => ({ name: name, progress: list.filter((n) => have.has(n)).length + ' of ' + list.length, parks: list.map(cell) });
+    return {
+      milestones: milestones,
+      regions: [region('Southwest', sw), region('Pacific West', pw)],
+      sheet: this.state.sheet,
+      close: () => this.setState({ sheet: false }),
+    };
+  }
+}
+</script>
+</body>
+</html>

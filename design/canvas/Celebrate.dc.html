@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collect celebration</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4d3a}a:hover{color:#163828}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; background: #f5f2ec; font-family: Inter, system-ui, sans-serif; color: #1d2b28">
+  <div aria-hidden="true" style="position: absolute; inset: 0; padding: 40px 56px; display: flex; flex-direction: column; gap: 24px; opacity: 0.5">
+    <div style="height: 40px; width: 260px; border-radius: 8px; background: #e2dbcd"></div>
+    <div style="display: flex; gap: 32px">
+      <div style="width: 300px; height: 360px; border-radius: 16px; background: #ebe5d8"></div>
+      <div style="flex: 1; height: 560px; border-radius: 18px; background: #dfeae7"></div>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(20,28,26,0.62)"></div>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+    <div role="dialog" aria-modal="true" aria-labelledby="cel-title" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 440px; background: #fbf8f2; border-radius: 24px; box-shadow: 0 24px 64px rgba(0,0,0,0.35); padding: 36px 36px 28px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center">
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 260px; overflow: hidden; border-radius: 24px 24px 0 0">
+        <div style="position: absolute; left: 60px; top: 40px; width: 10px; height: 4px; background: #e0782f; transform: rotate(30deg)"></div>
+        <div style="position: absolute; left: 96px; top: 110px; width: 8px; height: 8px; border-radius: 999px; background: #3f9b9a"></div>
+        <div style="position: absolute; left: 330px; top: 56px; width: 12px; height: 4px; background: #f2b45c; transform: rotate(-40deg)"></div>
+        <div style="position: absolute; left: 372px; top: 132px; width: 9px; height: 4px; background: #c4532f; transform: rotate(60deg)"></div>
+        <div style="position: absolute; left: 44px; top: 190px; width: 10px; height: 4px; background: #f2b45c; transform: rotate(-20deg)"></div>
+        <div style="position: absolute; left: 388px; top: 210px; width: 8px; height: 8px; border-radius: 999px; background: #e0782f"></div>
+        <div style="position: absolute; left: 150px; top: 24px; width: 8px; height: 3px; background: #1f4d3a; transform: rotate(70deg)"></div>
+        <div style="position: absolute; left: 290px; top: 20px; width: 7px; height: 7px; border-radius: 999px; background: #d98a9a"></div>
+      </div>
+      <p style="margin: 0; position: relative; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #b4521a">{{eyebrow}}</p>
+
+      <sc-if value="{{stepPark}}" hint-placeholder-val="{{ true }}">
+        <div style="position: relative; width: 200px; height: 240px; filter: drop-shadow(0 10px 18px rgba(40,30,20,0.28))">
+          <div style="position: absolute; inset: 0; background: #ffffff; clip-path: polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)"></div>
+          <div style="position: absolute; inset: 0; clip-path: polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)">
+            <img src="../generated/test-1/web/nbp-zion.jpg" alt="Zion patch" style="width: 100%; height: 100%; object-fit: cover; display: block">
+            <div style="position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: rgba(24,32,30,0.9); display: flex; flex-direction: column; align-items: center; padding-top: 11px; gap: 3px">
+              <span style="font-family: Oswald, sans-serif; font-weight: 700; font-size: 21px; letter-spacing: 0.16em; color: #ffffff">ZION</span>
+              <span style="font-family: Oswald, sans-serif; font-weight: 600; font-size: 8px; letter-spacing: 0.3em; color: #f2b45c">· NATIONAL PARK ·</span>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h2 id="cel-title" style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 32px; line-height: 1.1">Zion National Park</h2>
+          <p style="margin: 0; font-size: 15px; color: #4f5a54">Collected · Nov 14, 2026 · park 15 of 63</p>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{stepMilestone}}" hint-placeholder-val="{{ false }}">
+        <div style="width: 180px; height: 180px; border-radius: 999px; overflow: hidden; box-shadow: 0 0 0 6px #fbf8f2, 0 0 0 10px #e0782f, 0 12px 28px rgba(180,82,26,0.35)">
+          <img src="../generated/support-1/web/badge-m5.jpg" alt="Mighty 5 badge" style="width: 100%; height: 100%; object-fit: cover; transform: scale(1.14); display: block">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-family: Oswald, sans-serif; font-weight: 600; font-size: 32px; line-height: 1.1">Mighty 5</h2>
+          <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4f5a54">All five of Utah’s national parks.<br>Utah is now complete on your map.</p>
+        </div>
+      </sc-if>
+
+      <div style="display: flex; gap: 6px" aria-hidden="true">
+        <span style="{{dot1}}"></span>
+        <span style="{{dot2}}"></span>
+      </div>
+      <button type="button" onClick="{{next}}" style="width: 100%; min-height: 48px; border-radius: 999px; border: none; background: #1f4d3a; color: #ffffff; font: 600 16px Inter, sans-serif; cursor: pointer">{{cta}}</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{closed}}" hint-placeholder-val="{{ false }}">
+    <button type="button" onClick="{{replay}}" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-height: 48px; padding: 0 24px; border-radius: 999px; border: none; background: #fbf8f2; color: #1d2b28; font: 600 16px Inter, sans-serif; cursor: pointer">Replay celebration</button>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 1 }; }
+  renderVals() {
+    const s = this.state.step;
+    const on = 'width: 22px; height: 6px; border-radius: 999px; background: #1f4d3a';
+    const off = 'width: 6px; height: 6px; border-radius: 999px; background: #cfc7b7';
+    return {
+      open: s < 3,
+      closed: s === 3,
+      stepPark: s === 1,
+      stepMilestone: s === 2,
+      eyebrow: s === 1 ? 'Patch collected' : 'Milestone unlocked',
+      cta: s === 1 ? 'Continue' : 'Done',
+      dot1: s === 1 ? on : off,
+      dot2: s === 2 ? on : off,
+      next: () => this.setState({ step: s + 1 }),
+      replay: () => this.setState({ step: 1 }),
+    };
+  }
+}
+</script>
+</body>
+</html>
