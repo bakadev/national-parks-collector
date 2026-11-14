@@ -4,7 +4,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { MilestoneBadge } from "@/components/milestone-badge";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useCollection } from "@/lib/collection/context";
 import { milestoneProgress, type Milestone } from "@/lib/milestones";
@@ -131,6 +131,9 @@ export function MilestoneDetail({ milestone, open, onOpenChange, returnFocus }: 
         <div className="flex flex-col items-center gap-3.5 overflow-y-auto px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))] text-center">
           <div aria-hidden className="h-[5px] w-10 shrink-0 rounded-full bg-(--map-search-border)" />
           <MilestoneDetailContent milestone={milestone} variant="sheet" />
+          <DrawerClose className="relative -mt-1 min-h-9 cursor-pointer rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
+            Close
+          </DrawerClose>
         </div>
       </DrawerContent>
     </Drawer>

@@ -15,7 +15,7 @@ export const parseGroupBy = (value: string | null): GroupBy =>
   GROUP_BYS.includes(value as GroupBy) ? (value as GroupBy) : "az";
 export const parseShow = (value: string | null): Show => (SHOWS.includes(value as Show) ? (value as Show) : "all");
 
-const byName = (a: Park, b: Park) => a.name.localeCompare(b.name);
+const byName = (a: Park, b: Park) => a.name.localeCompare(b.name, "en");
 const plural = (n: number) => `${n} ${n === 1 ? "park" : "parks"}`;
 
 /**

@@ -1,9 +1,9 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CollectionPage from "@/app/collection/page";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
-import { groupParks } from "@/components/collection/group-parks";
+import { groupParks, parseGroupBy, parseShow } from "@/components/collection/group-parks";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
@@ -102,6 +102,47 @@ describe("groupParks", () => {
   });
 });
 
+describe("groupParks edge cases", () => {
+  it("recent/not returns only 'Not yet collected', A–Z", () => {
+    const sections = groupParks(mockData(MOCK14), "recent", "not");
+    expect(sections.map((s) => s.title)).toEqual(["Not yet collected"]);
+    const names = sections[0].parks.map((p) => p.name);
+    expect(names).toHaveLength(63 - 14);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+  });
+
+  it("az/collected on an empty collection is []", () => {
+    expect(groupParks(mockData([]), "az", "collected")).toEqual([]);
+  });
+
+  it("region/collected keeps the region's true totals in the progress", () => {
+    const southwest = groupParks(mockData(MOCK14), "region", "collected").find((s) => s.title === "Southwest");
+    expect(southwest?.progress).toBe("5 of 12");
+    expect(southwest?.parks).toHaveLength(5);
+  });
+
+  it("orders parks by name within a region section", () => {
+    for (const section of groupParks(mockData(MOCK14), "region", "all")) {
+      const names = section.parks.map((p) => p.name);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+    }
+  });
+});
+
+describe("parseGroupBy / parseShow", () => {
+  it("accepts the valid values", () => {
+    expect(["az", "region", "recent"].map(parseGroupBy)).toEqual(["az", "region", "recent"]);
+    expect(["all", "collected", "not"].map(parseShow)).toEqual(["all", "collected", "not"]);
+  });
+
+  it("falls back to the defaults for invalid or missing values", () => {
+    expect(parseGroupBy("bogus")).toBe("az");
+    expect(parseGroupBy(null)).toBe("az");
+    expect(parseShow("nope")).toBe("all");
+    expect(parseShow(null)).toBe("all");
+  });
+});
+
 describe("collection page", () => {
   beforeEach(() => {
     setViewport(true);
@@ -125,5 +166,122 @@ describe("collection page", () => {
 
     expect(await screen.findByRole("dialog", { name: "Capitol Reef National Park" })).toBeInTheDocument();
     expect(screen.getByText("Patch collected")).toBeInTheDocument();
+  });
+  it("collect toggle: name is 'Collect {name}' idle and contains the visible 'Collected' label once pressed", () => {
+    renderPage();
+    const idle = screen.getByRole("button", { name: "Collect Capitol Reef" });
+    expect(idle).toHaveAttribute("aria-pressed", "false");
+    expect(idle).not.toHaveAttribute("aria-label");
+
+    const zion = screen.getByRole("button", { name: /Collected Zion/ });
+    expect(zion).toHaveAttribute("aria-pressed", "true");
+    expect(zion).toHaveTextContent("✓ Collected");
+  });
+
+  it("collecting a park turns its button into '✓ Collected {name}'", async () => {
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "Collect Capitol Reef" }));
+    await screen.findByRole("dialog", { name: "Capitol Reef National Park" });
+    await user.keyboard("{Escape}");
+    const button = await screen.findByRole("button", { name: /Collected Capitol Reef/ });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("an unlocked milestone's detail shows the unlock date", async () => {
+    const { user } = renderPage();
+    await user.click(screen.getByRole("button", { name: "10 parks, unlocked" }));
+    const detail = await screen.findByRole("dialog", { name: "10 parks" });
+    expect(within(detail).getByText("Unlocked Jan 10, 2026")).toBeInTheDocument();
+  });
+
+  it("a locked milestone button reads '{name}, {got} of {of} collected'", () => {
+    renderPage();
+    expect(screen.getByRole("button", { name: "Mighty 5, 4 of 5 collected" })).toBeInTheDocument();
+  });
+
+  describe("URL state", () => {
+    it("Group by Region writes group=region with scroll: false", async () => {
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: "Region" }));
+      expect(replace).toHaveBeenCalledTimes(1);
+      const [url, options] = replace.mock.calls[0];
+      expect(url).toContain("group=region");
+      expect(options).toEqual({ scroll: false });
+    });
+
+    it("Show Collected writes show=collected with scroll: false", async () => {
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: "Collected" }));
+      const [url, options] = replace.mock.calls[0];
+      expect(url).toContain("show=collected");
+      expect(options).toEqual({ scroll: false });
+    });
+
+    it("omits the defaults from the URL", async () => {
+      query.current = "group=region&show=collected";
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: "A–Z" }));
+      expect(replace.mock.calls[0][0]).toBe("/collection?show=collected");
+      await user.click(screen.getByRole("button", { name: /^All ?63$/ }));
+      expect(replace.mock.calls[1][0]).toBe("/collection?group=region");
+    });
+
+    it("selecting A–Z / All when already selected leaves the URL free of group and show", async () => {
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: "A–Z" }));
+      await user.click(screen.getByRole("button", { name: /^All ?63$/ }));
+      for (const [url] of replace.mock.calls) {
+        expect(url).not.toContain("group");
+        expect(url).not.toContain("show");
+      }
+    });
+
+    it("preserves other query params", async () => {
+      query.current = "utm=abc&show=not";
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: "Region" }));
+      const url: string = replace.mock.calls[0][0];
+      expect(url).toContain("utm=abc");
+      expect(url).toContain("group=region");
+      expect(url).toContain("show=not");
+    });
+
+    it("invalid values fall back to A–Z / All 63", () => {
+      query.current = "group=bogus&show=nope";
+      renderPage();
+      expect(screen.getByRole("button", { name: "A–Z" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: /^All ?63$/ })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    });
+
+    it("?group=region renders region sections with their progress", () => {
+      query.current = "group=region";
+      renderPage();
+      const southwest = screen.getByRole("heading", { level: 3, name: /Southwest/ });
+      expect(southwest).toHaveTextContent("5 of 12");
+      expect(screen.getByRole("heading", { level: 3, name: /Pacific West/ })).toHaveTextContent("5 of 14");
+    });
+
+    it("?show=collected on an empty collection shows the friendly empty message", () => {
+      query.current = "show=collected";
+      renderPage([]);
+      expect(screen.getByText(/No patches yet/)).toBeInTheDocument();
+    });
+  });
+
+  describe("phone", () => {
+    it("opens the milestone detail in the drawer, with a Close control", async () => {
+      setViewport(false);
+      const { user } = renderPage();
+      await user.click(screen.getByRole("button", { name: /^Mighty 5/ }));
+
+      const detail = await screen.findByRole("dialog", { name: "Mighty 5" });
+      expect(detail.closest('[data-slot="drawer-popup"]') ?? detail).toHaveAttribute("data-slot", "drawer-popup");
+      expect(within(detail).getByText("4 of 5 collected")).toBeInTheDocument();
+      expect(within(detail).getByRole("link", { name: /Capitol Reef/ })).toHaveAttribute("href", "/parks/capitol-reef");
+
+      await user.click(within(detail).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mighty 5" })).toBeNull());
+    });
   });
 });

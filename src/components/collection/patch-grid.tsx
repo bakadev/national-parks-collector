@@ -42,7 +42,6 @@ function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
       <button
         type="button"
         aria-pressed={collected}
-        aria-label={`Collect ${park.name}`}
         onClick={() => toggle(park.slug)}
         className={cn(
           "mt-auto inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -51,7 +50,8 @@ function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
             : "border-[1.5px] border-primary bg-transparent text-primary hover:bg-accent",
         )}
       >
-        {collected ? "✓ Collected" : "Collect"}
+        {collected ? "✓ Collected" : "Collect"}{" "}
+        <span className="sr-only">{park.name}</span>
       </button>
     </li>
   );

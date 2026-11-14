@@ -35,7 +35,7 @@ export function MilestoneGrid() {
                   else buttons.current.delete(m.id);
                 }}
                 type="button"
-                aria-label={`${m.name}, ${unlocked ? "unlocked" : `${got} of ${of}`}`}
+                aria-label={`${m.name}, ${unlocked ? "unlocked" : `${got} of ${of} collected`}`}
                 aria-haspopup="dialog"
                 onClick={() => {
                   setSelected(m.id);
