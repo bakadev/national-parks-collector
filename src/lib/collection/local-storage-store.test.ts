@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { LocalStorageStore } from "./local-storage-store";
 import { EMPTY_COLLECTION } from "./types";
 
@@ -24,15 +24,8 @@ const stored = (slug: string, at = "2026-01-01T00:00:00.000Z") =>
   JSON.stringify({ version: 1, parks: { [slug]: { collectedAt: at } } });
 
 describe("LocalStorageStore", () => {
-  const stores: LocalStorageStore[] = [];
-  const make = (...args: ConstructorParameters<typeof LocalStorageStore>) => {
-    const s = new LocalStorageStore(...args);
-    stores.push(s);
-    return s;
-  };
-  afterEach(() => {
-    stores.splice(0).forEach((s) => s.destroy());
-  });
+  const make = (...args: ConstructorParameters<typeof LocalStorageStore>) =>
+    new LocalStorageStore(...args);
 
   it("starts empty with no stored value", () => {
     const { storage } = fakeStorage();
@@ -161,19 +154,22 @@ describe("LocalStorageStore", () => {
   });
 
   describe("storage events (other tabs)", () => {
-    let storage: Storage;
+    const area = () => window.localStorage;
     let store: LocalStorageStore;
+    let listener: Mock<() => void>;
     beforeEach(() => {
-      storage = fakeStorage().storage;
-      store = make(storage);
+      area().clear();
+      store = make(area());
+      listener = vi.fn<() => void>();
+      store.subscribe(listener);
     });
+    afterEach(() => area().clear());
+    const fire = (key: string | null, newValue: string | null, storageArea: Storage = area()) =>
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue, storageArea }));
 
     it("updates the snapshot and notifies for the key", () => {
-      const listener = vi.fn();
-      store.subscribe(listener);
       const before = store.getSnapshot();
-      const newValue = stored("acadia");
-      window.dispatchEvent(new StorageEvent("storage", { key: KEY, newValue }));
+      fire(KEY, stored("acadia"));
       expect(listener).toHaveBeenCalledTimes(1);
       expect(store.getSnapshot()).not.toBe(before);
       expect(Object.keys(store.getSnapshot().parks)).toEqual(["acadia"]);
@@ -181,29 +177,52 @@ describe("LocalStorageStore", () => {
     });
 
     it("ignores events for other keys", () => {
-      const listener = vi.fn();
-      store.subscribe(listener);
       const before = store.getSnapshot();
-      window.dispatchEvent(new StorageEvent("storage", { key: "other", newValue: stored("acadia") }));
+      fire("other", stored("acadia"));
+      expect(listener).not.toHaveBeenCalled();
+      expect(store.getSnapshot()).toBe(before);
+    });
+
+    it("ignores events from a different storage area", () => {
+      const before = store.getSnapshot();
+      fire(KEY, stored("acadia"), window.sessionStorage);
       expect(listener).not.toHaveBeenCalled();
       expect(store.getSnapshot()).toBe(before);
     });
 
     it("resets to empty when storage is cleared (key null)", () => {
       store.setCollected("zion", true, NOW);
-      const listener = vi.fn();
-      store.subscribe(listener);
-      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+      listener.mockClear();
+      fire(null, null);
       expect(listener).toHaveBeenCalledTimes(1);
       expect(store.getSnapshot()).toEqual(EMPTY_COLLECTION);
     });
 
     it("treats a removed key (newValue null) as empty, and bad newValue as empty", () => {
       store.setCollected("zion", true, NOW);
-      window.dispatchEvent(new StorageEvent("storage", { key: KEY, newValue: null }));
+      fire(KEY, null);
       expect(store.getSnapshot()).toEqual(EMPTY_COLLECTION);
-      window.dispatchEvent(new StorageEvent("storage", { key: KEY, newValue: "{bad" }));
+      fire(KEY, "{bad");
       expect(store.getSnapshot()).toEqual(EMPTY_COLLECTION);
+    });
+  });
+
+  describe("listener lifecycle", () => {
+    it("attaches on first subscribe and removes after the last unsubscribe", () => {
+      const add = vi.spyOn(window, "addEventListener");
+      const remove = vi.spyOn(window, "removeEventListener");
+      const count = (spy: typeof add) => spy.mock.calls.filter((c) => c[0] === "storage").length;
+      const store = make(fakeStorage().storage);
+      expect(count(add)).toBe(0);
+      const off1 = store.subscribe(() => {});
+      const off2 = store.subscribe(() => {});
+      expect(count(add)).toBe(1);
+      off1();
+      expect(count(remove)).toBe(0);
+      off2();
+      expect(count(remove)).toBe(1);
+      add.mockRestore();
+      remove.mockRestore();
     });
   });
 });

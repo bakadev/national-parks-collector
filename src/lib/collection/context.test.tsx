@@ -2,13 +2,33 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CollectionProvider, useCollection } from "./context";
 import { LocalStorageStore } from "./local-storage-store";
-import type { CollectionStore } from "./types";
+import { EMPTY_COLLECTION, type CollectionData, type CollectionStore } from "./types";
 
 const seeded = (): CollectionStore => {
   const store = new LocalStorageStore(null);
   store.setCollected("zion", true, new Date("2026-11-14T12:00:00Z"));
   return store;
 };
+
+class ProtoStore implements CollectionStore {
+  private data: CollectionData = {
+    version: 1,
+    parks: { zion: { collectedAt: "2026-01-01T00:00:00.000Z" } },
+  };
+  private listeners = new Set<() => void>();
+  getSnapshot(): CollectionData {
+    return this.data ?? EMPTY_COLLECTION;
+  }
+  subscribe(l: () => void): () => void {
+    this.listeners.add(l);
+    return () => {
+      this.listeners.delete(l);
+    };
+  }
+  setCollected(): void {
+    this.listeners.forEach((l) => l());
+  }
+}
 
 function Probe({ log }: { log?: Array<{ hydrated: boolean; collected: ReadonlySet<string> }> }) {
   const { hydrated, collected } = useCollection();
@@ -59,6 +79,15 @@ describe("CollectionProvider", () => {
     );
     const last = log.length - 1;
     expect(log[last].collected).toBe(log[last - 1].collected);
+  });
+
+  it("works with a store whose methods are prototype methods using this", () => {
+    render(
+      <CollectionProvider store={new ProtoStore()}>
+        <Probe />
+      </CollectionProvider>,
+    );
+    expect(screen.getByTestId("z").textContent).toBe("true");
   });
 
   it("works with the default store when none is passed", () => {

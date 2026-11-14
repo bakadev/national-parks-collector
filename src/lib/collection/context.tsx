@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useCallback,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -34,7 +35,10 @@ export function CollectionProvider({
   const [fallback] = useState(() => (provided ? null : new LocalStorageStore()));
   const store = provided ?? fallback ?? EMPTY_STORE;
 
-  const data = useSyncExternalStore(store.subscribe, store.getSnapshot, getServerSnapshot);
+  // Wrapped so stores with prototype methods keep their `this`.
+  const subscribe = useCallback((l: () => void) => store.subscribe(l), [store]);
+  const getSnapshot = useCallback(() => store.getSnapshot(), [store]);
+  const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [hydrated, setHydrated] = useState(false);
   // Deliberate post-mount flip: `hydrated` must be false for the first (server-matching) render.
   // eslint-disable-next-line react-hooks/set-state-in-effect

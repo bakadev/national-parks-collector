@@ -31,25 +31,16 @@ export class LocalStorageStore implements CollectionStore {
     this.storage = storage === undefined ? defaultStorage() : storage;
     this.key = key;
     this.snapshot = this.read();
-    if (typeof window !== "undefined") {
-      window.addEventListener("storage", this.onStorage);
-    }
-  }
-
-  /** Remove the cross-tab listener. */
-  destroy(): void {
-    if (typeof window !== "undefined") {
-      window.removeEventListener("storage", this.onStorage);
-    }
-    this.listeners.clear();
   }
 
   getSnapshot = (): CollectionData => this.snapshot;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
+    if (this.listeners.size === 1) this.attach();
     return () => {
       this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.detach();
     };
   };
 
@@ -63,6 +54,21 @@ export class LocalStorageStore implements CollectionStore {
     this.snapshot = { version: 1, parks };
     this.write();
     this.emit();
+  }
+
+  // The cross-tab listener lives only while someone is subscribed.
+  private attach(): void {
+    if (typeof window === "undefined") return;
+    window.addEventListener("storage", this.onStorage);
+    // Catch up on changes made by other tabs before the first subscriber.
+    if (!this.storage) return;
+    const fresh = this.read();
+    if (JSON.stringify(fresh) !== JSON.stringify(this.snapshot)) this.snapshot = fresh;
+  }
+
+  private detach(): void {
+    if (typeof window === "undefined") return;
+    window.removeEventListener("storage", this.onStorage);
   }
 
   private read(): CollectionData {
@@ -86,6 +92,7 @@ export class LocalStorageStore implements CollectionStore {
   }
 
   private onStorage = (e: StorageEvent): void => {
+    if (this.storage && e.storageArea !== this.storage) return;
     if (e.key !== null && e.key !== this.key) return;
     this.snapshot = e.key === null ? EMPTY_COLLECTION : parse(e.newValue);
     this.emit();
