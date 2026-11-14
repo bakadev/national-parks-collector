@@ -16,7 +16,7 @@ A personal site for collecting the 63 U.S. National Parks: an illustrated map, p
 ## Where things live
 
 - `docs/HANDOFF.md`: status, decisions, deviations log, backlog
-- `docs/deployment.md`: putting it on the VPS
+- `docs/deployment.md`: putting it on the VPS (local-only file, gitignored because it names the server)
 - `design/canvas/`: the approved mockups (see its README)
 - `docs/superpowers/`: the spec and the build plan
 

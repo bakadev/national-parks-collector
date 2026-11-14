@@ -52,3 +52,7 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 /blob-report/
+
+# local-only: art originals (the app uses the processed copies in public/) and the VPS deployment guide
+design/generated/
+docs/deployment.md
