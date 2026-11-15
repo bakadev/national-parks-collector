@@ -5,6 +5,7 @@ import { MapPin } from "@/components/map/map-pin";
 import { INSET_LAYOUT, INSET_ORDER } from "@/components/map/inset-layout";
 import { ResponsiveParkCard } from "@/components/map/park-card";
 import { StateLayers } from "@/components/map/state-fill";
+import { ZoomPane, type ZoomPaneHandle } from "@/components/map/zoom-pane";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PARKS, type Park } from "@/data/parks";
 import { DESKTOP_QUERY } from "@/hooks/use-is-desktop";
@@ -38,7 +39,8 @@ type USMapProps = {
 /**
  * The illustrated map: states as SVG paths (complete states show toned park art or a stitched
  * green, see state-fill.tsx), a paper texture, and a pin button per park. Pins open the park
- * card (popover on desktop, sheet on phones).
+ * card (popover on desktop, sheet on phones). On phones the lower 48 zoom inside their own box
+ * (zoom-pane.tsx).
  */
 export function USMap({ selected, onSelectedChange, className }: USMapProps) {
   const { data, collected } = useCollection();
@@ -46,6 +48,7 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
   const uid = `map${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
+  const zoomRef = useRef<ZoomPaneHandle>(null);
   const [card, setCard] = useState<Card>({ slug: null, open: false, seq: 0, from: "pin" });
 
   // Follow the controlled `selected` prop (adjusting state during render, not in an effect).
@@ -68,6 +71,8 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
     const active = document.activeElement;
     returnTo.current = active instanceof HTMLElement && active !== document.body ? active : pinEl(card.slug);
     const pin = pinEl(card.slug);
+    // Phones: if the map is zoomed in, pan it to the pin.
+    if (pin) zoomRef.current?.reveal(pin);
     if (pin && window.matchMedia(DESKTOP_QUERY).matches) {
       const r = pin.getBoundingClientRect();
       if (r.top < 80 || r.bottom > window.innerHeight - 80) {
@@ -133,7 +138,13 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
       >
         {/* Under lg the padding keeps edge pins' (Acadia, Redwood, North Cascades) 44px hit
             areas inside the rounded clip, and Dry Tortugas' clear of the inset grid. */}
-        <div className="relative px-3 pt-3.5 pb-5 lg:p-[1.5%]" /* lg: LOWER48_PAD */>{region("lower48")}</div>
+        <ZoomPane
+          ref={zoomRef}
+          aspect={MAP.regions.lower48.viewBox[1] / MAP.regions.lower48.viewBox[0]}
+          contentClassName="relative px-3 pt-3.5 pb-5 lg:p-[1.5%]" /* lg: LOWER48_PAD */
+        >
+          {region("lower48")}
+        </ZoomPane>
         <div className="grid grid-cols-2 gap-2.5 px-3 pb-3 lg:pointer-events-none lg:absolute lg:inset-0 lg:block lg:p-0">
           {INSET_ORDER.map((id) => {
             const { label, left, right, bottom, width } = INSET_LAYOUT[id];
