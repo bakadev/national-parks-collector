@@ -1,0 +1,172 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { PatchGrid } from "@/components/collection/patch-grid";
+import { ParkCardContent } from "@/components/map/park-card";
+import { SHARE_NAME_KEY, ShareButton } from "@/components/share/share-dialog";
+import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
+import { SharedMilestones } from "@/components/share/shared-milestones";
+import { CollectionProvider } from "@/lib/collection/context";
+import { LocalStorageStore } from "@/lib/collection/local-storage-store";
+import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
+import { sharedCollection } from "@/lib/share";
+
+vi.mock("canvas-confetti", () => {
+  const fire = Object.assign(vi.fn(), { reset: vi.fn() });
+  return { default: Object.assign(vi.fn(), { create: vi.fn(() => fire) }) };
+});
+
+const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
+
+function seed(slugs: string[]) {
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ version: 1, parks: Object.fromEntries(slugs.map((s) => [s, { collectedAt: "2026-01-01T00:00:00.000Z" }])) }),
+  );
+}
+
+/** The visitor's own app shell, as in the root layout. */
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <CollectionProvider store={new LocalStorageStore()}>
+      <CelebrationProvider>{children}</CelebrationProvider>
+    </CollectionProvider>
+  );
+}
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("shared collection (view-only)", () => {
+  it("shows only the shared parks, without Collect buttons, whatever the visitor has collected", () => {
+    seed(["acadia"]);
+    render(
+      <Shell>
+        <SharedCollectionProvider slugs={["zion", "glacier"]}>
+          <PatchGrid group="region" show="collected" />
+        </SharedCollectionProvider>
+      </Shell>,
+    );
+    expect(screen.getByRole("link", { name: /Zion/ })).toHaveAttribute("href", "/parks/zion");
+    expect(screen.getByRole("link", { name: /Glacier/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Acadia/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Collect/ })).not.toBeInTheDocument();
+  });
+
+  it("is in the server HTML (a shared link needs no browser storage)", () => {
+    const html = renderToString(
+      <Shell>
+        <SharedCollectionProvider slugs={["zion"]}>
+          <PatchGrid group="region" show="collected" />
+        </SharedCollectionProvider>
+      </Shell>,
+    );
+    expect(html).toContain("/parks/zion");
+  });
+
+  it("park cards show the shared state and no Collect button", () => {
+    seed(["acadia"]);
+    render(
+      <Shell>
+        <SharedCollectionProvider slugs={["zion"]}>
+          <ParkCardContent slug="zion" />
+          <ParkCardContent slug="acadia" />
+        </SharedCollectionProvider>
+      </Shell>,
+    );
+    expect(screen.getByText("Collected")).toBeInTheDocument();
+    expect(screen.getByText("Not yet collected")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "View park →" })).toHaveLength(2);
+  });
+
+  it("never writes to the visitor's collection", () => {
+    seed(["acadia"]);
+    const before = localStorage.getItem(STORAGE_KEY);
+    render(
+      <Shell>
+        <SharedCollectionProvider slugs={["zion"]}>
+          <PatchGrid group="region" show="collected" />
+        </SharedCollectionProvider>
+      </Shell>,
+    );
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+  });
+
+  it("lists earned milestones only, and nothing when there are none", () => {
+    const { container, rerender } = render(<SharedMilestones data={sharedCollection(UTAH)} />);
+    const list = screen.getByRole("list");
+    expect(within(list).getByText("Mighty 5")).toBeInTheDocument();
+    expect(within(list).getByText("First park")).toBeInTheDocument();
+    expect(within(list).queryByText("All 63")).not.toBeInTheDocument();
+    rerender(<SharedMilestones data={sharedCollection([])} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("share dialog", () => {
+  it("builds the link from the collection and the name, and copies it", async () => {
+    seed(["acadia"]);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(
+      <Shell>
+        <ShareButton />
+      </Shell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share your collection" });
+    const link = within(dialog).getByLabelText("Link") as HTMLInputElement;
+    expect(link.value).toBe(`${window.location.origin}/share?c=1AQAAAAAAAAA`);
+
+    await user.type(within(dialog).getByLabelText(/Your name/), "Travis W");
+    expect(link.value).toBe(`${window.location.origin}/share?c=1AQAAAAAAAAA&n=Travis+W`);
+    expect(localStorage.getItem(SHARE_NAME_KEY)).toBe("Travis W");
+    expect(within(dialog).getByRole("link", { name: /Preview/ })).toHaveAttribute("href", "/share?c=1AQAAAAAAAAA&n=Travis+W");
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(link.value);
+    expect(await within(dialog).findByText("Link copied")).toBeInTheDocument();
+  });
+
+  it("remembers the name and offers the system share sheet where there is one", async () => {
+    seed(["acadia", "zion"]);
+    localStorage.setItem(SHARE_NAME_KEY, "Sam");
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    const user = userEvent.setup();
+    render(
+      <Shell>
+        <ShareButton />
+      </Shell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Your name/)).toHaveValue("Sam");
+    await user.click(within(dialog).getByRole("button", { name: "Share…" }));
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Sam’s collection", url: expect.stringContaining("&n=Sam") }),
+    );
+    // @ts-expect-error -- remove the stub
+    delete navigator.share;
+  });
+
+  it("asks for a first park when nothing is collected", async () => {
+    const user = userEvent.setup();
+    render(
+      <Shell>
+        <ShareButton />
+      </Shell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Collect your first park/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Link")).not.toBeInTheDocument();
+  });
+});

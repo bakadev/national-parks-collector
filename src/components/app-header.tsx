@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Ellipsis, Monitor, Moon, Sun } from "lucide-react";
+import { useState } from "react";
+import { Ellipsis, Monitor, Moon, Share2, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ShareDialog } from "@/components/share/share-dialog";
 import { NAV_ITEMS, isCurrent } from "@/components/nav-items";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +31,9 @@ const focusRing =
 
 function MoreMenu() {
   const { theme, setTheme } = useTheme();
+  const [shareOpen, setShareOpen] = useState(false);
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="More"
@@ -56,8 +62,18 @@ function MoreMenu() {
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => setShareOpen(true)}
+          className="min-h-11 gap-2.5 rounded-lg px-2.5 text-sm font-medium md:min-h-9"
+        >
+          <Share2 aria-hidden className="text-muted-foreground" />
+          Share collection
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
+    </>
   );
 }
 

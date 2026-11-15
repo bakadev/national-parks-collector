@@ -12,6 +12,8 @@ export const EMPTY_COLLECTION: CollectionData = Object.freeze({
 export interface CollectionStore {
   /** Must return the same reference until the data changes. */
   getSnapshot(): CollectionData;
+  /** What the server (and the hydrating render) shows. Omitted: an empty collection. */
+  getServerSnapshot?(): CollectionData;
   subscribe(listener: () => void): () => void;
   setCollected(slug: string, collected: boolean, now?: Date): void;
 }

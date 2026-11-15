@@ -22,8 +22,6 @@ type CollectionValue = {
 
 const CollectionContext = createContext<CollectionValue | null>(null);
 
-const getServerSnapshot = (): CollectionData => EMPTY_COLLECTION;
-
 export function CollectionProvider({
   store: provided,
   children,
@@ -33,12 +31,14 @@ export function CollectionProvider({
 }) {
   // Created once; the lazy initializer is safe during SSR (storage falls back to memory).
   const [fallback] = useState(() => (provided ? null : new LocalStorageStore()));
-  const store = provided ?? fallback;
+  const store: CollectionStore | null = provided ?? fallback;
   if (!store) throw new Error("CollectionProvider: no store (the fallback store is always created when none is provided)");
 
   // Wrapped so stores with prototype methods keep their `this`.
   const subscribe = useCallback((l: () => void) => store.subscribe(l), [store]);
   const getSnapshot = useCallback(() => store.getSnapshot(), [store]);
+  // The browser's own collection is unknown on the server; a fixed store (a shared link) is not.
+  const getServerSnapshot = useCallback(() => store.getServerSnapshot?.() ?? EMPTY_COLLECTION, [store]);
   const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [hydrated, setHydrated] = useState(false);
   // Deliberate post-mount flip: `hydrated` must be false for the first (server-matching) render.

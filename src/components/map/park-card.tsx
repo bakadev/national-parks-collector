@@ -9,6 +9,8 @@ import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui
 import { Popover } from "@/components/ui/popover";
 import type { Park } from "@/data/parks";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { useCollection } from "@/lib/collection/context";
+import { useViewOnly } from "@/lib/collection/view-only";
 import { getPark, parkFullName } from "@/lib/parks";
 import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
@@ -30,9 +32,12 @@ export function parkSubtitle(park: Pick<Park, "states" | "established">): string
 /** Patch, name, states and year, a Collect toggle and a link to the park page. */
 export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: ParkCardContentProps) {
   const { isCollected } = useCollectAction();
+  // A shared collection: show its state (not the visitor's own) and no Collect button.
+  const viewOnly = useViewOnly();
+  const shared = useCollection().collected;
   const park = getPark(slug);
   if (!park) return null;
-  const collected = isCollected(slug);
+  const collected = viewOnly ? shared.has(slug) : isCollected(slug);
   const sheet = variant === "sheet";
   // In the sheet the park name is the drawer's accessible title; the popover is labelled by its container.
   const NameTag = sheet ? DrawerTitle : "p";
@@ -53,7 +58,17 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
           <p className="text-sm text-muted-foreground">{parkSubtitle(park)}</p>
         </div>
       </div>
-      <div className={cn(sheet ? "grid grid-cols-2 gap-2.5" : "flex items-center justify-between gap-2.5")}>
+      <div
+        className={cn(
+          sheet ? "grid gap-2.5" : "flex items-center justify-between gap-2.5",
+          sheet && !viewOnly && "grid-cols-2",
+        )}
+      >
+        {viewOnly ? (
+          <p className={cn("font-semibold text-muted-foreground", sheet ? "sr-only" : "text-sm")}>
+            {collected ? "Collected" : "Not yet collected"}
+          </p>
+        ) : (
         <CollectToggle
           slug={slug}
           name={park.name}
@@ -63,6 +78,7 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
             if (!wasCollected) onBeforeCollect?.();
           }}
         />
+        )}
         <Link
           href={`/parks/${park.slug}`}
           className={cn(

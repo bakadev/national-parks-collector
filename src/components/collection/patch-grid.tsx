@@ -6,6 +6,7 @@ import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
 import { PARKS, type Park } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
+import { useViewOnly } from "@/lib/collection/view-only";
 import { groupParks, type GroupBy, type Show } from "./group-parks";
 
 const EMPTY_MESSAGE: Record<Show, string> = {
@@ -15,7 +16,7 @@ const EMPTY_MESSAGE: Record<Show, string> = {
 };
 
 /** One patch: the patch and name link to the park page; the toggle beneath collects it. */
-function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
+function PatchCell({ park, collected, viewOnly }: { park: Park; collected: boolean; viewOnly: boolean }) {
   return (
     <li className="flex min-w-0 flex-col items-center gap-1.5 md:gap-2">
       <Link
@@ -36,16 +37,17 @@ function PatchCell({ park, collected }: { park: Park; collected: boolean }) {
           {park.name}
         </span>
       </Link>
-      <CollectToggle slug={park.slug} name={park.name} size="sm" className="mt-auto" />
+      {!viewOnly && <CollectToggle slug={park.slug} name={park.name} size="sm" className="mt-auto" />}
     </li>
   );
 }
 
 type PatchGridProps = { group: GroupBy; show: Show };
 
-/** All 63 patches in sections (A–Z, by region, or by recency), filtered by `show`. */
+/** All 63 patches in sections (A–Z, by region, or by recency), filtered by `show`. No Collect toggles on a shared collection. */
 export function PatchGrid({ group, show }: PatchGridProps) {
   const { data, collected, hydrated } = useCollection();
+  const viewOnly = useViewOnly();
   const sections = useMemo(() => groupParks(data, group, show), [data, group, show]);
 
   if (sections.length === 0) {
@@ -74,7 +76,7 @@ export function PatchGrid({ group, show }: PatchGridProps) {
           )}
           <ul className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:grid-cols-[repeat(auto-fill,minmax(136px,1fr))] md:gap-x-4 md:gap-y-[26px]">
             {section.parks.map((park) => (
-              <PatchCell key={park.slug} park={park} collected={collected.has(park.slug)} />
+              <PatchCell key={park.slug} park={park} collected={collected.has(park.slug)} viewOnly={viewOnly} />
             ))}
           </ul>
         </section>
