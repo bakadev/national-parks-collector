@@ -29,6 +29,22 @@ describe("Privacy page", () => {
     expect(text).toMatch(/IP address and browser user agent/);
   });
 
+  it("lists the Google sign-in tokens and deletes them too", () => {
+    render(<PrivacyPage />);
+    const text = document.body.textContent ?? "";
+    expect(text).toMatch(/sign-in tokens Google gives us/);
+    expect(text).toMatch(/Google link and sign-in tokens, collected parks/);
+  });
+
+  it("describes both cookies, the Google photo request and small settings", () => {
+    render(<PrivacyPage />);
+    const text = document.body.textContent ?? "";
+    expect(text).toMatch(/one cookie that keeps you signed in/);
+    expect(text).toMatch(/short-lived cookie \(a few minutes\)/);
+    expect(text).toMatch(/profile photo is loaded (straight )?from Google, so Google\s+sees that request/);
+    expect(text).toMatch(/dismissed the sign-up prompts and the name you typed for a guest share link/);
+  });
+
   it("says guests stay in this browser", () => {
     render(<PrivacyPage />);
     expect(document.body.textContent).toMatch(/only in this browser/);

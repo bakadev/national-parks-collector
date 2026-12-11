@@ -38,10 +38,12 @@ export default function PrivacyPage() {
           <li>The parks you collect, and when you collected them.</li>
           <li>Your share link code, and whether sharing is on.</li>
           <li>Your sign-in sessions, which include your IP address and browser user agent.</li>
+          <li>The sign-in tokens Google gives us (used only to confirm it&rsquo;s you).</li>
         </ul>
         <p className={P}>
           We keep this to save your collection across devices and to show your shared page. We don&rsquo;t sell it or
-          share it with anyone.
+          share it with anyone. The one exception is that your profile photo is loaded straight from Google, so Google
+          sees that request from your browser.
         </p>
       </Section>
 
@@ -54,15 +56,18 @@ export default function PrivacyPage() {
 
       <Section title="Cookies and storage">
         <p className={P}>
-          Signing in sets one cookie to keep you signed in. Your browser also stores your collection, and a cached copy
-          of it for your account. No ads, no analytics, no tracking.
+          Signing in sets one cookie that keeps you signed in. While you&rsquo;re being sent to Google and back, a
+          short-lived cookie (a few minutes) protects the sign-in, then it&rsquo;s removed. Your browser also stores
+          your collection, a cached copy of it for your account, and a few small settings, like whether you dismissed
+          the sign-up prompts and the name you typed for a guest share link. No ads, no analytics, no tracking.
+          Your profile photo is loaded from Google, so Google sees that request.
         </p>
       </Section>
 
       <Section title="Deleting your data">
         <p className={P}>
           Go to <Link href="/account" className={LINK}>Account</Link>, then Delete account. That permanently removes
-          your account, sessions, Google link, collected parks and share link.
+          your account, sessions, Google link and sign-in tokens, collected parks and share link.
         </p>
       </Section>
 
