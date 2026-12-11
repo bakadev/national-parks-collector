@@ -1,6 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
+// Only the failure test reaches these: every other case answers before touching auth or the database.
+vi.mock("@/server/auth", () => ({
+  getAuth: () => ({
+    $context: Promise.resolve({
+      test: {
+        createUser: (u: object) => ({ id: "u1", ...u }),
+        saveUser: () => Promise.reject(new Error("connection refused")),
+        getCookies: () => Promise.resolve([]),
+      },
+    }),
+  }),
+}));
+vi.mock("@/server/db/client", () => ({
+  getDb: () => ({ select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([]) }) }) }) }),
+}));
+
 const request = (body: unknown) =>
   new Request("http://localhost/api/test/sign-in", {
     method: "POST",
@@ -46,5 +62,15 @@ describe("POST /api/test/sign-in", () => {
       new Request("http://localhost/api/test/sign-in", { method: "POST", body: "{" }),
     );
     expect(res.status).toBe(400);
+  });
+
+  it("is a clean 500, logging only the message, when saving the user fails", async () => {
+    vi.stubEnv("E2E_AUTH", "1");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(request({ email: "a@b.test", name: "A" }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "sign-in failed" });
+    expect(log).toHaveBeenCalledWith("Test sign-in failed:", "connection refused");
+    log.mockRestore();
   });
 });

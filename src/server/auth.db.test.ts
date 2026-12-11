@@ -61,4 +61,25 @@ describe("test sign-in route", () => {
     const user = await getSessionUser(new Headers({ cookie }));
     expect(user).toMatchObject({ id, name: "E2E Ranger", email: "e2e@example.test" });
   });
+
+  it("signs an existing email in as that same user, so a second browser gets the same account", async () => {
+    const { POST } = await import("@/app/api/test/sign-in/route");
+    const signIn = (email: string) =>
+      POST(
+        new Request("http://localhost/api/test/sign-in", {
+          method: "POST",
+          body: JSON.stringify({ email, name: "E2E Ranger" }),
+        }),
+      );
+    const first = await signIn("again@example.test");
+    const second = await signIn("Again@Example.test");
+    expect(second.status).toBe(200);
+    const { id } = await first.json();
+    expect(await second.json()).toEqual({ id });
+    const cookie = second.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    expect(await getSessionUser(new Headers({ cookie }))).toMatchObject({ id });
+  });
 });

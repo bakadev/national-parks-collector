@@ -1,6 +1,9 @@
 // Signs a throwaway user in for e2e tests. Answers 404 unless E2E_AUTH=1 is set
 // at request time; nothing in production configuration sets it.
+import { eq } from "drizzle-orm";
 import { getAuth } from "@/server/auth";
+import { getDb } from "@/server/db/client";
+import { user as userTable } from "@/server/db/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +22,17 @@ type TestHelpers = {
     }>
   >;
 };
+
+/** The id for an email: the existing user's, so a second browser signs in as the same person, or a new user's. */
+async function userIdFor(test: TestHelpers, email: string, name: string): Promise<string> {
+  const [existing] = await getDb()
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(userTable.email, email))
+    .limit(1);
+  if (existing) return existing.id;
+  return (await test.saveUser(test.createUser({ email, name }))).id;
+}
 
 export async function POST(req: Request) {
   if (process.env.E2E_AUTH !== "1") return new Response(null, { status: 404 });
@@ -39,16 +53,22 @@ export async function POST(req: Request) {
   const test = ctx.test;
   if (!test) return new Response(null, { status: 404 });
 
-  const user = await test.saveUser(test.createUser({ email, name }));
-  const cookies = await test.getCookies({ userId: user.id });
-  const res = Response.json({ id: user.id });
-  for (const c of cookies) {
-    const parts = [`${c.name}=${c.value}`, `Path=${c.path}`];
-    if (c.httpOnly) parts.push("HttpOnly");
-    if (c.secure) parts.push("Secure");
-    if (c.sameSite) parts.push(`SameSite=${c.sameSite}`);
-    if (c.expires) parts.push(`Expires=${new Date(c.expires * 1000).toUTCString()}`);
-    res.headers.append("Set-Cookie", parts.join("; "));
+  try {
+    // Better Auth stores emails lowercased.
+    const id = await userIdFor(test, email.toLowerCase(), name);
+    const cookies = await test.getCookies({ userId: id });
+    const res = Response.json({ id });
+    for (const c of cookies) {
+      const parts = [`${c.name}=${c.value}`, `Path=${c.path}`];
+      if (c.httpOnly) parts.push("HttpOnly");
+      if (c.secure) parts.push("Secure");
+      if (c.sameSite) parts.push(`SameSite=${c.sameSite}`);
+      if (c.expires) parts.push(`Expires=${new Date(c.expires * 1000).toUTCString()}`);
+      res.headers.append("Set-Cookie", parts.join("; "));
+    }
+    return res;
+  } catch (err) {
+    console.error("Test sign-in failed:", err instanceof Error ? err.message : String(err));
+    return Response.json({ error: "sign-in failed" }, { status: 500 });
   }
-  return res;
 }
