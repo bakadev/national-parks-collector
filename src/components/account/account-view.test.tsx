@@ -55,6 +55,12 @@ describe("account page", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  test("a signed-in user can reach the privacy page", () => {
+    set("signed-in", ada);
+    render(<AccountView />);
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+
   test("while the session loads it shows neither the guest page nor the account", () => {
     set("loading");
     render(<AccountView />);

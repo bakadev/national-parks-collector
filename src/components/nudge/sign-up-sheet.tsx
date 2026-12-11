@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { CelebrationProvider, type CelebrationStep } from "@/components/celebration/celebration-context";
 import { Patch } from "@/components/patch";
@@ -101,6 +102,12 @@ function SheetBody({ slug, onNotNow, Title, Description }: {
       >
         Not now
       </button>
+      <Link
+        href="/privacy"
+        className="-mt-1 inline-flex min-h-11 items-center px-3 text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        Privacy
+      </Link>
     </div>
   );
 }

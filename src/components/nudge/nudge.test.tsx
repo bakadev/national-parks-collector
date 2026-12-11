@@ -128,6 +128,12 @@ describe("SignUpSheet", () => {
     expect(auth.signInWithGoogle).toHaveBeenCalled();
   });
 
+  it("links to the privacy page", async () => {
+    renderHost();
+    await collectAndFinish("zion");
+    expect(await screen.findByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+
   it("Not now closes it", async () => {
     renderHost();
     await collectAndFinish("zion");

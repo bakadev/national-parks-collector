@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
@@ -390,6 +391,12 @@ export function AccountView() {
       <SharingCard />
       <GoogleCard user={user} />
       <DangerCard onDeleted={() => setDeleted(true)} />
+      <Link
+        href="/privacy"
+        className="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        Privacy
+      </Link>
     </Frame>
   );
 }
