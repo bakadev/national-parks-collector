@@ -207,10 +207,13 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   const deleteAccount = useCallback(async () => {
     const { error } = await deleteUser();
     if (error) throw new AuthError(error.message ?? "Couldn't delete the account", error.code);
+    // Deleted for good: the claimed guest parks must not outlive the account either.
     forgetUser();
-    // The session is gone on the server: let the session hook catch up.
-    await refetch();
-  }, [forgetUser, refetch]);
+    if (userId) removeItem(pendingMergeKey(userId));
+    // The account is gone whatever happens next: let the session hook catch up
+    // in the background, so a failed refetch never reads as a failed deletion.
+    void refetch().catch(() => {});
+  }, [forgetUser, refetch, userId]);
 
   const refreshUser = useCallback(async () => {
     await refetch();

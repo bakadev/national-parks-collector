@@ -261,7 +261,7 @@ function GoogleCard({ user }: { user: AccountUser }) {
   );
 }
 
-function DangerCard() {
+function DangerCard({ onDeleted }: { onDeleted: () => void }) {
   const router = useRouter();
   const { deleteAccount } = useAccount();
   const [open, setOpen] = useState(false);
@@ -279,6 +279,7 @@ function DangerCard() {
     setProblem(null);
     try {
       await deleteAccount();
+      onDeleted();
       router.push("/");
     } catch (error) {
       setProblem(isSessionExpired(error) ? "expired" : "failed");
@@ -356,8 +357,10 @@ function Frame({ children }: { children: ReactNode }) {
 /** The account page: profile, sharing, Google sign-in and deletion, for a signed-in user. */
 export function AccountView() {
   const { status, user } = useAccount();
+  // Set once the account is deleted, so the guest page never shows on the way Home.
+  const [deleted, setDeleted] = useState(false);
 
-  if (status === "loading") {
+  if (status === "loading" || deleted) {
     // Quiet placeholder: never the guest page for someone who is about to be signed in.
     return (
       <Frame>
@@ -386,7 +389,7 @@ export function AccountView() {
       <ProfileCard user={user} />
       <SharingCard />
       <GoogleCard user={user} />
-      <DangerCard />
+      <DangerCard onDeleted={() => setDeleted(true)} />
     </Frame>
   );
 }

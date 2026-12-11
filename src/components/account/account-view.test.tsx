@@ -239,6 +239,17 @@ describe("danger zone", () => {
     expect(deleteAccount).toHaveBeenCalledTimes(1);
   });
 
+  test("never flashes the guest page on the way Home after deleting", async () => {
+    deleteAccount.mockImplementation(async () => {
+      set("guest");
+    });
+    render(<AccountView />);
+    const dialog = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete account" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(screen.queryByText("Sign in to see your account")).toBeNull();
+  });
+
   test("asks to sign in again when deletion needs a fresh session", async () => {
     deleteAccount.mockRejectedValue(
       Object.assign(new Error("Session expired. Re-authenticate to perform this action."), {

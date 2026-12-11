@@ -61,7 +61,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import { AccountApiError } from "@/lib/collection/account-api";
 import { useCollection } from "@/lib/collection/context";
-import { SessionCollectionProvider, useAccount } from "./session-collection-provider";
+import { SessionCollectionProvider, pendingMergeKey, useAccount } from "./session-collection-provider";
 
 const OLD = "2026-01-01T00:00:00.000Z";
 const data = (parks: CollectionData["parks"]): CollectionData => ({ version: 1, parks });
@@ -323,12 +323,24 @@ describe("SessionCollectionProvider", () => {
     auth.set(signedIn(ALICE));
     renderProvider();
     await waitFor(() => expect(parksText()).toBe("zion"));
+    localStorage.setItem(pendingMergeKey(ALICE.id), JSON.stringify({ version: 1, parks: {} }));
     await userEvent.click(screen.getByText("delete account"));
     expect(auth.deleteUser).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(pendingMergeKey(ALICE.id))).toBeNull();
     expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
     expect(localStorage.getItem(LAST_USER)).toBeNull();
     expect(screen.getByTestId("status").textContent).toBe("guest");
     expect(parksText()).toBe("");
+  });
+
+  it("a failing session refetch after a successful deletion is not a failed deletion", async () => {
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    auth.refetch.mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(screen.getByText("delete account"));
+    await waitFor(() => expect(auth.refetch).toHaveBeenCalled());
+    expect(screen.getByTestId("delete-error").textContent).toBe("");
   });
 
   it("a refused deletion keeps the session and the cache, and reports the error", async () => {
