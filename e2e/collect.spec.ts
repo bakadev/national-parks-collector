@@ -12,6 +12,14 @@ async function collectZionFromSearch(page: Page) {
   await card.getByRole("button", { name: /^Collect\s*Zion/ }).click();
 }
 
+/** After the first park's celebration, guests get the one-time sign-up sheet; dismiss it. */
+async function dismissSignUpSheet(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "Zion National Park is in your collection" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
 test.describe("collect flow (desktop)", () => {
   test.skip(({ isMobile }) => isMobile, "desktop layout");
 
@@ -27,7 +35,7 @@ test.describe("collect flow (desktop)", () => {
     const milestone = page.getByRole("dialog", { name: "First park" });
     await expect(milestone).toBeVisible();
     await milestone.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await dismissSignUpSheet(page);
 
     await expect(hero(page, "1 / 63")).toBeVisible();
     await expect(page.getByRole("button", { name: "Zion National Park, collected", exact: true })).toBeVisible();
@@ -69,7 +77,7 @@ test.describe("collect flow (desktop)", () => {
     await expect(celebration).toBeVisible();
     await celebration.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await dismissSignUpSheet(page);
 
     await page.goto("/collection");
     await waitForHydration(page);
@@ -85,6 +93,8 @@ test.describe("collect flow (desktop)", () => {
     test.use({ reducedMotion: "no-preference" });
 
     test("closing the celebration fades the scrim out without snapping back", async ({ page }) => {
+      // The sign-up sheet has its own overlay; it has already been shown twice, so it stays out of the way.
+      await page.addInitScript(() => localStorage.setItem("parks-collector:nudge-sheet", "2"));
       await page.goto("/");
       await collectZionFromSearch(page);
       const dialog = page.getByRole("dialog");

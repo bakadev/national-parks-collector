@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { SignUpNudges } from "@/components/nudge/sign-up-sheet";
 import { SessionCollectionProvider } from "@/components/session-collection-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -15,7 +15,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <>
       <SessionCollectionProvider>
-        <CelebrationProvider>{children}</CelebrationProvider>
+        <SignUpNudges>{children}</SignUpNudges>
       </SessionCollectionProvider>
       <Toaster offset={{ bottom: ABOVE_TAB_BAR }} mobileOffset={{ bottom: ABOVE_TAB_BAR }} />
     </>

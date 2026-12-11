@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CelebrationProvider, useCollectAction } from "@/components/celebration/celebration-context";
+import { CelebrationProvider, useCollectAction, type CelebrationStep } from "@/components/celebration/celebration-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionStore } from "@/lib/collection/types";
@@ -53,11 +53,11 @@ function Buttons() {
   );
 }
 
-function setup(store: CollectionStore = seeded()) {
+function setup(store: CollectionStore = seeded(), onFinished?: (shown: CelebrationStep[]) => void) {
   const user = userEvent.setup();
   render(
     <CollectionProvider store={store}>
-      <CelebrationProvider>
+      <CelebrationProvider onFinished={onFinished}>
         <Buttons />
       </CelebrationProvider>
     </CollectionProvider>,
@@ -114,6 +114,27 @@ describe("collect celebration", () => {
 
     await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(dialog()).toBeNull());
+  });
+
+  it("onFinished reports every step shown, once, when the last one is done", async () => {
+    const onFinished = vi.fn();
+    const { user } = setup(seeded(), onFinished);
+    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onFinished).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+    expect(onFinished.mock.calls[0][0].map((s: CelebrationStep) => s.kind)).toEqual(["park", "milestone", "state"]);
+  });
+
+  it("onFinished reports only the steps reached when the dialog is closed early", async () => {
+    const onFinished = vi.fn();
+    const { user } = setup(seeded(), onFinished);
+    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+    expect(onFinished.mock.calls[0][0].map((s: CelebrationStep) => s.kind)).toEqual(["park"]);
   });
 
   it("un-collecting a collected park shows no dialog", async () => {

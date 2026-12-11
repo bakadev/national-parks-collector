@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { STATE_NAMES } from "@/data/states";
 import { useCollection } from "@/lib/collection/context";
 import type { CollectionData } from "@/lib/collection/types";
@@ -35,7 +35,14 @@ const CelebrationContext = createContext<CelebrationValue | null>(null);
 
 const CLOSED: Session = { id: 0, steps: [], index: 0 };
 
-export function CelebrationProvider({ children }: { children: ReactNode }) {
+export function CelebrationProvider({
+  children,
+  onFinished,
+}: {
+  children: ReactNode;
+  /** Called once when a session closes, with the steps that were actually shown (not skipped ones). */
+  onFinished?: (shown: CelebrationStep[]) => void;
+}) {
   const [session, setSession] = useState<Session>(CLOSED);
   const { collected, store } = useCollection();
 
@@ -77,6 +84,24 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     });
   };
   const close = useCallback(() => setSession((s) => ({ ...s, index: s.steps.length })), []);
+
+  // Steps seen so far in the session, and the last session already reported.
+  const seen = useRef<{ id: number; steps: CelebrationStep[] }>({ id: 0, steps: [] });
+  const finishedId = useRef(0);
+  const onFinishedRef = useRef(onFinished);
+  useEffect(() => {
+    onFinishedRef.current = onFinished;
+  });
+  useEffect(() => {
+    if (current) {
+      if (seen.current.id !== session.id) seen.current = { id: session.id, steps: [] };
+      if (!seen.current.steps.includes(current.step)) seen.current.steps.push(current.step);
+      return;
+    }
+    if (session.id === 0 || finishedId.current === session.id) return;
+    finishedId.current = session.id;
+    if (seen.current.id === session.id && seen.current.steps.length > 0) onFinishedRef.current?.(seen.current.steps);
+  });
 
   const value = useMemo(() => ({ enqueue, drop }), [enqueue, drop]);
   const visible = [...shown, ...pending].map((q) => q.step);

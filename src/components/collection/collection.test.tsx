@@ -14,6 +14,9 @@ vi.mock("canvas-confetti", () => {
   return { default: confetti };
 });
 
+// The page's sign-up strip reads the account; these tests are about the collection.
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: "loading" }) }));
+
 const { replace, query } = vi.hoisted(() => ({ replace: vi.fn(), query: { current: "" } }));
 
 vi.mock("next/navigation", () => ({
