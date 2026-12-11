@@ -13,7 +13,7 @@ Moving to the database also lets sharing improve. A shared collection should sho
 - Anyone can sign in with Google. Their collection is saved in Postgres and is the same on every device and browser.
 - Collecting still works **without** an account, saved in the browser as today.
 - Visitors who aren't signed in are told, clearly and calmly, that their collection is only saved in this browser, and invited to sign in.
-- Signing in **merges** the browser's collection into the account, so nobody loses parks they collected before signing up.
+- **Signing up** merges the browser's collection into the new account, so nobody loses parks they collected before signing up. Signing into an account that already exists never changes it: parks picked while signed out are discarded, with a short note. *(Owner's call, 2026-12-10.)*
 - Every account has a **display name**: it starts as the name Google provides, and the person can edit it, or add one if Google didn't send one.
 - Each signed-in person has **one live share link** that always shows their current collection and display name. They can turn it off or reset it.
 - A new **Account** page holds the name, sharing controls, sign-out and account deletion.
@@ -28,7 +28,7 @@ Moving to the database also lets sharing improve. A shared collection should sho
 
 ## Anti-goals (failure even if it "works")
 
-- **Losing anyone's parks**: during a merge, a failed save, or a sign-out.
+- **Losing anyone's parks**: during a merge, a failed save, or a sign-out. (Guest parks discarded when signing into an existing account are the owner's deliberate exception, 2026-12-10: the account is the record.)
 - **Forcing sign-in to collect**, or nagging. The nudge is one quiet strip plus at most two one-time sheets.
 - **Showing anyone's email or Google photo on a public share page.** A share page shows the display name and the parks, nothing more.
 - **Breaking share links already sent**: today's `/share?c=…&n=…` links keep working forever.
@@ -73,7 +73,9 @@ The owner picked 1, on the recommendation that type-checked queries and versione
 ### Signing in and merging
 
 - Sign-in is Google only, through Better Auth's social sign-in, returning to the page the person started from.
-- **Every** time someone signs in on a device whose guest collection isn't empty, it is merged into the account: the union of both, keeping the **earliest** `collected_at` for parks in both. A merge never removes a park. After a successful merge, the device's guest collection is cleared, so it isn't merged twice. If the merge fails, the guest collection is kept and the merge is retried on the next page load.
+- Guest parks are merged **only at signup**, into the brand-new account: the union of both, keeping the **earliest** `collected_at` for parks in both. A merge never removes a park. After a successful merge, the device's guest collection is cleared. If the merge fails, the guest parks are kept for that user and the merge is retried on the next page load. *(Owner's call, 2026-12-10, replacing "every sign-in merges".)*
+- **An existing account is never altered by guest parks.** When someone signs into an account that already existed, the parks picked while signed out are discarded: they are cleared from the browser and a short note says "You already have a collection, so parks picked while signed out weren’t added." With no guest parks there is no note.
+- The server enforces this: creating a user grants a one-time signup-merge allowance (table `signup_merge`), tied to the session the account was created in and valid for 24 hours. The merge uses it up in the same transaction; without it the merge answers 409 `{ error: "existing_account" }` and changes nothing.
 - While signed in, the account is the source of truth. The guest collection isn't shown or changed.
 
 ### Signed-in collecting
