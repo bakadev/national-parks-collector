@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { testUtils } from "better-auth/plugins";
+import { grantSignupMerge } from "./collection-repo";
 import { getDb } from "./db/client";
 import * as schema from "./db/schema";
 import { serverEnv } from "./env";
@@ -22,6 +23,14 @@ function createAuth() {
       },
     },
     user: { deleteUser: { enabled: true } },
+    databaseHooks: {
+      user: {
+        create: {
+          // Only a brand-new account may take in the guest parks it signed up with.
+          after: async (user) => grantSignupMerge(user.id),
+        },
+      },
+    },
     // Unused here, and /update-user would bypass cleanDisplayName: names change through /api/me/profile.
     disabledPaths: ["/update-user", "/change-email"],
     plugins: [...(env.E2E_AUTH ? [testUtils()] : []), nextCookies()],

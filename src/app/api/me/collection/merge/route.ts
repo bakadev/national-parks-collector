@@ -1,4 +1,4 @@
-import { mergeCollection } from "@/server/collection-repo";
+import { mergeSignupCollection } from "@/server/collection-repo";
 import { asRecord, invalid, json, readJson, requireUser } from "../../_lib";
 
 export const dynamic = "force-dynamic";
@@ -11,5 +11,7 @@ export async function POST(req: Request) {
   const parks = asRecord(asRecord(await readJson(req))?.parks);
   if (!parks || Object.keys(parks).length > MAX_PARKS) return invalid();
   if (!Object.values(parks).every((v) => asRecord(v) !== null)) return invalid();
-  return json(await mergeCollection(user.id, parks as Record<string, { collectedAt: string }>));
+  // Guest parks join an account only at signup: an existing account is never altered.
+  const merged = await mergeSignupCollection(user.id, parks as Record<string, { collectedAt: string }>);
+  return merged ? json(merged) : json({ error: "existing_account" }, 409);
 }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createTestUser, resetDb } from "@/test/db";
+import { eq } from "drizzle-orm";
+import { createTestUser, resetDb, testDb } from "@/test/db";
+import { signupMerge } from "./db/schema";
 import { getAuth, getSessionUser } from "./auth";
 
 type TestHelpers = {
@@ -22,6 +24,20 @@ describe("getSessionUser", () => {
 
   it("returns null without a session", async () => {
     expect(await getSessionUser(new Headers())).toBeNull();
+  });
+});
+
+describe("signup-merge allowance", () => {
+  beforeEach(resetDb);
+
+  const allowances = (id: string) => testDb().select().from(signupMerge).where(eq(signupMerge.userId, id));
+
+  it("is granted when Better Auth creates a user", async () => {
+    const ctx = (await getAuth().$context) as unknown as {
+      test: { createUser(o: { email: string; name: string }): { id: string }; saveUser(u: { id: string }): Promise<{ id: string }> };
+    };
+    const { id } = await ctx.test.saveUser(ctx.test.createUser({ email: "fresh@example.test", name: "Fresh" }));
+    expect(await allowances(id)).toHaveLength(1);
   });
 });
 
@@ -107,5 +123,22 @@ describe("test sign-in route", () => {
       .map((c) => c.split(";")[0])
       .join("; ");
     expect(await getSessionUser(new Headers({ cookie }))).toMatchObject({ id });
+  });
+
+  it("grants a signup merge only when it creates the user, never when it reuses one", async () => {
+    const { POST } = await import("@/app/api/test/sign-in/route");
+    const signIn = (email: string) =>
+      POST(
+        new Request("http://localhost/api/test/sign-in", {
+          method: "POST",
+          body: JSON.stringify({ email, name: "E2E Ranger" }),
+        }),
+      );
+    const { id } = await (await signIn("grant@example.test")).json();
+    const rows = () => testDb().select().from(signupMerge).where(eq(signupMerge.userId, id));
+    expect(await rows()).toHaveLength(1);
+    await testDb().delete(signupMerge).where(eq(signupMerge.userId, id));
+    expect((await signIn("grant@example.test")).status).toBe(200);
+    expect(await rows()).toHaveLength(0);
   });
 });

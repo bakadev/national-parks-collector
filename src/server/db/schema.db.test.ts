@@ -2,7 +2,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDb, testDb } from "@/test/db";
-import { collectedPark, shareLink, user } from "./schema";
+import { collectedPark, shareLink, signupMerge, user } from "./schema";
 
 describe("database schema", () => {
   beforeEach(resetDb);
@@ -19,6 +19,7 @@ describe("database schema", () => {
         "verification",
         "collected_park",
         "share_link",
+        "signup_merge",
       ]),
     );
   });
@@ -30,6 +31,13 @@ describe("database schema", () => {
       .values({ userId: u.id, parkSlug: "zion", collectedAt: new Date() });
     await testDb().delete(user).where(eq(user.id, u.id));
     expect(await testDb().select().from(collectedPark)).toHaveLength(0);
+  });
+
+  it("signup_merge cascades when the user is deleted", async () => {
+    const u = await createTestUser();
+    await testDb().insert(signupMerge).values({ userId: u.id });
+    await testDb().delete(user).where(eq(user.id, u.id));
+    expect(await testDb().select().from(signupMerge)).toHaveLength(0);
   });
 
   it("collected_park allows one row per user and park", async () => {

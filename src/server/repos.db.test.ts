@@ -1,18 +1,30 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDb } from "@/test/db";
-import { getCollection, mergeCollection, setCollected } from "./collection-repo";
+import { getCollection, grantSignupMerge, mergeSignupCollection, setCollected } from "./collection-repo";
 import { findShared, getShare, resetShare, setShareEnabled } from "./share-repo";
 import { setDisplayName } from "./profile-repo";
 
 beforeEach(resetDb);
 
-describe("mergeCollection", () => {
+/** A user with a fresh signup-merge allowance. */
+async function newUser(): Promise<{ id: string }> {
+  const u = await createTestUser();
+  await grantSignupMerge(u.id);
+  return u;
+}
+
+/** The merge, for a user known to hold an allowance. */
+async function mergeCollection(id: string, parks: Record<string, { collectedAt: string }>) {
+  const result = await mergeSignupCollection(id, parks);
+  if (!result) throw new Error("merge refused");
+  return result;
+}
+
+describe("mergeSignupCollection", () => {
   it("keeps the earlier date, adds guest parks, never removes account parks", async () => {
-    const { id } = await createTestUser();
-    await mergeCollection(id, {
-      zion: { collectedAt: "2024-01-01T00:00:00.000Z" },
-      arches: { collectedAt: "2023-01-01T00:00:00.000Z" },
-    });
+    const { id } = await newUser();
+    await setCollected(id, "zion", new Date("2024-01-01T00:00:00.000Z"));
+    await setCollected(id, "arches", new Date("2023-01-01T00:00:00.000Z"));
     const merged = await mergeCollection(id, {
       zion: { collectedAt: "2025-01-01T00:00:00.000Z" },
       arches: { collectedAt: "2022-01-01T00:00:00.000Z" },
@@ -21,13 +33,12 @@ describe("mergeCollection", () => {
     expect(merged.parks.zion.collectedAt).toBe("2024-01-01T00:00:00.000Z");
     expect(merged.parks.arches.collectedAt).toBe("2022-01-01T00:00:00.000Z");
     expect(merged.parks.acadia.collectedAt).toBe("2021-01-01T00:00:00.000Z");
-    const again = await mergeCollection(id, {});
-    expect(Object.keys(again.parks).sort()).toEqual(["acadia", "arches", "zion"]);
-    expect(await getCollection(id)).toEqual(again);
+    expect(Object.keys(merged.parks).sort()).toEqual(["acadia", "arches", "zion"]);
+    expect(await getCollection(id)).toEqual(merged);
   });
 
   it("drops unknown parks, fixes bad dates and clamps the future", async () => {
-    const { id } = await createTestUser();
+    const { id } = await newUser();
     const before = Date.now();
     const result = await mergeCollection(id, {
       "not-a-park": { collectedAt: "2024-01-01T00:00:00.000Z" },
@@ -43,7 +54,7 @@ describe("mergeCollection", () => {
   });
 
   it("handles 500 entries", async () => {
-    const { id } = await createTestUser();
+    const { id } = await newUser();
     const parks: Record<string, { collectedAt: string }> = { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } };
     for (let i = 0; i < 499; i++) parks[`fake-${i}`] = { collectedAt: "2024-01-01T00:00:00.000Z" };
     const result = await mergeCollection(id, parks);
@@ -51,8 +62,18 @@ describe("mergeCollection", () => {
   });
 
   it("is a no-op for an empty set", async () => {
-    const { id } = await createTestUser();
+    const { id } = await newUser();
     expect(await mergeCollection(id, {})).toEqual({ version: 1, parks: {} });
+  });
+
+  it("refuses (null) without an allowance, and the allowance works once", async () => {
+    const { id } = await createTestUser();
+    expect(await mergeSignupCollection(id, { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } })).toBeNull();
+    await grantSignupMerge(id);
+    await grantSignupMerge(id); // idempotent
+    expect(await mergeSignupCollection(id, {})).toEqual({ version: 1, parks: {} });
+    expect(await mergeSignupCollection(id, { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } })).toBeNull();
+    expect(await getCollection(id)).toEqual({ version: 1, parks: {} });
   });
 });
 

@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { CollectionData } from "@/lib/collection/types";
 import { getDb } from "./db/client";
-import { collectedPark } from "./db/schema";
+import { collectedPark, signupMerge } from "./db/schema";
 import { knownSlug, normalizeCollectedAt } from "./validate";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
@@ -32,11 +32,25 @@ export async function setCollected(userId: string, slug: string, collectedAt: Da
   await db.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
 }
 
-/** Folds a guest collection into the account's: earliest date wins, nothing is removed. */
-export async function mergeCollection(
+/** How long a new account may still merge the guest parks it signed up with. */
+const SIGNUP_MERGE_WINDOW = sql`interval '24 hours'`;
+
+/** Gives a just-created account its one-time right to merge guest parks. Idempotent. */
+export async function grantSignupMerge(userId: string): Promise<void> {
+  await getDb().insert(signupMerge).values({ userId }).onConflictDoNothing();
+}
+
+/**
+ * Folds a guest collection into a brand-new account's (earliest date wins, nothing
+ * is removed), using up its signup allowance in the same transaction. Returns null,
+ * changing nothing, when the account has no allowance or it is over 24 hours old:
+ * an existing account is never altered by a guest collection. A merge that fails
+ * rolls back with the allowance intact, so a retry can still succeed.
+ */
+export async function mergeSignupCollection(
   userId: string,
   parks: Record<string, { collectedAt: string }>,
-): Promise<CollectionData> {
+): Promise<CollectionData | null> {
   const now = new Date();
   const rows = Object.entries(parks)
     .filter(([slug]) => knownSlug(slug))
@@ -46,6 +60,11 @@ export async function mergeCollection(
       collectedAt: normalizeCollectedAt(value?.collectedAt, now),
     }));
   return getDb().transaction(async (tx) => {
+    const allowed = await tx
+      .delete(signupMerge)
+      .where(and(eq(signupMerge.userId, userId), gt(signupMerge.createdAt, sql`now() - ${SIGNUP_MERGE_WINDOW}`)))
+      .returning({ userId: signupMerge.userId });
+    if (allowed.length === 0) return null;
     if (rows.length > 0) {
       await tx
         .insert(collectedPark)

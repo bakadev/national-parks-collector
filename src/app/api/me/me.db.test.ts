@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createTestUser, resetDb } from "@/test/db";
+import { eq, sql } from "drizzle-orm";
+import { createTestUser, resetDb, testDb } from "@/test/db";
+import { signupMerge } from "@/server/db/schema";
 import { getAuth } from "@/server/auth";
 import { GET as getCollection } from "./collection/route";
 import { DELETE as deletePark, PUT as putPark } from "./collection/[slug]/route";
@@ -8,12 +10,25 @@ import { GET as getShare, PATCH as patchShare } from "./share/route";
 import { POST as resetShare } from "./share/reset/route";
 import { PATCH as patchProfile } from "./profile/route";
 
-type TestHelpers = { getAuthHeaders(opts: { userId: string }): Promise<Headers> };
+type TestHelpers = {
+  getAuthHeaders(opts: { userId: string }): Promise<Headers>;
+  createUser(overrides: { email: string; name: string }): { id: string };
+  saveUser(user: { id: string }): Promise<{ id: string }>;
+};
 
+const helpers = async () => ((await getAuth().$context) as unknown as { test: TestHelpers }).test;
+
+/** Headers for an existing account (inserted directly, so Better Auth's create hooks never ran). */
 async function signedIn(): Promise<Headers> {
   const { id } = await createTestUser({ name: "Rae Ranger" });
-  const ctx = (await getAuth().$context) as unknown as { test: TestHelpers };
-  return ctx.test.getAuthHeaders({ userId: id });
+  return (await helpers()).getAuthHeaders({ userId: id });
+}
+
+/** A brand-new account created through Better Auth, so its signup hooks ran. */
+async function signedUp(): Promise<{ id: string; headers: Headers }> {
+  const test = await helpers();
+  const { id } = await test.saveUser(test.createUser({ email: `new-${Date.now()}@example.test`, name: "Rae Ranger" }));
+  return { id, headers: await test.getAuthHeaders({ userId: id }) };
 }
 
 function req(method: string, body?: unknown, headers?: Headers, raw?: string): Request {
@@ -134,8 +149,8 @@ describe("/api/me collection", () => {
     expect((await deletePark(req("DELETE", undefined, h), slugParams("atlantis"))).status).toBe(404);
   });
 
-  it("merges a guest collection", async () => {
-    const h = await signedIn();
+  it("merges a guest collection into a new account", async () => {
+    const { headers: h } = await signedUp();
     const res = await merge(
       req("POST", { parks: { zion: { collectedAt: "2023-01-02T00:00:00.000Z" } } }, h),
     );
@@ -167,6 +182,76 @@ describe("/api/me collection", () => {
     const res = await merge(req("POST", body, h, raw));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid" });
+  });
+});
+
+describe("/api/me merge only on signup", () => {
+  beforeEach(resetDb);
+
+  const ZION = { zion: { collectedAt: "2023-01-02T00:00:00.000Z" } };
+  const ARCHES = { arches: { collectedAt: "2022-05-05T00:00:00.000Z" } };
+  const parksOf = async (h: Headers) => (await (await getCollection(req("GET", undefined, h))).json()).parks;
+  const allowances = async (id: string) =>
+    testDb().select().from(signupMerge).where(eq(signupMerge.userId, id));
+
+  it("a new account merges once; a second merge answers 409 and changes nothing", async () => {
+    const { id, headers: h } = await signedUp();
+    expect(await allowances(id)).toHaveLength(1);
+    const first = await merge(req("POST", { parks: ZION }, h));
+    expect(first.status).toBe(200);
+    expect((await first.json()).parks).toEqual(ZION);
+    expect(await allowances(id)).toHaveLength(0);
+
+    const second = await merge(req("POST", { parks: ARCHES }, h));
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: "existing_account" });
+    expect(second.headers.get("cache-control")).toBe("no-store");
+    expect(await parksOf(h)).toEqual(ZION);
+  });
+
+  it("an existing account without an allowance answers 409 and keeps its parks", async () => {
+    const h = await signedIn();
+    expect((await putPark(req("PUT", ARCHES.arches, h), slugParams("arches"))).status).toBe(204);
+    const res = await merge(req("POST", { parks: { ...ZION, arches: { collectedAt: "2001-01-01T00:00:00.000Z" } } }, h));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "existing_account" });
+    expect(await parksOf(h)).toEqual(ARCHES);
+  });
+
+  it("an allowance older than 24 hours answers 409", async () => {
+    const { id, headers: h } = await signedUp();
+    await testDb()
+      .update(signupMerge)
+      .set({ createdAt: sql`now() - interval '24 hours 1 minute'` })
+      .where(eq(signupMerge.userId, id));
+    const res = await merge(req("POST", { parks: ZION }, h));
+    expect(res.status).toBe(409);
+    expect(await parksOf(h)).toEqual({});
+  });
+
+  it("an invalid body is refused before the allowance is used", async () => {
+    const { id, headers: h } = await signedUp();
+    expect((await merge(req("POST", { parks: [] }, h))).status).toBe(400);
+    expect(await allowances(id)).toHaveLength(1);
+  });
+
+  it("a merge that fails keeps the allowance, so a retry still works", async () => {
+    const { id, headers: h } = await signedUp();
+    const db = testDb();
+    await db.execute(sql`create or replace function npc_fail_insert() returns trigger language plpgsql as
+      $$ begin raise exception 'forced failure'; end $$`);
+    await db.execute(sql`create trigger npc_fail_insert before insert on collected_park
+      for each row execute function npc_fail_insert()`);
+    try {
+      await expect(merge(req("POST", { parks: ZION }, h))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`drop trigger if exists npc_fail_insert on collected_park`);
+      await db.execute(sql`drop function if exists npc_fail_insert()`);
+    }
+    expect(await allowances(id)).toHaveLength(1);
+    const retry = await merge(req("POST", { parks: ZION }, h));
+    expect(retry.status).toBe(200);
+    expect(await parksOf(h)).toEqual(ZION);
   });
 });
 
