@@ -24,6 +24,14 @@ const guestKeys = (page: Page) =>
     STORAGE_KEY,
   );
 
+/** Steps through a first park's celebration: the park, then the "First park" milestone. */
+async function closeFirstParkCelebration(page: Page, park: string) {
+  await page.getByRole("dialog", { name: `${park} National Park` }).getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" }).click();
+}
+
+const DISCARDED_NOTE = "You already have a collection, so parks picked while signed out weren’t added.";
+
 test.describe("accounts", { tag: "@webkit" }, () => {
   test("guest nudges, sign-in merge, a second browser, live sharing and sign-out", async ({ page, browser, baseURL }) => {
     test.slow();
@@ -111,5 +119,58 @@ test.describe("accounts", { tag: "@webkit" }, () => {
     await expect(page.getByRole("heading", { level: 1, name: "0 of 63 patches" })).toBeVisible();
     await expect(notCollected(page, "Zion")).toBeVisible();
     await expect(page.getByRole("region", { name: "Save your collection" })).toBeVisible();
+  });
+
+  test("signing into an existing account leaves it unchanged and discards the guest parks", async ({ page }) => {
+    test.slow();
+    const email = uniqueEmail();
+
+    // An account collects Arches, then signs out.
+    await signIn(page, email);
+    await page.goto("/collection");
+    await waitForHydration(page);
+    // Collect only once the session is known, so Arches goes to the account, not the guest copy.
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith("/api/me/collection/arches") && r.request().method() === "PUT" && r.ok(),
+    );
+    await notCollected(page, "Arches").click();
+    await saved;
+    await closeFirstParkCelebration(page, "Arches");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.goto("/account");
+    await waitForHydration(page);
+    await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+
+    // Signed out, the same browser collects Zion as a guest.
+    await page.goto("/collection");
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { level: 1, name: "0 of 63 patches" })).toBeVisible();
+    await notCollected(page, "Zion").click();
+    await closeFirstParkCelebration(page, "Zion");
+    const sheet = page.getByRole("dialog", { name: "Zion National Park is in your collection" });
+    await sheet.getByRole("button", { name: "Not now" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(collected(page, "Zion")).toBeVisible();
+    expect(await guestKeys(page)).toEqual([STORAGE_KEY]);
+
+    // Signing back in: the account keeps Arches only, Zion is dropped with a note.
+    const merge = page.waitForResponse((r) => r.url().endsWith("/api/me/collection/merge"));
+    await signIn(page, email);
+    await page.reload();
+    expect((await merge).status()).toBe(409);
+    await waitForHydration(page);
+    await expect(page.getByText(DISCARDED_NOTE)).toBeVisible();
+    await expect(collected(page, "Arches")).toBeVisible();
+    await expect(notCollected(page, "Zion")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "1 of 63 patches" })).toBeVisible();
+    await expect.poll(() => guestKeys(page)).toEqual([]);
+
+    // Nothing comes back on a reload.
+    await page.reload();
+    await waitForHydration(page);
+    await expect(collected(page, "Arches")).toBeVisible();
+    await expect(notCollected(page, "Zion")).toBeVisible();
   });
 });
