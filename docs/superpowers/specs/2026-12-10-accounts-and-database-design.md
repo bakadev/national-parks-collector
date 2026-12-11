@@ -1,6 +1,6 @@
 # Accounts, a database, and live share links
 
-Status: draft for the owner's approval · 2026-12-10
+Status: approved by the owner · 2026-12-10
 
 ## Why
 
