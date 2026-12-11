@@ -1,5 +1,5 @@
 // Starts the production standalone server the way the Dockerfile lays it out:
-// public/ and .next/static are copied beside .next/standalone/server.js. Used by `npm start` and the e2e run.
+// public/, drizzle/ and .next/static are copied beside .next/standalone/server.js. Used by `npm start` and the e2e run.
 // Listens on PORT (default 3000) and HOSTNAME (default 0.0.0.0), both read from the environment.
 // Run `npm run build` first.
 import { cpSync, existsSync } from "node:fs";
@@ -16,6 +16,7 @@ if (!existsSync(server)) {
 }
 
 cpSync(join(root, "public"), join(standalone, "public"), { recursive: true });
+cpSync(join(root, "drizzle"), join(standalone, "drizzle"), { recursive: true });
 cpSync(join(root, ".next", "static"), join(standalone, ".next", "static"), { recursive: true });
 
 // server.js chdirs into its own folder and listens on PORT/HOSTNAME from the environment.

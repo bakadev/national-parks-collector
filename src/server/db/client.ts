@@ -9,7 +9,10 @@ export function getDb(): NodePgDatabase<typeof schema> {
   if (!db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
-    db = drizzle({ client: new Pool({ connectionString: url }), schema });
+    const pool = new Pool({ connectionString: url });
+    // An idle client error must not crash the process or leak the connection string.
+    pool.on("error", (err) => console.error("Postgres pool error:", err.message));
+    db = drizzle({ client: pool, schema });
   }
   return db;
 }

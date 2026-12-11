@@ -38,6 +38,12 @@ export default defineConfig({
     timeout: 300_000,
     stdout: "pipe",
     // Empty on purpose: the e2e run must never call the NPS API.
-    env: { NPS_API_KEY: "", PORT: String(PORT), HOSTNAME: HOST },
+    env: {
+      NPS_API_KEY: "",
+      PORT: String(PORT),
+      HOSTNAME: HOST,
+      // Its own database, so e2e never touches dev data or the db test project's tables.
+      DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://parks:parks@localhost:5434/parks_e2e",
+    },
   },
 });
