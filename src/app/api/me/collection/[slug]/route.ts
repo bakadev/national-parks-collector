@@ -1,6 +1,6 @@
 import { setCollected } from "@/server/collection-repo";
 import { knownSlug, normalizeCollectedAt } from "@/server/validate";
-import { asRecord, json, noContent, readJson, requireUser } from "../../_lib";
+import { asRecord, invalid, json, noContent, readJson, requireUser } from "../../_lib";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +13,10 @@ export async function PUT(req: Request, { params }: Ctx) {
   if (user instanceof Response) return user;
   const { slug } = await params;
   if (!knownSlug(slug)) return notFound();
-  // A missing or odd date is not an error: the park is collected as of now.
   const body = asRecord(await readJson(req));
-  await setCollected(user.id, slug, normalizeCollectedAt(body?.collectedAt));
+  if (!body) return invalid();
+  // An odd or missing date inside a valid body is not an error: collected as of now.
+  await setCollected(user.id, slug, normalizeCollectedAt(body.collectedAt));
   return noContent();
 }
 

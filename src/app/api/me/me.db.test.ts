@@ -70,12 +70,26 @@ describe("/api/me collection", () => {
     expect((await (await getCollection(req("GET", undefined, h))).json()).parks).toEqual({});
   });
 
-  it("collects with a missing or bad body by dating it now", async () => {
+  it("dates a park now when collectedAt is missing or odd in a valid body", async () => {
     const h = await signedIn();
-    expect((await putPark(req("PUT", undefined, h), slugParams("zion"))).status).toBe(204);
-    expect((await putPark(req("PUT", undefined, h, "{nope"), slugParams("arches"))).status).toBe(204);
+    expect((await putPark(req("PUT", {}, h), slugParams("zion"))).status).toBe(204);
+    expect((await putPark(req("PUT", { collectedAt: "garbage" }, h), slugParams("arches"))).status).toBe(204);
     const parks = (await (await getCollection(req("GET", undefined, h))).json()).parks;
     expect(Object.keys(parks).sort()).toEqual(["arches", "zion"]);
+  });
+
+  it.each([
+    ["missing", undefined, undefined],
+    ["not JSON", undefined, "{nope"],
+    ["an array", [], undefined],
+    ["null", null, undefined],
+    ["a string", "2024-05-01", undefined],
+  ])("rejects a PUT body that is %s with 400", async (_n, body, raw) => {
+    const h = await signedIn();
+    const res = await putPark(req("PUT", body, h, raw), slugParams("zion"));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid" });
+    expect((await (await getCollection(req("GET", undefined, h))).json()).parks).toEqual({});
   });
 
   it("answers 404 for an unknown slug", async () => {
