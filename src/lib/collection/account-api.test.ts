@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { accountApi } from "./account-api";
+
+const OLD = "2026-01-01T00:00:00.000Z";
+
+function mockFetch(status: number, body?: unknown) {
+  const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+    async () =>
+      new Response(body === undefined ? null : JSON.stringify(body), {
+        status,
+      }),
+  );
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("accountApi", () => {
+  it("load() GETs the collection with same-origin credentials and sanitizes it", async () => {
+    const fetch = mockFetch(200, {
+      version: 1,
+      parks: { zion: { collectedAt: OLD }, "not-a-park": { collectedAt: OLD } },
+    });
+    await expect(accountApi.load()).resolves.toEqual({
+      version: 1,
+      parks: { zion: { collectedAt: OLD } },
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/me/collection",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
+  });
+
+  it("put() sends a JSON body to the encoded slug path", async () => {
+    const fetch = mockFetch(204);
+    await accountApi.put("a/b", OLD);
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("/api/me/collection/a%2Fb");
+    expect(init).toMatchObject({
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(JSON.parse(init?.body as string)).toEqual({ collectedAt: OLD });
+  });
+
+  it("remove() DELETEs the slug path", async () => {
+    const fetch = mockFetch(204);
+    await accountApi.remove("zion");
+    expect(fetch.mock.calls[0][0]).toBe("/api/me/collection/zion");
+    expect(fetch.mock.calls[0][1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("merge() POSTs the parks and returns the sanitized result", async () => {
+    const fetch = mockFetch(200, {
+      version: 1,
+      parks: { zion: { collectedAt: OLD } },
+    });
+    const parks = { zion: { collectedAt: OLD } };
+    await expect(accountApi.merge(parks)).resolves.toEqual({
+      version: 1,
+      parks,
+    });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("/api/me/collection/merge");
+    expect(init).toMatchObject({ method: "POST" });
+    expect(JSON.parse(init?.body as string)).toEqual({ parks });
+  });
+
+  it("throws an error carrying the status on any non-2xx", async () => {
+    mockFetch(401, { error: "signed-out" });
+    await expect(accountApi.load()).rejects.toMatchObject({ status: 401 });
+    mockFetch(404, { error: "not-found" });
+    await expect(accountApi.put("zion", OLD)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
