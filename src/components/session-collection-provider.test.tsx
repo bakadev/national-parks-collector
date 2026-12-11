@@ -7,7 +7,7 @@ import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
 
 type User = { id: string; name: string; email: string; image?: string | null };
-type SessionState = { data: { user: User } | null; isPending: boolean };
+type SessionState = { data: { user: User } | null; isPending: boolean; error?: { status: number } | null };
 
 const auth = vi.hoisted(() => {
   let state: SessionState = { data: null, isPending: false };
@@ -59,12 +59,18 @@ vi.mock("@/lib/collection/account-api", async (importOriginal) => ({
   accountApi: api,
 }));
 
-const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), message: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 import { AccountApiError } from "@/lib/collection/account-api";
 import { useCollection } from "@/lib/collection/context";
-import { AuthError, SessionCollectionProvider, pendingMergeKey, useAccount } from "./session-collection-provider";
+import {
+  AuthError,
+  EXISTING_ACCOUNT_MESSAGE,
+  SessionCollectionProvider,
+  pendingMergeKey,
+  useAccount,
+} from "./session-collection-provider";
 
 const OLD = "2026-01-01T00:00:00.000Z";
 const data = (parks: CollectionData["parks"]): CollectionData => ({ version: 1, parks });
@@ -134,6 +140,7 @@ describe("SessionCollectionProvider", () => {
     auth.signOut.mockClear();
     auth.deleteUser.mockClear();
     toast.error.mockClear();
+    toast.message.mockClear();
     for (const fn of Object.values(api)) fn.mockReset();
     api.load.mockResolvedValue(data({}));
     api.put.mockResolvedValue(undefined);
@@ -208,6 +215,58 @@ describe("SessionCollectionProvider", () => {
     expect(api.merge).toHaveBeenLastCalledWith(guest);
     await waitFor(() => expect(localStorage.getItem(pendingKey(ALICE.id))).toBeNull());
     expect(parksText()).toBe("zion");
+  });
+
+  describe("signing into an existing account", () => {
+    it("discards the guest parks when the server refuses the merge (409), with a note, and loads the account", async () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      localStorage.setItem(pendingKey(ALICE.id), JSON.stringify(data({ acadia: { collectedAt: OLD } })));
+      api.merge.mockRejectedValue(new AccountApiError(409, "existing_account"));
+      api.load.mockResolvedValue(data({ arches: { collectedAt: OLD } }));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(parksText()).toBe("arches"));
+      expect(api.merge).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+      expect(localStorage.getItem(pendingKey(ALICE.id))).toBeNull();
+      expect(toast.message).toHaveBeenCalledTimes(1);
+      expect(toast.message).toHaveBeenCalledWith(EXISTING_ACCOUNT_MESSAGE, expect.anything());
+      expect(EXISTING_ACCOUNT_MESSAGE).toBe(
+        "You already have a collection, so parks picked while signed out weren’t added.",
+      );
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("a network failure keeps the parks pending, with no note", async () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      api.merge.mockRejectedValue(new TypeError("Failed to fetch"));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(localStorage.getItem(pendingKey(ALICE.id)) as string)).toEqual(
+        data({ zion: { collectedAt: OLD } }),
+      );
+      expect(toast.message).not.toHaveBeenCalled();
+    });
+
+    it("a 409 with another code is retried later like any failure", async () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      api.merge.mockRejectedValue(new AccountApiError(409));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+      expect(localStorage.getItem(pendingKey(ALICE.id))).not.toBeNull();
+      expect(toast.message).not.toHaveBeenCalled();
+    });
+
+    it("with no guest parks: no merge and no note", async () => {
+      api.load.mockResolvedValue(data({ arches: { collectedAt: OLD } }));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(parksText()).toBe("arches"));
+      expect(api.merge).not.toHaveBeenCalled();
+      expect(toast.message).not.toHaveBeenCalled();
+    });
   });
 
   it("merges the user's pending parks with the guest parks, keeping the earliest date", async () => {

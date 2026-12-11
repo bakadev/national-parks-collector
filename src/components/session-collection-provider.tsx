@@ -20,6 +20,10 @@ import type { CollectionData } from "@/lib/collection/types";
 
 export const SAVE_ERROR_MESSAGE = "Couldn’t save that change. Check your connection and try again.";
 
+/** Shown when guest parks meet an account that already existed: they are discarded, never merged. */
+export const EXISTING_ACCOUNT_MESSAGE =
+  "You already have a collection, so parks picked while signed out weren’t added.";
+
 /** The id (only) of the last signed-in user, so their cached copy paints before the session loads. */
 export const LAST_USER_KEY = "parks-collector:last-user";
 
@@ -106,12 +110,18 @@ function union(a: Parks, b: Parks): Parks {
 
 const isUnauthorized = (error: unknown) => error instanceof AccountApiError && error.status === 401;
 
+/** The server's refusal to merge guest parks into an account that existed before this sign-in. */
+const isExistingAccount = (error: unknown) =>
+  error instanceof AccountApiError && error.status === 409 && error.code === "existing_account";
+
 /**
  * Brings a just-signed-in account up to date. Guest parks are first claimed
  * for this user (moved to their pending-merge key), so they never reappear as
  * the device's guest collection or merge into someone else's account; the
  * claim is cleared once a merge succeeds, and retried on the next sign-in
- * otherwise. With nothing to merge, the account is simply loaded.
+ * otherwise. Only a brand-new account takes guest parks: when the server says
+ * the account already existed, they are discarded with a note and the account
+ * is loaded unchanged. With nothing to merge, the account is simply loaded.
  */
 async function syncAccount(userId: string, store: AccountStore, onError: (e: unknown) => void) {
   const pendingKey = pendingMergeKey(userId);
@@ -128,6 +138,13 @@ async function syncAccount(userId: string, store: AccountStore, onError: (e: unk
     // Merged into the account: the guest copy must go even if the claim couldn't be written.
     removeItem(STORAGE_KEY);
   } catch (error) {
+    if (isExistingAccount(error)) {
+      removeItem(pendingKey);
+      removeItem(STORAGE_KEY);
+      toast.message(EXISTING_ACCOUNT_MESSAGE, { id: "guest-parks-discarded" });
+      await store.refresh().catch(onError);
+      return;
+    }
     onError(error);
     if (!isUnauthorized(error)) await store.refresh().catch(onError);
   }

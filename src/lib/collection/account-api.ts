@@ -9,9 +9,23 @@ export type AccountApi = {
 };
 
 export class AccountApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** The response body's `error` code, such as `existing_account`, when it had one. */
+    readonly code?: string,
+  ) {
     super(`Account API request failed (${status})`);
     this.name = "AccountApiError";
+  }
+}
+
+async function errorCode(res: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await res.json();
+    const code = (body as { error?: unknown } | null)?.error;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -28,7 +42,7 @@ async function request(path: string, method: string, body?: unknown): Promise<Re
           body: JSON.stringify(body),
         }),
   });
-  if (!res.ok) throw new AccountApiError(res.status);
+  if (!res.ok) throw new AccountApiError(res.status, await errorCode(res));
   return res;
 }
 

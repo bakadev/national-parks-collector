@@ -76,4 +76,13 @@ describe("accountApi", () => {
       status: 404,
     });
   });
+
+  it("keeps the body's error code, when there is one", async () => {
+    mockFetch(409, { error: "existing_account" });
+    await expect(accountApi.merge({})).rejects.toMatchObject({ status: 409, code: "existing_account" });
+    mockFetch(500);
+    await expect(accountApi.load()).rejects.toMatchObject({ status: 500, code: undefined });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 502 })));
+    await expect(accountApi.load()).rejects.toMatchObject({ status: 502, code: undefined });
+  });
 });
