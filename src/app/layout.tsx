@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
 import { AppHeader } from "@/components/app-header";
-import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { AppProviders } from "@/components/app-providers";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SkipLink } from "@/components/skip-link";
 import { ThemeProvider } from "@/components/theme-provider";
-import { CollectionProvider } from "@/lib/collection/context";
 import "./globals.css";
 
 const inter = Inter({
@@ -42,14 +41,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
-          <CollectionProvider>
-            <CelebrationProvider>
-              <SkipLink href="#content">Skip to content</SkipLink>
-              <AppHeader />
-              <main id="content" tabIndex={-1} className="flex flex-1 flex-col pb-24 outline-none md:pb-0">{children}</main>
-              <MobileTabBar />
-            </CelebrationProvider>
-          </CollectionProvider>
+          <AppProviders>
+            <SkipLink href="#content">Skip to content</SkipLink>
+            <AppHeader />
+            <main id="content" tabIndex={-1} className="flex flex-1 flex-col pb-24 outline-none md:pb-0">{children}</main>
+            <MobileTabBar />
+          </AppProviders>
         </ThemeProvider>
       </body>
     </html>
