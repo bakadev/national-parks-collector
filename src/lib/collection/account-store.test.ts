@@ -155,6 +155,32 @@ describe("AccountStore", () => {
     expect(JSON.parse(map.get(KEY) as string)).toEqual(data({}));
   });
 
+  it("dispose() stops cache writes, listeners and save-error reports", async () => {
+    const { storage, map } = fakeStorage();
+    const { api, puts, loads } = fakeApi();
+    const onSaveError = vi.fn();
+    const store = new AccountStore(USER, api, { storage, onSaveError });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.setCollected("zion", true, NOW);
+    store.setCollected("acadia", true, NOW);
+    const refresh = store.refresh();
+    listener.mockClear();
+    store.dispose();
+    map.delete(KEY);
+    puts[0].resolve();
+    puts[1].reject(new Error("401"));
+    loads[0].resolve(data({ yosemite: { collectedAt: OLD } }));
+    await refresh;
+    await flush();
+    expect(map.has(KEY)).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+    expect(onSaveError).not.toHaveBeenCalled();
+    store.setCollected("arches", true, NOW);
+    expect(api.put).toHaveBeenCalledTimes(2);
+    expect(map.has(KEY)).toBe(false);
+  });
+
   it("a successful un-collect sends remove and keeps the park off", async () => {
     const { storage } = fakeStorage({
       [KEY]: JSON.stringify(data({ zion: { collectedAt: OLD } })),

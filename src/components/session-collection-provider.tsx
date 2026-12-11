@@ -16,8 +16,15 @@ import { AccountApiError, accountApi } from "@/lib/collection/account-api";
 import { AccountStore } from "@/lib/collection/account-store";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
+import type { CollectionData } from "@/lib/collection/types";
 
 export const SAVE_ERROR_MESSAGE = "Couldn't save that change. Check your connection and try again.";
+
+/** The id (only) of the last signed-in user, so their cached copy paints before the session loads. */
+export const LAST_USER_KEY = "parks-collector:last-user";
+
+/** Guest parks claimed by a user whose merge hasn't succeeded yet. */
+export const pendingMergeKey = (userId: string) => `parks-collector:pending-merge:${userId}`;
 
 export type AccountUser = { id: string; name: string; image: string | null; email: string };
 
@@ -28,22 +35,94 @@ export type AccountValue = {
   refreshUser(): Promise<void>;
 };
 
+type Parks = CollectionData["parks"];
+type Held = { id: string; store: AccountStore } | null;
+
 const AccountContext = createContext<AccountValue | null>(null);
 
 const showSaveError = () => toast.error(SAVE_ERROR_MESSAGE, { id: "collection-save-error" });
 
-function removeGuestCollection(): void {
+const hold = (id: string | null): Held =>
+  id ? { id, store: new AccountStore(id, accountApi, { onSaveError: showSaveError }) } : null;
+
+function storage(): Storage | null {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function readItem(key: string): string | null {
+  try {
+    return storage()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeItem(key: string, value: string): boolean {
+  try {
+    const s = storage();
+    s?.setItem(key, value);
+    return !!s;
+  } catch {
+    return false;
+  }
+}
+
+function removeItem(key: string): void {
+  try {
+    storage()?.removeItem(key);
   } catch {
     // Storage unavailable: nothing to remove.
   }
 }
 
+/** Sanitized parks stored under `key` (empty when missing or invalid). */
+const readParks = (key: string): Parks => new LocalStorageStore(undefined, key).getSnapshot().parks;
+
+/** Both sets of parks, keeping the earliest date for a park in both. */
+function union(a: Parks, b: Parks): Parks {
+  const out: Parks = { ...a };
+  for (const [slug, park] of Object.entries(b)) {
+    const prev = out[slug];
+    if (!prev || Date.parse(park.collectedAt) < Date.parse(prev.collectedAt)) out[slug] = park;
+  }
+  return out;
+}
+
+const isUnauthorized = (error: unknown) => error instanceof AccountApiError && error.status === 401;
+
+/**
+ * Brings a just-signed-in account up to date. Guest parks are first claimed
+ * for this user (moved to their pending-merge key), so they never reappear as
+ * the device's guest collection or merge into someone else's account; the
+ * claim is cleared once a merge succeeds, and retried on the next sign-in
+ * otherwise. With nothing to merge, the account is simply loaded.
+ */
+async function syncAccount(userId: string, store: AccountStore, onError: (e: unknown) => void) {
+  const pendingKey = pendingMergeKey(userId);
+  const guest = readParks(STORAGE_KEY);
+  const parks = union(readParks(pendingKey), guest);
+  if (Object.keys(parks).length === 0) return store.refresh().catch(onError);
+
+  if (Object.keys(guest).length > 0 && writeItem(pendingKey, JSON.stringify({ version: 1, parks }))) {
+    removeItem(STORAGE_KEY);
+  }
+  try {
+    store.replace(await accountApi.merge(parks));
+    removeItem(pendingKey);
+  } catch (error) {
+    onError(error);
+    if (!isUnauthorized(error)) await store.refresh().catch(onError);
+  }
+}
+
 /**
  * Picks the collection store from the session: the device's guest collection
- * when signed out, the account's collection when signed in. On sign-in, a
- * non-empty guest collection is merged into the account once.
+ * when signed out, the account's collection when signed in. While the session
+ * loads, the last signed-in user's cached copy is shown, if there is one.
  */
 export function SessionCollectionProvider({ children }: { children: ReactNode }) {
   const { data: session, isPending, refetch } = useSession();
@@ -51,44 +130,45 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   const userId = sessionUser?.id ?? null;
   const status: AccountValue["status"] = userId ? "signed-in" : isPending ? "loading" : "guest";
 
-  // Safe during SSR: storage falls back to memory.
-  const [guestStore, setGuestStore] = useState(() => new LocalStorageStore());
-  // A new store per user id, so one user's cached copy is never shown to another.
-  const accountStore = useMemo(
-    () => (userId ? new AccountStore(userId, accountApi, { onSaveError: showSaveError }) : null),
-    [userId],
-  );
+  // Safe during SSR: storage falls back to memory, and the hint reads as absent.
+  const [guestStore] = useState(() => new LocalStorageStore());
+  const [hint, setHint] = useState(() => readItem(LAST_USER_KEY));
+  const storeId = userId ?? (isPending && !session ? hint : null);
+
+  // One AccountStore per user id, never reused for another id. Replaced during
+  // render (not in an effect), so a frame with the wrong user's store is never committed.
+  const [held, setHeld] = useState<Held>(() => hold(storeId));
+  let current = held;
+  if ((held?.id ?? null) !== storeId) {
+    current = hold(storeId);
+    setHeld(current);
+  }
+  // The store for a confirmed session only (not a hint).
+  const accountStore = userId && current?.id === userId ? current.store : null;
 
   const onSyncError = useCallback(
     (error: unknown) => {
       // The session ended on the server: let the session hook catch up.
-      if (error instanceof AccountApiError && error.status === 401) void refetch();
+      if (isUnauthorized(error)) void refetch();
     },
     [refetch],
   );
+
+  useEffect(() => {
+    if (userId) writeItem(LAST_USER_KEY, userId);
+    else if (!isPending) removeItem(LAST_USER_KEY);
+  }, [userId, isPending]);
 
   // Merge (or load) once per sign-in. The ref survives StrictMode's effect re-run.
   const syncedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!userId || !accountStore) {
-      syncedFor.current = null;
+      if (!userId) syncedFor.current = null;
       return;
     }
     if (syncedFor.current === userId) return;
     syncedFor.current = userId;
-
-    // Read storage afresh: another tab may have changed it since mount.
-    const guest = new LocalStorageStore().getSnapshot().parks;
-    const sync =
-      Object.keys(guest).length > 0
-        ? accountApi.merge(guest).then((merged) => {
-            accountStore.replace(merged);
-            removeGuestCollection();
-            setGuestStore(new LocalStorageStore());
-          })
-        : accountStore.refresh();
-    // On failure the guest collection stays put; the next page load retries.
-    sync.catch(onSyncError);
+    void syncAccount(userId, accountStore, onSyncError);
   }, [userId, accountStore, onSyncError]);
 
   // Pick up changes from other tabs and devices when the tab comes back.
@@ -101,9 +181,11 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
 
   const signOut = useCallback(async () => {
     await authSignOut();
+    removeItem(LAST_USER_KEY);
+    setHint(null);
+    accountStore?.dispose();
     if (userId) AccountStore.clearCache(userId);
-    setGuestStore(new LocalStorageStore());
-  }, [userId]);
+  }, [accountStore, userId]);
 
   const refreshUser = useCallback(async () => {
     await refetch();
@@ -122,9 +204,10 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     [status, user, signOut, refreshUser],
   );
 
+  // The guest store re-reads storage when it is shown again, so it is empty after a merge.
   return (
     <AccountContext.Provider value={value}>
-      <CollectionProvider store={accountStore ?? guestStore}>{children}</CollectionProvider>
+      <CollectionProvider store={current?.store ?? guestStore}>{children}</CollectionProvider>
     </AccountContext.Provider>
   );
 }

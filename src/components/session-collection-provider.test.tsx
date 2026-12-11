@@ -64,6 +64,8 @@ const ALICE: User = { id: "user-a", name: "Alice", email: "a@example.com", image
 const BOB: User = { id: "user-b", name: "Bob", email: "b@example.com", image: "https://img/b.png" };
 
 const signedIn = (user: User): SessionState => ({ data: { user }, isPending: false });
+const LAST_USER = "parks-collector:last-user";
+const pendingKey = (id: string) => `parks-collector:pending-merge:${id}`;
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -75,13 +77,13 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-type Seen = { status: string; userId: string | null; parks: string[] };
+type Seen = { status: string; userId: string | null; parks: string[]; store: unknown };
 
 function Probe({ log }: { log?: Seen[] }) {
   const { collected, store } = useCollection();
   const account = useAccount();
   const parks = [...collected].sort();
-  log?.push({ status: account.status, userId: account.user?.id ?? null, parks });
+  log?.push({ status: account.status, userId: account.user?.id ?? null, parks, store });
   return (
     <div>
       <span data-testid="status">{account.status}</span>
@@ -149,17 +151,62 @@ describe("SessionCollectionProvider", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
-  it("signed in with guest parks: keeps the guest key when the merge fails", async () => {
+  it("a failed merge still loads the account and keeps the parks pending for that user", async () => {
     const guest = { zion: { collectedAt: OLD } };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data(guest)));
     api.merge.mockRejectedValue(new AccountApiError(500));
+    api.load.mockResolvedValue(data({ acadia: { collectedAt: OLD } }));
     auth.set(signedIn(ALICE));
     renderProvider();
-    await waitFor(() => expect(api.merge).toHaveBeenCalledTimes(1));
-    await act(async () => {});
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) as string)).toEqual(data(guest));
-    // The account is the source of truth while signed in: the guest parks aren't shown.
+    await waitFor(() => expect(parksText()).toBe("acadia"));
+    expect(api.merge).toHaveBeenCalledTimes(1);
+    expect(api.load).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(pendingKey(ALICE.id)) as string)).toEqual(data(guest));
+  });
+
+  it("a failed merge stays with its user: empty guest view after sign-out, never merged into another account", async () => {
+    const guest = { zion: { collectedAt: OLD } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data(guest)));
+    api.merge.mockRejectedValueOnce(new AccountApiError(500));
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(screen.getByText("sign out"));
+    expect(screen.getByTestId("status").textContent).toBe("guest");
     expect(parksText()).toBe("");
+
+    act(() => auth.set(signedIn(BOB)));
+    await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2));
+    expect(api.merge).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByText("sign out"));
+
+    api.merge.mockResolvedValueOnce(data(guest));
+    act(() => auth.set(signedIn(ALICE)));
+    await waitFor(() => expect(api.merge).toHaveBeenCalledTimes(2));
+    expect(api.merge).toHaveBeenLastCalledWith(guest);
+    await waitFor(() => expect(localStorage.getItem(pendingKey(ALICE.id))).toBeNull());
+    expect(parksText()).toBe("zion");
+  });
+
+  it("merges the user's pending parks with the guest parks, keeping the earliest date", async () => {
+    const EARLIER = "2025-06-01T00:00:00.000Z";
+    localStorage.setItem(pendingKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(data({ zion: { collectedAt: EARLIER }, acadia: { collectedAt: OLD } })),
+    );
+    api.merge.mockImplementation(async (parks: CollectionData["parks"]) => data(parks));
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(parksText()).toBe("acadia,zion"));
+    expect(api.merge).toHaveBeenCalledWith({
+      zion: { collectedAt: EARLIER },
+      acadia: { collectedAt: OLD },
+    });
+    expect(localStorage.getItem(pendingKey(ALICE.id))).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it("signed in with an empty guest collection: no merge call, loads the account", async () => {
@@ -180,6 +227,50 @@ describe("SessionCollectionProvider", () => {
     expect(parksText()).toBe("zion");
     await act(async () => load.resolve(data({ acadia: { collectedAt: OLD } })));
     expect(parksText()).toBe("acadia");
+  });
+
+  it("a returning user's cached parks paint while the session is pending, on the same store once confirmed", async () => {
+    localStorage.setItem(LAST_USER, ALICE.id);
+    localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    const load = deferred<CollectionData>();
+    api.load.mockReturnValue(load.promise);
+    auth.set({ data: null, isPending: true });
+    const log: Seen[] = [];
+    renderProvider(log);
+    expect(screen.getByTestId("status").textContent).toBe("loading");
+    expect(parksText()).toBe("zion");
+    expect(api.load).not.toHaveBeenCalled();
+
+    act(() => auth.set(signedIn(ALICE)));
+    expect(screen.getByTestId("status").textContent).toBe("signed-in");
+    await act(async () => load.resolve(data({ zion: { collectedAt: OLD } })));
+    expect(new Set(log.map((seen) => seen.store)).size).toBe(1);
+    for (const seen of log) expect(seen.parks).toEqual(["zion"]);
+  });
+
+  it("drops the last-user hint when the session resolves to a guest", () => {
+    localStorage.setItem(LAST_USER, ALICE.id);
+    localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ acadia: { collectedAt: OLD } })));
+    auth.set({ data: null, isPending: true });
+    renderProvider();
+    expect(parksText()).toBe("zion");
+    act(() => auth.set({ data: null, isPending: false }));
+    expect(screen.getByTestId("status").textContent).toBe("guest");
+    expect(parksText()).toBe("acadia");
+    expect(localStorage.getItem(LAST_USER)).toBeNull();
+  });
+
+  it("switches from the hinted user to the confirmed one without showing the hint's parks", async () => {
+    localStorage.setItem(LAST_USER, ALICE.id);
+    localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    auth.set({ data: null, isPending: true });
+    const log: Seen[] = [];
+    renderProvider(log);
+    act(() => auth.set(signedIn(BOB)));
+    await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+    for (const seen of log.filter((s) => s.userId === BOB.id)) expect(seen.parks).not.toContain("zion");
+    expect(localStorage.getItem(LAST_USER)).toBe(BOB.id);
   });
 
   it("switching users never shows the previous user's cache", async () => {
@@ -213,6 +304,29 @@ describe("SessionCollectionProvider", () => {
     expect(auth.signOut).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
     expect(screen.getByTestId("status").textContent).toBe("guest");
+    expect(parksText()).toBe("");
+  });
+
+  it("sign-out removes the last-user hint", async () => {
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(localStorage.getItem(LAST_USER)).toBe(ALICE.id));
+    await userEvent.click(screen.getByText("sign out"));
+    expect(localStorage.getItem(LAST_USER)).toBeNull();
+  });
+
+  it("a save failing after sign-out neither recreates the account cache nor toasts", async () => {
+    const put = deferred<void>();
+    api.put.mockReturnValue(put.promise);
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(api.load).toHaveBeenCalled());
+    await userEvent.click(screen.getByText("collect zion"));
+    await userEvent.click(screen.getByText("sign out"));
+    expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+    await act(async () => put.reject(new AccountApiError(401)));
+    expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(parksText()).toBe("");
   });
 

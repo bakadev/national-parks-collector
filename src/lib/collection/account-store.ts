@@ -67,6 +67,7 @@ export class AccountStore implements CollectionStore {
   private confirmed: Op[] = [];
   private refreshes = 0;
   private refreshSeq = 0;
+  private disposed = false;
 
   constructor(
     userId: string,
@@ -89,8 +90,17 @@ export class AccountStore implements CollectionStore {
     return () => void this.listeners.delete(listener);
   };
 
+  /**
+   * Retires the store (on sign-out): saves still in flight may settle, but
+   * nothing is written to the cache, reported or announced to listeners again.
+   */
+  dispose(): void {
+    this.disposed = true;
+    this.listeners.clear();
+  }
+
   setCollected(slug: string, collected: boolean, now: Date = new Date()): void {
-    if (!getPark(slug)) return;
+    if (this.disposed || !getPark(slug)) return;
     if (collected === slug in this.snapshot.parks) return;
     const op: Op = { slug, collected, collectedAt: now.toISOString() };
     this.pending.push(op);
@@ -131,7 +141,9 @@ export class AccountStore implements CollectionStore {
     } catch {
       this.drop(op);
       // A later change to the same park supersedes this one: nothing to report.
-      if (!this.pending.some((p) => p.slug === op.slug)) this.onSaveError?.(op.slug);
+      if (!this.disposed && !this.pending.some((p) => p.slug === op.slug)) {
+        this.onSaveError?.(op.slug);
+      }
       this.recompute();
       return;
     }
@@ -146,6 +158,7 @@ export class AccountStore implements CollectionStore {
   }
 
   private recompute(): void {
+    if (this.disposed) return;
     const next = apply(this.server, this.pending);
     if (sameParks(next, this.snapshot)) return;
     this.snapshot = next;
