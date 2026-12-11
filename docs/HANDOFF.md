@@ -1,19 +1,20 @@
 # Handoff: National Parks Collector
 
-The site is **built**: all 16 tasks are done (the plan's 15 plus the state fill added later), reviewed, and covered by unit and end-to-end tests. The code is in a local git repo with `origin` set to `https://github.com/bakadev/national-parks-collector.git`. At the time of writing nothing has been pushed and nothing is deployed; the owner does that using `docs/deployment.md`. This page says where things are, what was decided, and how to work on it.
+The site is **built and live** at `https://nationalparkscollector.com`. The **accounts release** (Google sign-in, collections in Postgres, live share links, `/account`, `/privacy`, the footer) is built on branch `feat/accounts`, reviewed task by task, and covered by unit, database and end-to-end tests; it is **not pushed or deployed yet**. The owner pushes it after the server prep in `docs/deployment.md` (local-only). This page says where things are, what was decided, and how to work on it.
 
-## Status (2026-11-14)
+## Status (2026-12-10)
 
 | Item | State |
 |---|---|
 | Design spec | Approved: `docs/superpowers/specs/2026-11-14-national-parks-collector-design.md` |
 | Visual mockups | Approved. Sources in `design/canvas/` (read `design/canvas/README.md`) |
 | Build plan | `docs/superpowers/plans/2026-11-14-national-parks-collector.md`: 15 tasks, all done, plus Task 16 (state fill) |
-| App | Built: map, collection, milestones, celebrations, park pages with live NPS info, light and dark mode, phone and desktop layouts |
-| Tests | Vitest unit tests, plus Playwright e2e against the production standalone build in three projects (desktop Chrome, Pixel 7, iPhone 14 WebKit) |
+| Accounts | Spec `docs/superpowers/specs/2026-12-10-accounts-and-database-design.md`; all 13 tasks done on `feat/accounts`, not pushed |
+| App | Built: map, collection, milestones, celebrations, park pages with live NPS info, light and dark mode, phone and desktop layouts. On `feat/accounts`: Google sign-in, Postgres collections with guest merge, live share links (`/c/{code}`), `/account`, `/privacy`, footer |
+| Tests | Vitest unit tests and a `db` project against Postgres, plus Playwright e2e against the production standalone build in three projects (desktop Chrome, Pixel 7, iPhone 14 WebKit), including a signed-in flow via a test-only sign-in route |
 | Art | Complete: logo, badges, placeholder, home header, map texture and all 63 park patches (the last 60 generated 2026-11-14). Prompts are in `design/art-prompts.md`. Missing art would still fall back to the placeholder |
-| Git | Local repo, `origin` set, not pushed |
-| Deploy | Not done yet. See `docs/deployment.md` (local-only, gitignored) |
+| Git | `main` pushed; `feat/accounts` local only |
+| Deploy | `main` is live. The accounts release needs the server prep and release order in `docs/deployment.md` (local-only, gitignored) |
 
 ## Read in this order
 
@@ -29,15 +30,17 @@ The site is **built**: all 16 tasks are done (the plan's 15 plus the state fill 
 - **Node 24 is required** (`nvm use`; Node 22 breaks Vitest).
 - `npm ci` to install.
 - `npm run dev -- -p <port>` for the dev server (webpack). Host ports 3000 to 3002 are often taken.
-- `npm test` for unit tests. `npm run lint`. `npm run typecheck` (`next typegen && tsc --noEmit`).
+- **Dev database first:** `docker compose up -d db` (Postgres 16 on host port 5434, `NPC_DB_PORT` to change it). It creates `parks` (dev), `parks_test` (`npm test`'s db project) and `parks_e2e` (`npm run test:e2e`). A volume made before that init script existed lacks `parks_e2e`: run `docker compose exec db createdb -U parks parks_e2e`, or remove the `npc-dev-pgdata` volume and start again.
+- `npm test` runs the unit tests and the `*.db.test.ts` files, so it **needs the dev database** and `TEST_DATABASE_URL=postgres://parks:parks@localhost:5434/parks_test` in `.env.local`. `npm run lint`. `npm run typecheck` (`next typegen && tsc --noEmit`).
 - `npm run build`, then `npm start` (runs `scripts/start-standalone.mjs`; `PORT` and `HOSTNAME` come from the environment). A local build with `NPS_API_KEY` present calls NPS for every park and can take a few minutes when NPS is slow (each call may wait up to 90 seconds). CI and the Docker image build without the key, so they are fast.
-- `npm run test:e2e` builds, starts the standalone server on `E2E_PORT` (default 3217) and runs Playwright. One-time: `npx playwright install chromium webkit`. With `reuseExistingServer` a server already on that port is reused, which can mean testing a stale build.
+- `npm run test:e2e` builds, starts the standalone server on `E2E_PORT` (default 3217) against `E2E_DATABASE_URL` (default the `parks_e2e` database) with `E2E_AUTH=1` and fixed test auth values, and runs Playwright. One-time: `npx playwright install chromium webkit`. With `reuseExistingServer` a server already on that port is reused, which can mean testing a stale build.
 - Docker dev: `NPC_PORT=3100 docker compose up --build` (hot reload; `.env.local` is optional).
 - `NPS_DEBUG=1` turns on one server-side log line per NPS call (endpoint, park code, status or timeout/error, and elapsed time). It never logs the key, headers or URL. Off by default.
 
 ## Environment
 
 - **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). Without it the app must still work, and does: the map, collection and milestones never need the key. (They no longer have to work without a network: the owner dropped that rule on 2026-12-10, when accounts and a database were planned.) Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable. It is read only in server code.
+- **Accounts settings** (server only, never `NEXT_PUBLIC_`): `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ characters), `BETTER_AUTH_URL` (the site's origin, e.g. `http://localhost:3100` in dev), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. They are read on first use, so the build needs none of them. In production the compose file derives `DATABASE_URL` and `BETTER_AUTH_URL` and requires the other four values from the server `.env`. `E2E_AUTH=1` turns on `POST /api/test/sign-in` (404 otherwise); only the e2e and db test configs set it.
 - **Tools:** Node 24 LTS, npm, Docker.
 - **Not needed:** Higgsfield, the design canvas, Context7, Figma. Everything is in the repo. Library versions move (Next.js, Tailwind v4, shadcn on Base UI); check current docs when an API does not match.
 
@@ -52,7 +55,7 @@ The site is **built**: all 16 tasks are done (the plan's 15 plus the state fill 
 
 - Push to GitHub, add secrets, or touch the VPS (SSH, DNS, Nginx Proxy Manager). `docs/deployment.md` documents those steps for the owner.
 - Generate art or spend credits on any service.
-- Add features outside the spec: accounts, sharing, trip planning, other NPS units.
+- Add features outside the specs: trip planning, other NPS units, an import flow.
 - Change the visual direction (fonts, palette, patch frame).
 
 ## Owner's existing setup (for reference)
@@ -63,7 +66,7 @@ The deploy pattern copies the owner's portfolio site. On the owner's machine tho
 
 - Scope is the **63 designated National Parks** only. A park is either collected or not, with one checkmark.
 - Optional visit details ("memories": dates, notes, photos) are **later**, not v1, and never affect collected status.
-- Single user, **no sign-in**. Storage is **localStorage now, Postgres later**, behind the `CollectionStore` interface. localStorage is a short-lived POC: there is **no backup, export or import feature**, so don't add one. The mockups' "Backup" button is dropped.
+- **Sign in with Google only** (Better Auth), optional. Guests keep their collection in localStorage; signing in merges it into the account in Postgres, and signed-in collecting saves there (both behind the `CollectionStore` interface). There is **no export or import feature** and no import from other addresses, so don't add one. The mockups' "Backup" button is dropped. Details: the accounts spec.
 - **Stylized illustrated map** from real `us-atlas` geography, not a zoomable tile map. Insets for AK, HI, American Samoa and the Virgin Islands. A state whose parks are all collected shows its featured park's art, toned into the map. Insets and small states (IN, ME, OH, SC, WV, AK, HI, AS, VI) keep a star badge on top where one fits. A complete state with no art would fall back to a hatched "stitched" green (owner's calls, 2026-11-14: Task 16, then "art everywhere"). "Find a park" search sits above the map.
 - **Patch art** is AI-generated vintage poster art (Higgsfield, Nano Banana Pro) with **no text in the images**. The app draws the shield frame, name band and lettering. Missing art falls back to the placeholder.
 - Clicking a map pin opens a **park card** with Collect + "View park →". On desktop it's a popover; on phones, a bottom sheet.
@@ -72,7 +75,7 @@ The deploy pattern copies the owner's portfolio site. On the owner's machine tho
 - On phones: a **bottom tab bar** (Map, Collection), a **sticky Collect bar** on the park page, and a milestone detail sheet. The collection page groups by **A–Z, Region or Recent**.
 - **Name:** "Parks Collector". The site is **not indexed** (noindex + `robots.txt` disallow) until the owner chooses to share it. The domain and repo visibility are set by the owner at deploy.
 - **Fonts:** Oswald + Inter. **Palette:** see the plan's Global Constraints. Light and dark mode.
-- **Deploy:** follows the owner's VPS guide; see `docs/deployment.md`. Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector`, tags `latest` and the commit SHA) via GitHub Actions on push to `main` (tests, lint and typecheck first), then SSH to the VPS `docker compose pull && docker compose up -d --wait`, so the job fails if the container never becomes healthy. Compose file `docker-compose.prod.yml` (container `national-parks-collector-app`, external `proxy` network, no published ports, `/api/health` healthcheck), served at `https://nationalparkscollector.com` (also `www.` and the original `https://parks.bakadev.cloud`) through Nginx Proxy Manager. `NPS_API_KEY` comes from a `.env` on the VPS. The server's `docker-compose.yml` is a manual copy of `docker-compose.prod.yml` and must be re-copied when that file changes.
+- **Deploy:** follows the owner's VPS guide; see `docs/deployment.md`. Docker standalone image → GHCR (`ghcr.io/bakadev/national-parks-collector`, tags `latest` and the commit SHA) via GitHub Actions on push to `main` (tests, lint and typecheck first), then SSH to the VPS `docker compose pull && docker compose up -d --wait`, so the job fails if the container never becomes healthy. Compose file `docker-compose.prod.yml` (container `national-parks-collector-app`, external `proxy` network, no published ports, `/api/health` healthcheck; with accounts, a `national-parks-collector-db` Postgres container on a private `internal` network, nightly `pg_dump` backups), served at `https://nationalparkscollector.com` (also `www.` and the original `https://parks.bakadev.cloud`) through Nginx Proxy Manager. `NPS_API_KEY` comes from a `.env` on the VPS. The server's `docker-compose.yml` is a manual copy of `docker-compose.prod.yml` and must be re-copied when that file changes.
 - Dev also runs in Docker (`compose.yaml` dev target with hot reload; `docker compose up --build`, or `NPC_PORT=3100 docker compose up --build` when host port 3000 is taken; `.env.local` is optional). Running natively with `npm run dev` is fine too.
 
 
@@ -110,10 +113,18 @@ _(Append entries as you go: date, task, what changed, why.)_
 - **2026-12-10, www redirect (owner's call):** `www.nationalparkscollector.com` left the app's proxy host and became an NPM redirection host: 301 to `https://nationalparkscollector.com`, path kept, Force SSL and HTTP/2 on, same certificate. One address keeps sign-in cookies and browser storage in one place.
 - **2026-12-10, header nav (owner's call, from Mobbin: Komoot, Calm, Apollo, Hers).** Desktop nav links are plain text: the current page is `text-foreground` with a 2px `bg-primary` underline, the others `text-muted-foreground`. This replaces the filled green active pill from 2026-11-14. A thin divider sits before the account control, so Sign in is the header's only filled button. Phones are unchanged.
 - **2026-12-10, full name (owner's call).** The app is called **National Parks Collector** everywhere it shows a name: the header wordmark (`NATIONAL PARKS COLLECTOR`), the browser tab title and its `%s · National Parks Collector` template, and the README. The design mockups say "Parks Collector"; this replaces that. The longer wordmark wrapped onto two lines at 320px, so on phones it is `clamp(14px, 4.6vw, 17px)` with `whitespace-nowrap` (17px from about 370px up, as before; 20px from `md`). Checked at 320, 375 and 768px: one line, no sideways scroll.
-- **2026-12-10, Accounts Task 12.** Added a site footer on every page (green band in light, card band in dark). The phone tab-bar clearance (`pb-24`) moved from `<main>` to the footer. The park page no longer pads its own bottom for the sticky Collect bar; a `body:has([data-sticky-bar]) footer` rule in `globals.css` gives the footer extra bottom padding instead, so the footer clears both fixed bars.
+- **2026-12-10, Accounts Task 12 (owner's request).** Added a site footer on every page (green band in light, card band in dark). The phone tab-bar clearance (`pb-24`) moved from `<main>` to the footer. The park page no longer pads its own bottom for the sticky Collect bar; a `body:has([data-sticky-bar]) footer` rule in `globals.css` gives the footer extra bottom padding instead, so the footer clears both fixed bars.
+- **2026-12-10, accounts API.** `PUT /api/me/collection/{slug}` requires a JSON object body (`{ collectedAt }`); anything else is a 400, never a server error. An odd or missing date inside an object means "collected now".
+- **2026-12-10, accounts merge.** On sign-in the guest parks are first moved to `parks-collector:pending-merge:{userId}` and the guest key is removed, then merged; the pending key is cleared once the merge succeeds and retried on the next sign-in otherwise, so a failed merge never leaks the parks into another account or back into the guest collection. `parks-collector:last-user` holds only the last signed-in user's id, so their cached collection paints while the session loads (no guest flash). Account deletion clears that user's pending key.
+- **2026-12-10, header at 320px.** The phone wordmark is `clamp(11px, calc((100vw - 160px) / 13), 17px)` (replacing the `clamp(14px, 4.6vw, 17px)` above) so it stays on one line beside the Sign in button at 320px. The header Sign in button shows its text from 480px; below that it is icon-only (still labelled "Sign in").
+- **2026-12-10, `/account` sharing.** While sharing is off the card shows only the switch: the link, Copy and Reset link are hidden until it is turned on.
+- **2026-12-10, `/c/{code}` errors.** An unknown or turned-off code shows "This collection isn't shared"; a database error is not swallowed into that message, it shows the error page, so an outage never looks like the owner stopped sharing.
+- **2026-12-10, Accounts Task 13: production wiring.** `docker-compose.prod.yml` adds the `db` service (`postgres:16-alpine`, `national-parks-collector-db`, volume `national-parks-collector-pgdata`, `pg_isready` healthcheck, 256 MB, `internal` network only) and the app's `depends_on` it being healthy, plus the accounts settings (compose refuses to start without the four required values). The Dockerfile copies `drizzle/` into the runner; migrations run from `instrumentation.ts` before the server takes traffic. `/api/health` stays a liveness check with **no database probe**: migrations already gate startup, and a probe would restart-loop the app during a brief Postgres blip. The image was checked locally against a throwaway database: healthy, `pg` traced into the standalone output, migrations applied. `npm test` now needs the dev database (the db project). The e2e server runs with `E2E_AUTH=1`, `BETTER_AUTH_URL` set to the e2e origin and fixed dummy secrets; `POST /api/test/sign-in` signs an existing email in as that same user (for the second-browser step) and answers a clean 500 with only the error message logged if saving fails. `e2e/account.spec.ts` covers the guest nudges, the sign-in merge, a second browser, live sharing on and off, and sign-out, in all three projects. Backups and the release order are in the local `docs/deployment.md`.
+- **2026-12-10, dev database volumes.** A dev volume created before Task 1's fix lacks the `parks_e2e` database (the init script only runs on an empty volume). Run `docker compose exec db createdb -U parks parks_e2e`, or remove the `npc-dev-pgdata` volume.
 
 ## Backlog (owner's ideas, not scheduled)
 
+- **Redirect `parks.bakadev.cloud`** (with the owner's go-ahead, after the accounts release): an NPM redirection host, 301 to `https://nationalparkscollector.com`, path kept, like `www`. No import flow: the site has no users yet.
 - **Country image reveal (2026-11-14).** A long-term replacement for per-state fills: one custom illustration of the whole country in the patch style. Completing a state reveals that state's piece of the image. Collecting the last of the 63 parks fills in the entire country, including states with no national park, to show the full picture. This avoids choosing between several parks' art in one state, leaves no gaps for states without parks, and removes the problems of neighbouring images not matching and of states too small to show art. It needs one commissioned or generated country-wide image (owner's approval required before generating any art) and would build on the state-fill work in Task 16.
 - **Live NPS sections per request.** Render them per request with a small server-side TTL cache, so alerts are never stale on first view (today they come from a static page that regenerates every 5 minutes).
 - **Halve home-page HTML.** Draw state paths once (`<defs>` + `<use>`) instead of repeating them.

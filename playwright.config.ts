@@ -44,6 +44,12 @@ export default defineConfig({
       HOSTNAME: HOST,
       // Its own database, so e2e never touches dev data or the db test project's tables.
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://parks:parks@localhost:5434/parks_e2e",
+      // Turns on POST /api/test/sign-in (e2e/account.spec.ts). Fixed test values: Google is never called.
+      E2E_AUTH: "1",
+      BETTER_AUTH_URL: BASE_URL,
+      BETTER_AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else-0123456789",
+      GOOGLE_CLIENT_ID: "test",
+      GOOGLE_CLIENT_SECRET: "test",
     },
   },
 });

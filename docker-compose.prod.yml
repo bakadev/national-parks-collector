@@ -1,22 +1,35 @@
 # Production stack for the VPS. Copy to /opt/docker/national-parks-collector/docker-compose.yml.
-# See docs/deployment.md. No database, no published ports: Nginx Proxy Manager
-# reaches the container by name over the external `proxy` network.
+# See docs/deployment.md. No published ports: Nginx Proxy Manager reaches the app
+# by name over the external `proxy` network; Postgres is only on `internal`.
+# The server's .env supplies POSTGRES_PASSWORD, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID
+# and GOOGLE_CLIENT_SECRET (required) and NPS_API_KEY (optional).
 services:
   app:
     image: ghcr.io/bakadev/national-parks-collector:latest
     container_name: national-parks-collector-app
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       # From the server's .env. Empty is fine: the app runs without it.
       NPS_API_KEY: ${NPS_API_KEY:-}
+      DATABASE_URL: postgres://parks:${POSTGRES_PASSWORD:?}@db:5432/parks
+      BETTER_AUTH_URL: https://nationalparkscollector.com
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
     networks:
       - proxy
+      - internal
     # The server's 8 GB is shared with other apps. This site idles well under
     # 300 MB; the cap stops a runaway from starving the neighbours.
     mem_limit: 512m
+    # Liveness only, no database probe: migrations already gate startup, and a
+    # probe would restart-loop the app during a brief Postgres blip.
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
@@ -24,6 +37,32 @@ services:
       retries: 3
       start_period: 20s
 
+  db:
+    image: postgres:16-alpine
+    container_name: national-parks-collector-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: parks
+      POSTGRES_USER: parks
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - national-parks-collector-pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parks"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  national-parks-collector-pgdata:
+    name: national-parks-collector-pgdata
+
 networks:
   proxy:
     external: true
+  internal:
+    internal: true
