@@ -22,6 +22,8 @@ function createAuth() {
       },
     },
     user: { deleteUser: { enabled: true } },
+    // Unused here, and /update-user would bypass cleanDisplayName: names change through /api/me/profile.
+    disabledPaths: ["/update-user", "/change-email"],
     plugins: [...(env.E2E_AUTH ? [testUtils()] : []), nextCookies()],
   });
 }

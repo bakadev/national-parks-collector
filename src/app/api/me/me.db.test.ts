@@ -48,6 +48,40 @@ describe("/api/me without a session", () => {
   });
 });
 
+describe("/api/me cross-site writes", () => {
+  beforeEach(resetDb);
+
+  const foreign = (h: Headers) => {
+    const out = new Headers(h);
+    out.set("origin", "https://evil.example");
+    return out;
+  };
+
+  it("every mutating route answers 403 to a signed-in request from another origin, and changes nothing", async () => {
+    const h = await signedIn();
+    const f = foreign(h);
+    const calls: Array<[string, () => Promise<Response>]> = [
+      ["PUT park", () => putPark(req("PUT", {}, f), slugParams("yosemite"))],
+      ["DELETE park", () => deletePark(req("DELETE", undefined, f), slugParams("yosemite"))],
+      ["POST merge", () => merge(req("POST", { parks: { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } } }, f))],
+      ["PATCH share", () => patchShare(req("PATCH", { enabled: false }, f))],
+      ["POST share reset", () => resetShare(req("POST", undefined, f))],
+      ["PATCH profile", () => patchProfile(req("PATCH", { name: "Mallory" }, f))],
+    ];
+    for (const [name, call] of calls) {
+      const res = await call();
+      expect([name, res.status]).toEqual([name, 403]);
+    }
+    expect((await (await getCollection(req("GET", undefined, h))).json()).parks).toEqual({});
+  });
+
+  it("a write from the app's own origin still works", async () => {
+    const h = new Headers(await signedIn());
+    h.set("origin", new URL(process.env.BETTER_AUTH_URL!).origin);
+    expect((await putPark(req("PUT", {}, h), slugParams("zion"))).status).toBe(204);
+  });
+});
+
 describe("/api/me collection", () => {
   beforeEach(resetDb);
 

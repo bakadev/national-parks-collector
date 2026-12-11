@@ -40,6 +40,32 @@ describe("auth configuration", () => {
   });
 });
 
+describe("disabled Better Auth endpoints", () => {
+  beforeEach(resetDb);
+
+  // The app's own name edit goes through /api/me/profile (cleanDisplayName); these would bypass it.
+  it.each(["/update-user", "/change-email"])("%s answers 404 even with a session, and changes nothing", async (path) => {
+    const { id } = await createTestUser({ name: "Rae Ranger" });
+    const headers = new Headers(await headersFor(id));
+    headers.set("content-type", "application/json");
+    headers.set("origin", process.env.BETTER_AUTH_URL!);
+    const res = await getAuth().handler(
+      new Request(`${process.env.BETTER_AUTH_URL}/api/auth${path}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "x".repeat(200), newEmail: "other@example.test" }),
+      }),
+    );
+    expect(res.status).toBe(404);
+    expect(await getSessionUser(await headersFor(id))).toMatchObject({ name: "Rae Ranger" });
+  });
+
+  it("still serves the session endpoint", async () => {
+    const res = await getAuth().handler(new Request(`${process.env.BETTER_AUTH_URL}/api/auth/get-session`));
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("test sign-in route", () => {
   beforeEach(resetDb);
 

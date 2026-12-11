@@ -1,5 +1,6 @@
-// Signs a throwaway user in for e2e tests. Answers 404 unless E2E_AUTH=1 is set
-// at request time; nothing in production configuration sets it.
+// Signs a throwaway user in for e2e tests. It ships in every build but answers 404
+// unless E2E_AUTH=1 is set at request time (nothing in production sets it) and
+// BETTER_AUTH_URL points at this machine (localhost or 127.0.0.1).
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/server/auth";
 import { getDb } from "@/server/db/client";
@@ -34,8 +35,18 @@ async function userIdFor(test: TestHelpers, email: string, name: string): Promis
   return (await test.saveUser(test.createUser({ email, name }))).id;
 }
 
+/** True only when the app's own URL is on this machine. */
+function servedLocally(): boolean {
+  try {
+    const { hostname } = new URL(process.env.BETTER_AUTH_URL ?? "");
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
-  if (process.env.E2E_AUTH !== "1") return new Response(null, { status: 404 });
+  if (process.env.E2E_AUTH !== "1" || !servedLocally()) return new Response(null, { status: 404 });
 
   const body: unknown = await req.json().catch(() => null);
   const { email, name } = (body ?? {}) as Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
 // Only the failure test reaches these: every other case answers before touching auth or the database.
@@ -24,8 +24,28 @@ const request = (body: unknown) =>
   });
 
 afterEach(() => vi.unstubAllEnvs());
+beforeEach(() => vi.stubEnv("BETTER_AUTH_URL", "http://127.0.0.1:3217"));
 
 describe("POST /api/test/sign-in", () => {
+  it.each([
+    ["a public host", "https://parks.example.com"],
+    ["a host that only starts with localhost", "http://localhost.example.com"],
+    ["no BETTER_AUTH_URL", ""],
+    ["a malformed BETTER_AUTH_URL", "not a url"],
+  ])("is 404 even with E2E_AUTH=1 when BETTER_AUTH_URL is %s", async (_label, url) => {
+    vi.stubEnv("E2E_AUTH", "1");
+    vi.stubEnv("BETTER_AUTH_URL", url);
+    const res = await POST(request({ email: "a@b.test", name: "A" }));
+    expect(res.status).toBe(404);
+  });
+
+  it.each(["http://localhost:3217", "http://127.0.0.1:3217"])("serves %s", async (url) => {
+    vi.stubEnv("E2E_AUTH", "1");
+    vi.stubEnv("BETTER_AUTH_URL", url);
+    const res = await POST(request({ name: "A" }));
+    expect(res.status).toBe(400);
+  });
+
   it("is 404 when E2E_AUTH is unset", async () => {
     vi.stubEnv("E2E_AUTH", "");
     const res = await POST(request({ email: "a@b.test", name: "A" }));
