@@ -1,5 +1,7 @@
 # Local development with hot reload: docker compose up --build
 # Host port 3000 busy? NPC_PORT=3100 docker compose up --build
+# The db service is Postgres for dev and tests: docker compose up -d db
+# (host port 5434; override with NPC_DB_PORT).
 # .env.local is optional: without it the app runs with no NPS key.
 services:
   web:
@@ -17,3 +19,27 @@ services:
         required: false
     environment:
       WATCHPACK_POLLING: "true"
+      DATABASE_URL: postgres://parks:parks@db:5432/parks
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: parks
+      POSTGRES_PASSWORD: parks # dev only
+      POSTGRES_DB: parks
+    ports:
+      - "${NPC_DB_PORT:-5434}:5432"
+    volumes:
+      - npc-dev-pgdata:/var/lib/postgresql/data
+      - ./docker/dev-db-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parks -d parks"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  npc-dev-pgdata:
