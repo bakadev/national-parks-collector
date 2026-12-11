@@ -96,3 +96,20 @@ describe("SignInButton", () => {
     expect(auth.signInWithGoogle).toHaveBeenCalled();
   });
 });
+
+describe("sign-in button callback", () => {
+  afterEach(cleanup);
+  beforeEach(() => auth.signInWithGoogle.mockReset());
+
+  test("passes its callbackURL to Google sign-in", async () => {
+    render(<SignInButton callbackURL="/account" />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(auth.signInWithGoogle).toHaveBeenCalledWith("/account");
+  });
+
+  test("without a callbackURL it returns to the current page", async () => {
+    render(<SignInButton />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(auth.signInWithGoogle).toHaveBeenCalledWith(undefined);
+  });
+});

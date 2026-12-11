@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountStore } from "@/lib/collection/account-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
@@ -25,6 +25,10 @@ const auth = vi.hoisted(() => {
     },
     refetch: vi.fn(async () => {}),
     signOut: vi.fn(async () => set({ data: null, isPending: false })),
+    deleteUser: vi.fn(async (): Promise<{ error: { code?: string; message?: string } | null }> => {
+      set({ data: null, isPending: false });
+      return { error: null };
+    }),
   };
 });
 
@@ -36,6 +40,7 @@ vi.mock("@/lib/auth-client", async () => {
       refetch: auth.refetch,
     }),
     signOut: () => auth.signOut(),
+    deleteUser: () => auth.deleteUser(),
   };
 });
 
@@ -82,6 +87,7 @@ type Seen = { status: string; userId: string | null; parks: string[]; store: unk
 function Probe({ log }: { log?: Seen[] }) {
   const { collected, store } = useCollection();
   const account = useAccount();
+  const [deleteError, setDeleteError] = useState("");
   const parks = [...collected].sort();
   log?.push({ status: account.status, userId: account.user?.id ?? null, parks, store });
   return (
@@ -91,6 +97,10 @@ function Probe({ log }: { log?: Seen[] }) {
       <span data-testid="parks">{parks.join(",")}</span>
       <button onClick={() => store.setCollected("zion", true)}>collect zion</button>
       <button onClick={() => void account.signOut()}>sign out</button>
+      <button onClick={() => void account.deleteAccount().catch((e: Error) => setDeleteError(e.message))}>
+        delete account
+      </button>
+      <span data-testid="delete-error">{deleteError}</span>
     </div>
   );
 }
@@ -113,6 +123,7 @@ describe("SessionCollectionProvider", () => {
     auth.set({ data: null, isPending: false });
     auth.refetch.mockClear();
     auth.signOut.mockClear();
+    auth.deleteUser.mockClear();
     toast.error.mockClear();
     for (const fn of Object.values(api)) fn.mockReset();
     api.load.mockResolvedValue(data({}));
@@ -305,6 +316,31 @@ describe("SessionCollectionProvider", () => {
     expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
     expect(screen.getByTestId("status").textContent).toBe("guest");
     expect(parksText()).toBe("");
+  });
+
+  it("deleting the account removes the cache and the last-user hint and shows the guest state", async () => {
+    api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(parksText()).toBe("zion"));
+    await userEvent.click(screen.getByText("delete account"));
+    expect(auth.deleteUser).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+    expect(localStorage.getItem(LAST_USER)).toBeNull();
+    expect(screen.getByTestId("status").textContent).toBe("guest");
+    expect(parksText()).toBe("");
+  });
+
+  it("a refused deletion keeps the session and the cache, and reports the error", async () => {
+    api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+    auth.deleteUser.mockResolvedValueOnce({ error: { code: "SESSION_EXPIRED", message: "Session expired." } });
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(parksText()).toBe("zion"));
+    await userEvent.click(screen.getByText("delete account"));
+    await waitFor(() => expect(screen.getByTestId("delete-error").textContent).toBe("Session expired."));
+    expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+    expect(screen.getByTestId("status").textContent).toBe("signed-in");
   });
 
   it("sign-out removes the last-user hint", async () => {

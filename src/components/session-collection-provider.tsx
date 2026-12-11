@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { signOut as authSignOut, useSession } from "@/lib/auth-client";
+import { deleteUser, signOut as authSignOut, useSession } from "@/lib/auth-client";
 import { AccountApiError, accountApi } from "@/lib/collection/account-api";
 import { AccountStore } from "@/lib/collection/account-store";
 import { CollectionProvider } from "@/lib/collection/context";
@@ -26,12 +26,24 @@ export const LAST_USER_KEY = "parks-collector:last-user";
 /** Guest parks claimed by a user whose merge hasn't succeeded yet. */
 export const pendingMergeKey = (userId: string) => `parks-collector:pending-merge:${userId}`;
 
+/** A refusal from Better Auth, keeping its error code (for example SESSION_EXPIRED). */
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
 export type AccountUser = { id: string; name: string; image: string | null; email: string };
 
 export type AccountValue = {
   status: "loading" | "guest" | "signed-in";
   user: AccountUser | null;
   signOut(): Promise<void>;
+  /** Deletes the account. Rejects with an `AuthError` (with Better Auth's `code`) when refused. */
+  deleteAccount(): Promise<void>;
   refreshUser(): Promise<void>;
 };
 
@@ -179,13 +191,26 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     return () => window.removeEventListener("focus", onFocus);
   }, [accountStore, onSyncError]);
 
-  const signOut = useCallback(async () => {
-    await authSignOut();
+  /** Forgets this user on the device: the hint, the store and the cached copy. */
+  const forgetUser = useCallback(() => {
     removeItem(LAST_USER_KEY);
     setHint(null);
     accountStore?.dispose();
     if (userId) AccountStore.clearCache(userId);
   }, [accountStore, userId]);
+
+  const signOut = useCallback(async () => {
+    await authSignOut();
+    forgetUser();
+  }, [forgetUser]);
+
+  const deleteAccount = useCallback(async () => {
+    const { error } = await deleteUser();
+    if (error) throw new AuthError(error.message ?? "Couldn't delete the account", error.code);
+    forgetUser();
+    // The session is gone on the server: let the session hook catch up.
+    await refetch();
+  }, [forgetUser, refetch]);
 
   const refreshUser = useCallback(async () => {
     await refetch();
@@ -200,8 +225,8 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   );
 
   const value = useMemo<AccountValue>(
-    () => ({ status, user, signOut, refreshUser }),
-    [status, user, signOut, refreshUser],
+    () => ({ status, user, signOut, deleteAccount, refreshUser }),
+    [status, user, signOut, deleteAccount, refreshUser],
   );
 
   // The guest store re-reads storage when it is shown again, so it is empty after a merge.

@@ -8,10 +8,16 @@ import { cn } from "@/lib/utils";
 const focusRing =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-type Props = { variant?: "header" | "primary" | "link"; label?: string; className?: string };
+type Props = {
+  variant?: "header" | "primary" | "link";
+  label?: string;
+  /** Where Google sends the person back to. Defaults to the current page. */
+  callbackURL?: string;
+  className?: string;
+};
 
-export function SignInButton({ variant = "primary", label = "Sign in", className }: Props) {
-  const start = () => void signInWithGoogle();
+export function SignInButton({ variant = "primary", label = "Sign in", callbackURL, className }: Props) {
+  const start = () => void signInWithGoogle(callbackURL);
 
   if (variant === "header") {
     // Icon-only below 480px so the wordmark keeps its single line beside it.

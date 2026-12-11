@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, Copy, Share2 } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { liveSharePath, useCopyLink, useLiveShare } from "@/components/share/use-live-share";
 import { useAccount } from "@/components/session-collection-provider";
 import { PARKS } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
@@ -142,40 +143,10 @@ function GuestShareBody() {
   );
 }
 
-type LiveShare = { code: string; enabled: boolean };
-
-const jsonHeaders = { "content-type": "application/json" };
-
-async function callShare(init?: RequestInit): Promise<LiveShare> {
-  const res = await fetch("/api/me/share", { cache: "no-store", ...init });
-  if (!res.ok) throw new Error(`share ${res.status}`);
-  return (await res.json()) as LiveShare;
-}
-
 /** A signed-in user's live link: shows what their collection is now, until sharing is turned off. */
 function AccountShareBody() {
-  const [share, setShare] = useState<LiveShare | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { share, failed, busy, retry, setEnabled } = useLiveShare();
   const linkId = useId();
-  const last = useRef<RequestInit | undefined>(undefined);
-
-  const run = useCallback((init?: RequestInit) => {
-    last.current = init;
-    setFailed(false);
-    setBusy(true);
-    callShare(init)
-      .then(setShare)
-      .catch(() => setFailed(true))
-      .finally(() => setBusy(false));
-  }, []);
-
-  useEffect(() => {
-    // Loads the link once when the dialog opens.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    run();
-  }, [run]);
 
   const header = (description: string) => (
     <DialogHeader>
@@ -191,7 +162,7 @@ function AccountShareBody() {
         <p role="alert" className="text-sm text-destructive">
           Couldn’t load your link.
         </p>
-        <Button type="button" variant="outline" onClick={() => run(last.current)} className="h-11 rounded-full">
+        <Button type="button" variant="outline" onClick={retry} className="h-11 rounded-full">
           Try again
         </Button>
       </>
@@ -215,13 +186,7 @@ function AccountShareBody() {
         <Button
           type="button"
           disabled={busy}
-          onClick={() =>
-            run({
-              method: "PATCH",
-              headers: jsonHeaders,
-              body: JSON.stringify({ enabled: true }),
-            })
-          }
+          onClick={() => setEnabled(true)}
           className="h-11 rounded-full"
         >
           Turn on sharing
@@ -230,18 +195,13 @@ function AccountShareBody() {
     );
   }
 
-  const path = `/c/${share.code}`;
-  const url = `${window.location.origin}${path}`;
+  return <LiveShareLink code={share.code} linkId={linkId} header={header} />;
+}
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      // No clipboard access: the link is in the field to copy by hand.
-      document.getElementById(linkId)?.focus();
-    }
-  };
+function LiveShareLink({ code, linkId, header }: { code: string; linkId: string; header: (d: string) => ReactNode }) {
+  const path = liveSharePath(code);
+  const url = `${window.location.origin}${path}`;
+  const { copied, copy } = useCopyLink(url, linkId);
 
   return (
     <>
