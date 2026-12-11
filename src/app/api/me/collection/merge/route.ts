@@ -12,6 +12,6 @@ export async function POST(req: Request) {
   if (!parks || Object.keys(parks).length > MAX_PARKS) return invalid();
   if (!Object.values(parks).every((v) => asRecord(v) !== null)) return invalid();
   // Guest parks join an account only at signup: an existing account is never altered.
-  const merged = await mergeSignupCollection(user.id, parks as Record<string, { collectedAt: string }>);
+  const merged = await mergeSignupCollection(user.id, user.sessionId, parks as Record<string, { collectedAt: string }>);
   return merged ? json(merged) : json({ error: "existing_account" }, 409);
 }

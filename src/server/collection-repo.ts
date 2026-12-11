@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { CollectionData } from "@/lib/collection/types";
 import { getDb } from "./db/client";
 import { collectedPark, signupMerge } from "./db/schema";
@@ -41,14 +41,27 @@ export async function grantSignupMerge(userId: string): Promise<void> {
 }
 
 /**
+ * Binds an unbound allowance to the user's first session (the one created with the
+ * account). Later sessions find it bound already, so only the signup session can merge.
+ */
+export async function bindSignupMerge(userId: string, sessionId: string): Promise<void> {
+  await getDb()
+    .update(signupMerge)
+    .set({ sessionId })
+    .where(and(eq(signupMerge.userId, userId), isNull(signupMerge.sessionId)));
+}
+
+/**
  * Folds a guest collection into a brand-new account's (earliest date wins, nothing
  * is removed), using up its signup allowance in the same transaction. Returns null,
- * changing nothing, when the account has no allowance or it is over 24 hours old:
- * an existing account is never altered by a guest collection. A merge that fails
- * rolls back with the allowance intact, so a retry can still succeed.
+ * changing nothing, unless the account holds an allowance bound to this session
+ * (the one it signed up in) and under 24 hours old: an existing account is never
+ * altered by a guest collection. A merge that fails rolls back with the allowance
+ * intact, so a retry in the same session can still succeed.
  */
 export async function mergeSignupCollection(
   userId: string,
+  sessionId: string,
   parks: Record<string, { collectedAt: string }>,
 ): Promise<CollectionData | null> {
   const now = new Date();
@@ -62,7 +75,13 @@ export async function mergeSignupCollection(
   return getDb().transaction(async (tx) => {
     const allowed = await tx
       .delete(signupMerge)
-      .where(and(eq(signupMerge.userId, userId), gt(signupMerge.createdAt, sql`now() - ${SIGNUP_MERGE_WINDOW}`)))
+      .where(
+        and(
+          eq(signupMerge.userId, userId),
+          eq(signupMerge.sessionId, sessionId),
+          gt(signupMerge.createdAt, sql`now() - ${SIGNUP_MERGE_WINDOW}`),
+        ),
+      )
       .returning({ userId: signupMerge.userId });
     if (allowed.length === 0) return null;
     if (rows.length > 0) {

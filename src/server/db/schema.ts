@@ -1,5 +1,5 @@
 import { boolean, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
-import { user } from "./auth-schema";
+import { session, user } from "./auth-schema";
 
 export * from "./auth-schema";
 
@@ -28,13 +28,15 @@ export const shareLink = pgTable("share_link", {
 
 /**
  * A brand-new account's one-time right to merge the guest parks it was created
- * with. Written when Better Auth creates the user and consumed by the merge, so
- * an existing account is never altered by a guest collection.
+ * with. Written when Better Auth creates the user, bound to the session created
+ * with it (so a later sign-in can't use it) and consumed by the merge, so an
+ * existing account is never altered by a guest collection.
  */
 export const signupMerge = pgTable("signup_merge", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").references(() => session.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

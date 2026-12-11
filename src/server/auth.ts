@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { testUtils } from "better-auth/plugins";
-import { grantSignupMerge } from "./collection-repo";
+import { bindSignupMerge, grantSignupMerge } from "./collection-repo";
 import { getDb } from "./db/client";
 import * as schema from "./db/schema";
 import { serverEnv } from "./env";
@@ -30,6 +30,12 @@ function createAuth() {
           after: async (user) => grantSignupMerge(user.id),
         },
       },
+      session: {
+        create: {
+          // ...and only in the session it signed up in, not a later sign-in.
+          after: async (session) => bindSignupMerge(session.userId, session.id),
+        },
+      },
     },
     // Unused here, and /update-user would bypass cleanDisplayName: names change through /api/me/profile.
     disabledPaths: ["/update-user", "/change-email"],
@@ -44,6 +50,8 @@ export function getAuth() {
 
 export type SessionUser = {
   id: string;
+  /** The current session's id (the signup merge is tied to the session an account was created in). */
+  sessionId: string;
   name: string;
   email: string;
   image: string | null;
@@ -54,5 +62,5 @@ export async function getSessionUser(headers: Headers): Promise<SessionUser | nu
   const session = await getAuth().api.getSession({ headers });
   if (!session) return null;
   const { id, name, email, image } = session.user;
-  return { id, name, email, image: image ?? null };
+  return { id, sessionId: session.session.id, name, email, image: image ?? null };
 }

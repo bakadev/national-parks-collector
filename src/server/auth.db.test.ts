@@ -32,12 +32,24 @@ describe("signup-merge allowance", () => {
 
   const allowances = (id: string) => testDb().select().from(signupMerge).where(eq(signupMerge.userId, id));
 
-  it("is granted when Better Auth creates a user", async () => {
+  it("is granted when Better Auth creates a user, and bound to that user's first session only", async () => {
     const ctx = (await getAuth().$context) as unknown as {
-      test: { createUser(o: { email: string; name: string }): { id: string }; saveUser(u: { id: string }): Promise<{ id: string }> };
+      test: TestHelpers & {
+        createUser(o: { email: string; name: string }): { id: string };
+        saveUser(u: { id: string }): Promise<{ id: string }>;
+      };
     };
     const { id } = await ctx.test.saveUser(ctx.test.createUser({ email: "fresh@example.test", name: "Fresh" }));
-    expect(await allowances(id)).toHaveLength(1);
+    expect(await allowances(id)).toEqual([expect.objectContaining({ userId: id, sessionId: null })]);
+    const first = await getSessionUser(await ctx.test.getAuthHeaders({ userId: id }));
+    await ctx.test.getAuthHeaders({ userId: id });
+    expect(await allowances(id)).toEqual([expect.objectContaining({ userId: id, sessionId: first?.sessionId })]);
+  });
+
+  it("getSessionUser carries the session id", async () => {
+    const { id } = await createTestUser();
+    const user = await getSessionUser(await headersFor(id));
+    expect(user?.sessionId).toEqual(expect.any(String));
   });
 });
 

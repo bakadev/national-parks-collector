@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { createTestUser, resetDb, testDb } from "@/test/db";
-import { signupMerge } from "@/server/db/schema";
+import { session, signupMerge } from "@/server/db/schema";
 import { getAuth } from "@/server/auth";
 import { GET as getCollection } from "./collection/route";
 import { DELETE as deletePark, PUT as putPark } from "./collection/[slug]/route";
@@ -216,6 +216,23 @@ describe("/api/me merge only on signup", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "existing_account" });
     expect(await parksOf(h)).toEqual(ARCHES);
+  });
+
+  it("only the signup session may merge: a later sign-in answers 409 even within 24 hours", async () => {
+    const { id, headers: signup } = await signedUp();
+    const later = await (await helpers()).getAuthHeaders({ userId: id });
+    const res = await merge(req("POST", { parks: ZION }, later));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "existing_account" });
+    expect(await parksOf(later)).toEqual({});
+    expect((await merge(req("POST", { parks: ZION }, signup))).status).toBe(200);
+  });
+
+  it("the allowance goes when its signup session ends", async () => {
+    const { id } = await signedUp();
+    expect(await allowances(id)).toHaveLength(1);
+    await testDb().delete(session).where(eq(session.userId, id));
+    expect(await allowances(id)).toHaveLength(0);
   });
 
   it("an allowance older than 24 hours answers 409", async () => {

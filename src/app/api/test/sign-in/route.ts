@@ -32,6 +32,8 @@ async function userIdFor(test: TestHelpers, email: string, name: string): Promis
     .where(eq(userTable.email, email))
     .limit(1);
   if (existing) return existing.id;
+  // saveUser runs Better Auth's create hooks, so a new user gets its signup-merge allowance
+  // (bound to the session getCookies creates next) exactly as a Google signup does.
   return (await test.saveUser(test.createUser({ email, name }))).id;
 }
 

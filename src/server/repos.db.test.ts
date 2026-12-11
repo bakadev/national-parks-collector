@@ -1,21 +1,37 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDb } from "@/test/db";
-import { getCollection, grantSignupMerge, mergeSignupCollection, setCollected } from "./collection-repo";
+import { bindSignupMerge, getCollection, grantSignupMerge, mergeSignupCollection, setCollected } from "./collection-repo";
+import { testDb } from "@/test/db";
+import { session } from "./db/schema";
 import { findShared, getShare, resetShare, setShareEnabled } from "./share-repo";
 import { setDisplayName } from "./profile-repo";
 
 beforeEach(resetDb);
 
-/** A user with a fresh signup-merge allowance. */
+/** A session row for a user (the merge allowance is bound to one). */
+async function addSession(userId: string): Promise<string> {
+  const id = `s-${userId}-${Math.random().toString(36).slice(2)}`;
+  await testDb()
+    .insert(session)
+    .values({ id, userId, token: id, expiresAt: new Date(Date.now() + 86_400_000) });
+  return id;
+}
+
+const sessions = new Map<string, string>();
+
+/** A user with a fresh signup-merge allowance, bound to their signup session. */
 async function newUser(): Promise<{ id: string }> {
   const u = await createTestUser();
   await grantSignupMerge(u.id);
+  const sid = await addSession(u.id);
+  await bindSignupMerge(u.id, sid);
+  sessions.set(u.id, sid);
   return u;
 }
 
 /** The merge, for a user known to hold an allowance. */
 async function mergeCollection(id: string, parks: Record<string, { collectedAt: string }>) {
-  const result = await mergeSignupCollection(id, parks);
+  const result = await mergeSignupCollection(id, sessions.get(id)!, parks);
   if (!result) throw new Error("merge refused");
   return result;
 }
@@ -66,13 +82,20 @@ describe("mergeSignupCollection", () => {
     expect(await mergeCollection(id, {})).toEqual({ version: 1, parks: {} });
   });
 
-  it("refuses (null) without an allowance, and the allowance works once", async () => {
+  it("refuses (null) without an allowance, and the allowance works once, in its own session", async () => {
     const { id } = await createTestUser();
-    expect(await mergeSignupCollection(id, { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } })).toBeNull();
+    const zion = { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } };
+    const first = await addSession(id);
+    expect(await mergeSignupCollection(id, first, zion)).toBeNull();
     await grantSignupMerge(id);
     await grantSignupMerge(id); // idempotent
-    expect(await mergeSignupCollection(id, {})).toEqual({ version: 1, parks: {} });
-    expect(await mergeSignupCollection(id, { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } })).toBeNull();
+    expect(await mergeSignupCollection(id, first, zion)).toBeNull(); // not bound to a session yet
+    await bindSignupMerge(id, first);
+    const second = await addSession(id);
+    await bindSignupMerge(id, second); // already bound: stays with the first
+    expect(await mergeSignupCollection(id, second, zion)).toBeNull();
+    expect(await mergeSignupCollection(id, first, {})).toEqual({ version: 1, parks: {} });
+    expect(await mergeSignupCollection(id, first, zion)).toBeNull();
     expect(await getCollection(id)).toEqual({ version: 1, parks: {} });
   });
 });
