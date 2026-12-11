@@ -3,6 +3,7 @@ import { Inter, Oswald } from "next/font/google";
 import { AppHeader } from "@/components/app-header";
 import { AppProviders } from "@/components/app-providers";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
+import { SiteFooter } from "@/components/site-footer";
 import { SkipLink } from "@/components/skip-link";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -44,7 +45,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AppProviders>
             <SkipLink href="#content">Skip to content</SkipLink>
             <AppHeader />
-            <main id="content" tabIndex={-1} className="flex flex-1 flex-col pb-24 outline-none md:pb-0">{children}</main>
+            <main id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">{children}</main>
+            <SiteFooter />
             <MobileTabBar />
           </AppProviders>
         </ThemeProvider>

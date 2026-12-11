@@ -36,7 +36,7 @@ export default async function ParkPage({ params }: PageProps<"/parks/[slug]">) {
 
   return (
     // Phones: extra bottom room so the sticky Collect bar (72px) never covers the last section.
-    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[22px] px-4 pt-2 pb-[88px] md:gap-8 md:px-6 md:pt-7 md:pb-16">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[22px] px-4 pt-2 pb-8 md:gap-8 md:px-6 md:pt-7 md:pb-16">
       <Link
         href="/"
         className="-mx-2.5 inline-flex min-h-11 items-center self-start rounded-md px-2.5 text-[15px] font-semibold text-primary outline-none hover:text-primary/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:-my-3.5 md:text-sm"

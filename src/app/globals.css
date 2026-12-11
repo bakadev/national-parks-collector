@@ -261,3 +261,10 @@
     opacity: 1;
   }
 }
+
+/* The park page's fixed Collect bar sits above the phone tab bar, so the footer needs room for it too. */
+@media (max-width: 767px) {
+  body:has([data-sticky-bar]) footer {
+    padding-bottom: calc(6rem + 73px);
+  }
+}
