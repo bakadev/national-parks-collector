@@ -1,3 +1,6 @@
+import { PARKS } from "@/data/parks";
+import { statesWithParks } from "@/lib/parks";
+import { completedStates } from "@/lib/states";
 import type { CollectionData } from "@/lib/collection/types";
 
 /**
@@ -85,4 +88,10 @@ export function sharedCollection(slugs: readonly string[]): CollectionData {
     version: 1,
     parks: Object.fromEntries(sorted.map((slug, i) => [slug, { collectedAt: new Date(base + i * 1000).toISOString() }])),
   };
+}
+
+/** "12 of 63 national parks collected · 2 of 32 states complete", for descriptions and previews. */
+export function shareSummary(slugs: readonly string[]): string {
+  const states = completedStates(new Set(slugs)).length;
+  return `${slugs.length} of ${PARKS.length} national parks collected · ${states} of ${statesWithParks().length} states complete`;
 }

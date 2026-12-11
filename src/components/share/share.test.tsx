@@ -18,6 +18,9 @@ vi.mock("canvas-confetti", () => {
   return { default: Object.assign(vi.fn(), { create: vi.fn(() => fire) }) };
 });
 
+const account = vi.hoisted(() => ({ value: { status: "guest", user: null } as { status: string; user: unknown } }));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
+
 const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
 
 function seed(slugs: string[]) {
@@ -36,7 +39,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  account.value = { status: "guest", user: null };
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -168,5 +174,109 @@ describe("share dialog", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Collect your first park/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Link")).not.toBeInTheDocument();
+  });
+});
+
+describe("share dialog (signed in)", () => {
+  const CODE = "abcdefghij";
+  const signedIn = () => {
+    account.value = {
+      status: "signed-in",
+      user: { id: "u1", name: "Sam", image: null, email: "s@example.com" },
+    };
+  };
+  const reply = (body: unknown, ok = true) =>
+    Promise.resolve({
+      ok,
+      status: ok ? 200 : 500,
+      json: () => Promise.resolve(body),
+    } as Response);
+
+  async function open(fetchMock: ReturnType<typeof vi.fn>) {
+    signedIn();
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(
+      <Shell>
+        <ShareButton />
+      </Shell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    return {
+      user,
+      dialog: await screen.findByRole("dialog", {
+        name: "Share your collection",
+      }),
+    };
+  }
+
+  it("shows the live link, with Copy and a preview, and no name field", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const fetchMock = vi.fn(() => gate.then(() => reply({ code: CODE, enabled: true })));
+    const { user, dialog } = await open(fetchMock);
+    expect(within(dialog).getByText(/Loading/)).toBeInTheDocument();
+    release();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const link = (await within(dialog).findByLabelText("Link")) as HTMLInputElement;
+    expect(fetchMock).toHaveBeenCalledWith("/api/me/share", expect.anything());
+    expect(link.value).toBe(`${window.location.origin}/c/${CODE}`);
+    expect(within(dialog).queryByLabelText(/Your name/)).not.toBeInTheDocument();
+    const preview = within(dialog).getByRole("link", { name: /Preview/ });
+    expect(preview).toHaveAttribute("href", `/c/${CODE}`);
+    expect(preview).toHaveAttribute("target", "_blank");
+    expect(preview).toHaveAttribute("rel", expect.stringContaining("noopener"));
+    await user.click(within(dialog).getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(link.value);
+    expect(await within(dialog).findByText("Link copied")).toBeInTheDocument();
+  });
+
+  it("offers to turn sharing on when it is off, then shows the link", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === "PATCH" ? reply({ code: CODE, enabled: true }) : reply({ code: CODE, enabled: false }),
+    );
+    const { user, dialog } = await open(fetchMock);
+    expect(await within(dialog).findByText("Sharing is off")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Link")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Turn on sharing" }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/me/share",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ enabled: true }),
+      }),
+    );
+    expect(((await within(dialog).findByLabelText("Link")) as HTMLInputElement).value).toBe(
+      `${window.location.origin}/c/${CODE}`,
+    );
+  });
+
+  it("shows a short error with a retry when the link can't be loaded", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => reply({}, false))
+      .mockImplementation(() => reply({ code: CODE, enabled: true }));
+    const { user, dialog } = await open(fetchMock);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Couldn.t load/);
+    await user.click(within(dialog).getByRole("button", { name: "Try again" }));
+    expect(await within(dialog).findByLabelText("Link")).toBeInTheDocument();
+  });
+
+  it("stays the name-and-link dialog for guests", async () => {
+    seed(["acadia"]);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(
+      <Shell>
+        <ShareButton />
+      </Shell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Your name/)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
