@@ -111,7 +111,7 @@ export class AccountStore implements CollectionStore {
     try {
       const data = await this.api.load();
       if (seq !== this.refreshSeq) return; // a newer refresh wins
-      this.server = apply(data, this.confirmed.slice(mark));
+      this.server = apply(sanitizeCollection(data).data, this.confirmed.slice(mark));
       this.recompute();
     } finally {
       if (--this.refreshes === 0) this.confirmed = [];
@@ -119,7 +119,8 @@ export class AccountStore implements CollectionStore {
   }
 
   replace(data: CollectionData): void {
-    this.server = data;
+    this.refreshSeq++; // a refresh already in flight read older data
+    this.server = sanitizeCollection(data).data;
     this.recompute();
   }
 
@@ -129,7 +130,8 @@ export class AccountStore implements CollectionStore {
       else await this.api.remove(op.slug);
     } catch {
       this.drop(op);
-      this.onSaveError?.(op.slug);
+      // A later change to the same park supersedes this one: nothing to report.
+      if (!this.pending.some((p) => p.slug === op.slug)) this.onSaveError?.(op.slug);
       this.recompute();
       return;
     }

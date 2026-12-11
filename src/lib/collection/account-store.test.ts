@@ -184,13 +184,14 @@ describe("AccountStore", () => {
 
     puts[0].reject(new Error("500"));
     await flush();
-    expect(onSaveError).toHaveBeenCalledWith("zion");
     expect(has(store, "zion")).toBe(false);
     expect(api.remove).toHaveBeenCalledTimes(1);
 
     removes[0].resolve();
     await flush();
     expect(has(store, "zion")).toBe(false);
+    // The un-collect superseded the failed collect, so there is nothing to report.
+    expect(onSaveError).not.toHaveBeenCalled();
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(api.remove).toHaveBeenCalledTimes(1);
   });
@@ -253,6 +254,31 @@ describe("AccountStore", () => {
     expect(store.getSnapshot()).toEqual(expected);
     expect(JSON.parse(map.get(KEY) as string)).toEqual(expected);
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("replace() wins over a refresh that was already in flight", async () => {
+    const { storage } = fakeStorage();
+    const { api, loads } = fakeApi();
+    const store = new AccountStore(USER, api, { storage });
+    const done = store.refresh();
+    const merged = data({ acadia: { collectedAt: OLD }, zion: { collectedAt: OLD } });
+    store.replace(merged);
+    loads[0].resolve(data({ zion: { collectedAt: OLD } })); // read before the merge
+    await done;
+    expect(store.getSnapshot()).toEqual(merged);
+  });
+
+  it("keeps unknown slugs from the server out of the snapshot and cache", async () => {
+    const { storage, map } = fakeStorage();
+    const { api, loads } = fakeApi();
+    const store = new AccountStore(USER, api, { storage });
+    const done = store.refresh();
+    loads[0].resolve(data({ zion: { collectedAt: OLD }, atlantis: { collectedAt: OLD } }));
+    await done;
+    expect(store.getSnapshot()).toEqual(data({ zion: { collectedAt: OLD } }));
+    store.replace(data({ acadia: { collectedAt: OLD }, atlantis: { collectedAt: OLD } }));
+    expect(store.getSnapshot()).toEqual(data({ acadia: { collectedAt: OLD } }));
+    expect(JSON.parse(map.get(KEY) as string)).toEqual(data({ acadia: { collectedAt: OLD } }));
   });
 
   it("ignores unknown slugs and no-op changes (no API call)", () => {
