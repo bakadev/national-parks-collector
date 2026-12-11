@@ -13,6 +13,12 @@ import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
 
+const account = vi.hoisted(() => ({ status: "guest" as string }));
+vi.mock("@/components/session-collection-provider", () => ({
+  useAccount: () => ({ status: account.status, user: null, signOut: vi.fn(), refreshUser: vi.fn() }),
+}));
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: vi.fn() }));
+
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
   const confetti = Object.assign(vi.fn(), { create: vi.fn(() => fire) });
@@ -172,6 +178,26 @@ describe("HomeHero", () => {
     expect(states.getByText("0")).toBeInTheDocument();
     expect(states.getByText("/ 32")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("puts the sign-up strip after the art and before the stats, for guests", async () => {
+    account.status = "guest";
+    sessionStorage.clear();
+    renderWith(<HomeHero />);
+    const hero = screen.getByRole("region", { name: "Your collection" });
+    const strip = await within(hero).findByRole("region", { name: "Save your collection" });
+    const art = hero.querySelector("img")!;
+    const stat = screen.getByText("parks collected");
+    expect(art.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(strip.compareDocumentPosition(stat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no strip when signed in", () => {
+    account.status = "signed-in";
+    sessionStorage.clear();
+    renderWith(<HomeHero />);
+    expect(screen.queryByRole("region", { name: "Save your collection" })).not.toBeInTheDocument();
+    account.status = "guest";
   });
 
   it("has an accessible progress bar", () => {

@@ -41,8 +41,24 @@ describe("Privacy page", () => {
     const text = document.body.textContent ?? "";
     expect(text).toMatch(/one cookie that keeps you signed in/);
     expect(text).toMatch(/short-lived cookie \(a few minutes\)/);
-    expect(text).toMatch(/profile photo is loaded (straight )?from Google, so Google\s+sees that request/);
+    expect(text).toMatch(/profile photo is loaded straight from Google, so Google\s+sees that request from your browser/);
     expect(text).toMatch(/dismissed the sign-up prompts and the name you typed for a guest share link/);
+  });
+
+  it("mentions the Google photo request once, in the account section only", () => {
+    render(<PrivacyPage />);
+    const text = document.body.textContent ?? "";
+    expect(text.match(/profile photo is loaded/g)).toHaveLength(1);
+    const cookies = screen.getByRole("heading", { name: "Cookies and storage" }).parentElement!;
+    expect(cookies.textContent).not.toMatch(/profile photo/);
+  });
+
+  it("says nightly backups keep a deleted account for up to 14 days", () => {
+    render(<PrivacyPage />);
+    const deleting = screen.getByRole("heading", { name: "Deleting your data" }).parentElement!;
+    expect(deleting.textContent).toMatch(
+      /Nightly backups keep a copy for up to 14 days before it.s gone for good\./,
+    );
   });
 
   it("says guests stay in this browser", () => {

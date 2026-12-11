@@ -60,14 +60,14 @@ export default function PrivacyPage() {
           short-lived cookie (a few minutes) protects the sign-in, then it&rsquo;s removed. Your browser also stores
           your collection, a cached copy of it for your account, and a few small settings, like whether you dismissed
           the sign-up prompts and the name you typed for a guest share link. No ads, no analytics, no tracking.
-          Your profile photo is loaded from Google, so Google sees that request.
         </p>
       </Section>
 
       <Section title="Deleting your data">
         <p className={P}>
           Go to <Link href="/account" className={LINK}>Account</Link>, then Delete account. That permanently removes
-          your account, sessions, Google link and sign-in tokens, collected parks and share link.
+          your account, sessions, Google link and sign-in tokens, collected parks and share link. Nightly backups keep
+          a copy for up to 14 days before it&rsquo;s gone for good.
         </p>
       </Section>
 

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { NextMilestone } from "@/components/home/next-milestone";
+import { SignUpStrip } from "@/components/nudge/sign-up-strip";
 import { PARKS } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
 import { statesWithParks } from "@/lib/parks";
@@ -99,6 +100,8 @@ export function HomeHero() {
         >
           Your collection
         </h1>
+        {/* Nudge A: below the art, above the stats (guests only). */}
+        <SignUpStrip />
         <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:items-end md:gap-7">
           <Stat value={count} of={TOTAL_PARKS} short="Parks" long="parks collected" big />
           <Stat value={states} of={TOTAL_STATES} short="States completed" long="states completed" />
