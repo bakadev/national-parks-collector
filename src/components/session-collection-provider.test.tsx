@@ -600,6 +600,61 @@ describe("SessionCollectionProvider", () => {
       expect(screen.getByTestId("store").textContent).toBe("guest");
     });
 
+    it("a first session check that fails (offline) keeps showing the hinted user's cache, loading, and clears nothing", async () => {
+      localStorage.setItem(LAST_USER, ALICE.id);
+      localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ acadia: { collectedAt: OLD } })));
+      auth.set({ data: null, isPending: true });
+      renderProvider();
+      act(() => auth.set({ data: null, isPending: false, error: { status: 0 } }));
+      expect(screen.getByTestId("status").textContent).toBe("loading");
+      expect(screen.getByTestId("store").textContent).toBe("account");
+      expect(parksText()).toBe("zion");
+      expect(localStorage.getItem(LAST_USER)).toBe(ALICE.id);
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+      expect(api.load).not.toHaveBeenCalled();
+
+      // A later check that succeeds with no session retires the user as before.
+      act(() => auth.set({ data: null, isPending: false, error: null }));
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      expect(parksText()).toBe("acadia");
+      expect(localStorage.getItem(LAST_USER)).toBeNull();
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+    });
+
+    it("a failed first check that later finds the session keeps the same user's store", async () => {
+      localStorage.setItem(LAST_USER, ALICE.id);
+      localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+      auth.set({ data: null, isPending: false, error: { status: 503 } });
+      renderProvider();
+      expect(screen.getByTestId("status").textContent).toBe("loading");
+      expect(parksText()).toBe("zion");
+      act(() => auth.set(signedIn(ALICE)));
+      expect(screen.getByTestId("status").textContent).toBe("signed-in");
+      await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+      expect(parksText()).toBe("zion");
+    });
+
+    it("a guest stays a guest when a later session check fails", () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ acadia: { collectedAt: OLD } })));
+      renderProvider();
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      act(() => auth.set({ data: null, isPending: false, error: { status: 0 } }));
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      expect(parksText()).toBe("acadia");
+    });
+
+    it("a 401 from the session check is a confirmed guest", () => {
+      localStorage.setItem(LAST_USER, ALICE.id);
+      localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      auth.set({ data: null, isPending: false, error: { status: 401 } });
+      renderProvider();
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      expect(localStorage.getItem(LAST_USER)).toBeNull();
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+    });
+
     it("a hint that resolves to another user keeps the hinted user's cache but drops their store", async () => {
       const dispose = vi.spyOn(AccountStore.prototype, "dispose");
       localStorage.setItem(LAST_USER, ALICE.id);

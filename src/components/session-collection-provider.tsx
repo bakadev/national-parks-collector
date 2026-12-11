@@ -156,18 +156,26 @@ async function syncAccount(userId: string, store: AccountStore, onError: (e: unk
  * loads, the last signed-in user's cached copy is shown, if there is one.
  */
 export function SessionCollectionProvider({ children }: { children: ReactNode }) {
-  const { data: session, isPending, refetch } = useSession();
+  const { data: session, isPending, error: sessionError, refetch } = useSession();
   const sessionUser = session?.user ?? null;
   const userId = sessionUser?.id ?? null;
-  const status: AccountValue["status"] = userId ? "signed-in" : isPending ? "loading" : "guest";
+  // Signed out only on an answer that says so. A first session check that failed (offline,
+  // 5xx) proves nothing, so the device stays "loading", clearing nothing, until one succeeds;
+  // once a check has answered, a later failed one changes nothing either.
+  const [answered, setAnswered] = useState(false);
+  const answeredNow = !isPending && (!!session || !sessionError || sessionError.status === 401);
+  if (answeredNow && !answered) setAnswered(true);
+  const confirmedGuest = !userId && !isPending && (answered || answeredNow);
+  const status: AccountValue["status"] = userId ? "signed-in" : confirmedGuest ? "guest" : "loading";
 
   // Safe during SSR: storage falls back to memory, and the hint reads as absent.
   const [guestStore, setGuestStore] = useState(() => new LocalStorageStore());
   const [hint, setHint] = useState(() => readItem(LAST_USER_KEY));
   // The hint only bridges the first session check: once the session is known, it is dropped
   // (during render, like the store), so a later check can never bring back a stale user.
-  if (hint !== null && (userId || !isPending)) setHint(null);
-  const storeId = userId ?? (isPending && !session ? hint : null);
+  // A failed check keeps it, showing that user's cached copy until a check succeeds.
+  if (hint !== null && (userId || confirmedGuest)) setHint(null);
+  const storeId = userId ?? (confirmedGuest ? null : hint);
 
   // One AccountStore per user id, never reused for another id. Replaced during
   // render (not in an effect), so a frame with the wrong user's store is never committed.
@@ -213,14 +221,14 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
       if (prev && prev !== userId) AccountStore.clearCache(prev);
       confirmedId.current = userId;
       writeItem(LAST_USER_KEY, userId);
-    } else if (!isPending) {
+    } else if (confirmedGuest) {
       // Signed out, or the last user's hint resolved to a guest: either way their session is gone.
       const gone = prev ?? readItem(LAST_USER_KEY);
       if (gone) AccountStore.clearCache(gone);
       confirmedId.current = null;
       removeItem(LAST_USER_KEY);
     }
-  }, [userId, isPending]);
+  }, [userId, confirmedGuest]);
 
   // Merge (or load) once per sign-in. The ref survives StrictMode's effect re-run.
   const syncedFor = useRef<string | null>(null);
