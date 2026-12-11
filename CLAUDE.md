@@ -14,7 +14,7 @@ A personal site for collecting the 63 U.S. National Parks: an illustrated map, p
 ## Rules
 
 - `NPS_API_KEY` lives in `.env.local` (gitignored). Use it only in server code, never commit or print it, and never use `NEXT_PUBLIC_`.
-- The map, collection and milestones must work without the NPS key or network.
+- The map, collection and milestones must work without the NPS key.
 - The approved visuals are the mockups in `design/canvas/` (see their README), plus the later decisions recorded in `docs/HANDOFF.md`. Match them.
 - Work test-first. Keep tests, lint, typecheck and build green before each commit.
 - A push to `main` deploys. Don't push, touch the VPS, DNS or the proxy, or generate art without the owner's go-ahead.

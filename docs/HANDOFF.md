@@ -37,7 +37,7 @@ The site is **built**: all 16 tasks are done (the plan's 15 plus the state fill 
 
 ## Environment
 
-- **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). Without it the app must still work, and does: the map, collection and milestones never need the key or the network. Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable. It is read only in server code.
+- **NPS API key:** `.env.local` at the repo root holds `NPS_API_KEY` on the owner's machine (gitignored). Without it the app must still work, and does: the map, collection and milestones never need the key. (They no longer have to work without a network: the owner dropped that rule on 2026-12-10, when accounts and a database were planned.) Never print it, commit it, or put it in a `NEXT_PUBLIC_` variable. It is read only in server code.
 - **Tools:** Node 24 LTS, npm, Docker.
 - **Not needed:** Higgsfield, the design canvas, Context7, Figma. Everything is in the repo. Library versions move (Next.js, Tailwind v4, shadcn on Base UI); check current docs when an API does not match.
 
