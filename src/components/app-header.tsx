@@ -88,8 +88,9 @@ export function AppHeader() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
           <img src="/brand/mark.svg" alt="" width={34} height={34} className="size-7 md:size-[34px]" />
-          <span className="font-display text-[17px] leading-none font-semibold tracking-[0.04em] md:text-xl">
-            PARKS COLLECTOR
+          {/* Shrinks a little below ~370px so the full name stays on one line on the narrowest phones. */}
+          <span className="font-display text-[clamp(14px,4.6vw,17px)] leading-none font-semibold tracking-[0.04em] whitespace-nowrap md:text-xl">
+            NATIONAL PARKS COLLECTOR
           </span>
         </Link>
         <div className="flex items-center gap-1.5">

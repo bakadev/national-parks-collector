@@ -1,4 +1,4 @@
-# Parks Collector
+# National Parks Collector
 
 A personal site for collecting the 63 U.S. National Parks: an illustrated map, patch badges, milestones and live NPS info. Next.js (App Router) with shadcn/ui, built as a standalone Docker image.
 

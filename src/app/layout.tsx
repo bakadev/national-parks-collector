@@ -20,7 +20,7 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Parks Collector", template: "%s · Parks Collector" },
+  title: { default: "National Parks Collector", template: "%s · National Parks Collector" },
   description: "Collect all 63 U.S. National Parks.",
   robots: { index: false, follow: false },
 };

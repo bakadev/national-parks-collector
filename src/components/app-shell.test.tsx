@@ -82,7 +82,7 @@ describe("app shell", () => {
 
   test("the brand link is a 44px touch target", () => {
     render(<AppHeader />);
-    expect(screen.getByRole("link", { name: "PARKS COLLECTOR" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("link", { name: "NATIONAL PARKS COLLECTOR" })).toHaveClass("min-h-11");
   });
 
   test("the More menu offers Light, Dark and System; choosing Dark sets the theme", async () => {
