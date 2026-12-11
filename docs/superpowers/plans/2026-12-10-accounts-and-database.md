@@ -297,15 +297,42 @@ Layout per the approved mockup: one column, `max-w-[560px]`, cards **Profile**, 
 
 **Files:**
 - Create: `src/app/privacy/page.tsx`, `src/app/privacy/page.test.tsx`
-- Modify: More menu in `app-header.tsx` (add "Privacy" link), `sign-up-sheet.tsx` and `account-view.tsx` (small "Privacy" link)
+- Modify: `sign-up-sheet.tsx` and `account-view.tsx` (small "Privacy" link). The footer link comes in Task 12.
 
-There is no footer in the app, so the privacy link goes in the More menu, the sign-in sheet and the Account page instead (log this in HANDOFF as a deviation from "linked from the footer").
-
-- [ ] **Step 1: Failing test:** page has heading "Privacy" and states what's stored (Google name, email and photo; collected parks; share code), that the display name and parks are visible to anyone with an enabled share link, and how to delete everything (Account → Delete account). More menu has a "Privacy" link.
+- [ ] **Step 1: Failing test:** page has heading "Privacy" and states what's stored (Google name, email and photo; collected parks; share code), that the display name and parks are visible to anyone with an enabled share link, and how to delete everything (Account → Delete account). the sheet and Account page link to `/privacy`.
 - [ ] **Step 2–4:** FAIL → implement → PASS. Mark the wording for the owner's review in the final summary.
 - [ ] **Step 5: Commit** `feat: privacy page`.
 
-### Task 12: Production wiring, e2e and docs
+### Task 12: Site footer
+
+Owner's request (2026-12-10): a footer with the logo, some nav links and a copyright line, designed from Mobbin references. References: Going (deep green band with a light bottom strip), Steep and Quartz (logo column + short link columns), Dovetail (quiet bottom bar). [Going](https://mobbin.com/screens/67511d51-e3c2-4976-a450-163415f12ca8), [Steep](https://mobbin.com/sites/sections/5352176e-b2bd-46f1-b0f3-6de8bee4058b), [Quartz](https://mobbin.com/screens/1f84ca9d-0e77-485a-9f7d-3176be5d9e35).
+
+**Files:**
+- Create: `src/components/site-footer.tsx`, `src/components/site-footer.test.tsx`
+- Modify: `src/app/layout.tsx` (render `<SiteFooter />` after `<main>`; move the phone tab-bar clearance `pb-24 md:pb-0` from `<main>` to the footer so the footer isn't hidden behind the tab bar), `src/components/app-shell.test.tsx` if it asserts main's classes
+
+**Interfaces:**
+- Consumes: `NAV_ITEMS`, `useAccount` (Task 6), `SignInButton` (Task 7, `variant="link"`), `ShareDialog` open state (reuse the More menu's pattern).
+- Produces: `<SiteFooter />` (`<footer>` landmark, `aria-label` none needed).
+
+Design (uses existing tokens only):
+- Band: `bg-primary text-white` in light, `dark:bg-card dark:text-foreground` with `border-t border-border` in dark. Content in the same `max-w-[1320px] px-4 md:px-6` container as the header; `py-10 md:py-14`.
+- Top row, `md:grid md:grid-cols-[1.4fr_1fr_1fr_1fr] gap-8`; stacked on phones:
+  - Brand column: `/brand/mark.svg` (32px) + "NATIONAL PARKS COLLECTOR" in `font-display font-semibold tracking-[0.04em]`, then the tagline "Collect all 63 U.S. National Parks, one patch at a time." (`text-[15px] opacity-80`, max 32ch). The logo links to `/`.
+  - **Explore**: the `NAV_ITEMS` links (Map, Collection), then "Share your collection" (button opening the share dialog).
+  - **Your account**: guest → "Sign in" (SignInButton link variant); signed in → "Account" (`/account`) and "Sign out".
+  - **About**: "Privacy" (`/privacy`), "Park info from NPS" (external `https://www.nps.gov`, `target="_blank" rel="noreferrer"`, with a small external-link icon).
+  - Column headings: `text-[12px] font-semibold tracking-[0.12em] uppercase opacity-70`. Links: `text-[15px] min-h-11 md:min-h-8 flex items-center hover:underline underline-offset-4`, visible focus ring like the header's `focusRing`.
+- Bottom strip below a `border-t border-white/15` (dark: `border-border`), `pt-6 mt-10`, `flex flex-col gap-2 md:flex-row md:justify-between text-[13px] opacity-75`:
+  - Left: `© {currentYear} National Parks Collector` (year from `new Date().getFullYear()`, rendered on the server).
+  - Right: "Not affiliated with the National Park Service."
+- Hidden on nothing: shows on every page, including `/share`, `/c/*`, `/account`, `/privacy`.
+
+- [ ] **Step 1: Failing tests** (`site-footer.test.tsx`): a `contentinfo` landmark; link "Map" → `/`, "Collection" → `/collection`, "Privacy" → `/privacy`; "Park info from NPS" has `href="https://www.nps.gov"` and `rel` containing `noreferrer`; guest shows "Sign in", signed-in shows "Account" and "Sign out"; the copyright text matches `/^© \d{4} National Parks Collector$/`; "Share your collection" opens the share dialog.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; check in the browser at 320, 375, 768 and 1440px, light and dark: no horizontal scroll, the footer clears the phone tab bar, contrast of white-on-`--primary` text at 80% opacity stays ≥ 4.5:1 (raise to 90% if not).
+- [ ] **Step 5: Commit** `feat: site footer`.
+
+### Task 13: Production wiring, e2e and docs
 
 **Files:**
 - Modify: `Dockerfile` (runner: `COPY --from=build /app/drizzle ./drizzle`), `scripts/start-standalone.mjs` (also copy `drizzle/` beside `server.js`), `docker-compose.prod.yml`, `playwright.config.ts`, `e2e/helpers.ts`, `docs/HANDOFF.md`, `docs/deployment.md` (local only, not committed), `README.md`
@@ -321,5 +348,5 @@ There is no footer in the app, so the privacy link goes in the More menu, the si
   - sign out → empty collection.
 - [ ] **Step 2: Run** `npm run test:e2e -- account` → FAIL. **Step 3: Implement** the wiring. **Step 4: Run** full `npm run test:e2e` → PASS (desktop, mobile, WebKit-tagged).
 - [ ] **Step 5: Verify the image locally:** `docker build --target runner -t npc:test .` then run it on the dev network with dev DB env; `curl /api/health` → `{"status":"ok"}`, and `psql` shows the migrations table.
-- [ ] **Step 6: Docs.** HANDOFF: status, decisions, deviations (no footer → privacy links elsewhere; health check without DB probe; `npm test` now needs the dev DB), backlog (redirect `parks.bakadev.cloud`). Local `docs/deployment.md`: replace "nothing to back up", add the nightly `pg_dump` cron (`docker exec national-parks-collector-db pg_dump -U parks parks | gzip > backups/parks-$(date +%F).sql.gz`, then `find backups -name '*.sql.gz' -mtime +14 -delete`) and the release order from the spec.
+- [ ] **Step 6: Docs.** HANDOFF: status, decisions, deviations (footer added at the owner's request; health check without DB probe; `npm test` now needs the dev DB), backlog (redirect `parks.bakadev.cloud`). Local `docs/deployment.md`: replace "nothing to back up", add the nightly `pg_dump` cron (`docker exec national-parks-collector-db pg_dump -U parks parks | gzip > backups/parks-$(date +%F).sql.gz`, then `find backups -name '*.sql.gz' -mtime +14 -delete`) and the release order from the spec.
 - [ ] **Step 7: Commit** `feat: ship Postgres and sign-in to production` (do not push; the owner pushes after copying the compose file).

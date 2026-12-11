@@ -102,6 +102,10 @@ The owner picked 1, on the recommendation that type-checked queries and versione
   - **Signed in with Google:** the email, and Sign out with the note "Your parks stay saved to your account."
   - **Danger zone:** **Delete account**. A confirmation dialog explains that it permanently removes the account and saved parks. On confirm, the user, sessions, Google link, collected parks and share link are deleted (cascade), and the person lands signed out on Home with an empty guest collection.
 
+### Site footer (owner's request, 2026-12-10)
+
+- A footer on every page, designed from Mobbin references: the logo and name with a one-line tagline, short link columns (Explore: Map, Collection, Share; Your account: Sign in or Account and Sign out; About: Privacy, NPS), and a bottom strip with "© {year} National Parks Collector" and "Not affiliated with the National Park Service." Deep green band in light mode, card colour in dark mode.
+
 ### One address: `nationalparkscollector.com`
 
 - The site has no users yet (owner, 2026-12-10), so there is **no import flow** for collections on other addresses.
