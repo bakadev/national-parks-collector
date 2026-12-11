@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { NAV_ITEMS, isCurrent } from "@/components/nav-items";
+import { AccountControl } from "@/components/account/account-menu";
 import { cn } from "@/lib/utils";
 
 const THEMES = [
@@ -81,19 +82,19 @@ export function AppHeader() {
   const pathname = usePathname();
   return (
     <header className="border-b border-border bg-background">
-      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-4 py-3.5 md:px-6">
+      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-4 md:px-6">
         <Link
           href="/"
           className={cn("-m-1 flex min-h-11 items-center gap-2 rounded-lg p-1 text-foreground md:gap-2.5", focusRing)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG mark */}
           <img src="/brand/mark.svg" alt="" width={34} height={34} className="size-7 md:size-[34px]" />
-          {/* Shrinks a little below ~370px so the full name stays on one line on the narrowest phones. */}
-          <span className="font-display text-[clamp(14px,4.6vw,17px)] leading-none font-semibold tracking-[0.04em] whitespace-nowrap md:text-xl">
+          {/* Scales with the viewport on phones so the name stays on one line beside the More and account buttons. */}
+          <span className="font-display text-[clamp(11px,calc((100vw-160px)/13),17px)] leading-none font-semibold tracking-[0.04em] whitespace-nowrap md:text-xl">
             NATIONAL PARKS COLLECTOR
           </span>
         </Link>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-0.5 sm:gap-1.5">
           <nav aria-label="Main" className="hidden items-center gap-1.5 md:flex">
             {NAV_ITEMS.map(({ href, label }) => {
               const current = isCurrent(href, pathname);
@@ -116,6 +117,7 @@ export function AppHeader() {
             })}
           </nav>
           <MoreMenu />
+          <AccountControl />
         </div>
       </div>
     </header>

@@ -6,10 +6,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 const nav = vi.hoisted(() => ({ pathname: "/" }));
 const theme = vi.hoisted(() => ({ setTheme: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", resolvedTheme: "light", setTheme: theme.setTheme }),
   ThemeProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/components/session-collection-provider", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/session-collection-provider")>()),
+  useAccount: () => ({ status: "guest", user: null, signOut: vi.fn(), refreshUser: vi.fn() }),
+}));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithGoogle: vi.fn(),
+  signOut: vi.fn(),
+  useSession: () => ({ data: null, isPending: false, refetch: vi.fn() }),
 }));
 vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "font-inter" }),
