@@ -95,7 +95,8 @@ export function AppHeader() {
           </span>
         </Link>
         <div className="flex items-center gap-0.5 sm:gap-1.5">
-          <nav aria-label="Main" className="hidden items-center gap-1.5 md:flex">
+          {/* Text links with a quiet underline for the current page; the one filled button is Sign in. */}
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map(({ href, label }) => {
               const current = isCurrent(href, pathname);
               return (
@@ -104,11 +105,12 @@ export function AppHeader() {
                   href={href}
                   aria-current={current ? "page" : undefined}
                   className={cn(
-                    "flex h-11 items-center rounded-full px-3.5 text-sm font-semibold transition-colors",
+                    "relative flex h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors",
+                    "after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 after:rounded-full after:transition-colors",
                     focusRing,
                     current
-                      ? "bg-primary text-white dark:text-primary-foreground"
-                      : "text-foreground hover:bg-accent",
+                      ? "text-foreground after:bg-primary"
+                      : "text-muted-foreground after:bg-transparent hover:text-foreground",
                   )}
                 >
                   {label}
@@ -117,6 +119,7 @@ export function AppHeader() {
             })}
           </nav>
           <MoreMenu />
+          <span aria-hidden className="mx-1 hidden h-6 w-px bg-border md:block" />
           <AccountControl />
         </div>
       </div>
