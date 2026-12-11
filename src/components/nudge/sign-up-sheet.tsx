@@ -45,6 +45,8 @@ export function SignUpNudges({ children }: { children: ReactNode }) {
   });
   const [slug, setSlug] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // Closed (not just hidden) once they stop being a guest, so it can't reappear uncounted after sign-out.
+  if (open && status !== "guest") setOpen(false);
 
   const onFinished = useCallback((shown: CelebrationStep[]) => {
     if (statusRef.current !== "guest") return;
@@ -83,7 +85,7 @@ function SheetBody({ slug, onNotNow, Title, Description }: {
       <div className="flex flex-col gap-1.5">
         <Title className={TITLE}>{`${fullName} is in your collection`}</Title>
         <Description className={SUB}>
-          Right now it&apos;s only saved in this browser. Sign in to keep it, and see it on any device.
+          Right now it’s only saved in this browser. Sign in to keep it, and see it on any device.
         </Description>
       </div>
       <Button

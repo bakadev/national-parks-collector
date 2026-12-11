@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountStore } from "@/lib/collection/account-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
@@ -24,7 +24,10 @@ const auth = vi.hoisted(() => {
       return () => void listeners.delete(l);
     },
     refetch: vi.fn(async () => {}),
-    signOut: vi.fn(async () => set({ data: null, isPending: false })),
+    signOut: vi.fn(async (): Promise<{ data: unknown; error: { code?: string; message?: string } | null }> => {
+      set({ data: null, isPending: false });
+      return { data: { success: true }, error: null };
+    }),
     deleteUser: vi.fn(async (): Promise<{ error: { code?: string; message?: string } | null }> => {
       set({ data: null, isPending: false });
       return { error: null };
@@ -61,7 +64,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import { AccountApiError } from "@/lib/collection/account-api";
 import { useCollection } from "@/lib/collection/context";
-import { SessionCollectionProvider, pendingMergeKey, useAccount } from "./session-collection-provider";
+import { AuthError, SessionCollectionProvider, pendingMergeKey, useAccount } from "./session-collection-provider";
 
 const OLD = "2026-01-01T00:00:00.000Z";
 const data = (parks: CollectionData["parks"]): CollectionData => ({ version: 1, parks });
@@ -82,21 +85,27 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-type Seen = { status: string; userId: string | null; parks: string[]; store: unknown };
+type Seen = { status: string; userId: string | null; parks: string[]; store: unknown; account: boolean };
 
 function Probe({ log }: { log?: Seen[] }) {
   const { collected, store } = useCollection();
   const account = useAccount();
   const [deleteError, setDeleteError] = useState("");
+  const [signOutError, setSignOutError] = useState("");
   const parks = [...collected].sort();
-  log?.push({ status: account.status, userId: account.user?.id ?? null, parks, store });
+  const isAccount = store instanceof AccountStore;
+  log?.push({ status: account.status, userId: account.user?.id ?? null, parks, store, account: isAccount });
   return (
     <div>
       <span data-testid="status">{account.status}</span>
       <span data-testid="user">{account.user ? JSON.stringify(account.user) : ""}</span>
       <span data-testid="parks">{parks.join(",")}</span>
       <button onClick={() => store.setCollected("zion", true)}>collect zion</button>
-      <button onClick={() => void account.signOut()}>sign out</button>
+      <span data-testid="store">{isAccount ? "account" : "guest"}</span>
+      <button onClick={() => void account.signOut().catch((e: Error) => setSignOutError(e.message || "failed"))}>
+        sign out
+      </button>
+      <span data-testid="sign-out-error">{signOutError}</span>
       <button onClick={() => void account.deleteAccount().catch((e: Error) => setDeleteError(e.message))}>
         delete account
       </button>
@@ -397,7 +406,7 @@ describe("SessionCollectionProvider", () => {
     await userEvent.click(screen.getByText("collect zion"));
     await waitFor(() => expect(parksText()).toBe(""));
     expect(toast.error).toHaveBeenCalledWith(
-      "Couldn't save that change. Check your connection and try again.",
+      "Couldn’t save that change. Check your connection and try again.",
       expect.anything(),
     );
   });
@@ -423,6 +432,157 @@ describe("SessionCollectionProvider", () => {
     auth.set(signedIn(ALICE));
     renderProvider();
     await waitFor(() => expect(auth.refetch).toHaveBeenCalled());
+  });
+
+  describe("a failed sign-out", () => {
+    it("a refused sign-out ({ error }) rejects with an AuthError and keeps the store and the cache", async () => {
+      api.load.mockResolvedValue(data({ acadia: { collectedAt: OLD } }));
+      auth.signOut.mockResolvedValueOnce({ data: null, error: { code: "FAILED", message: "Nope." } });
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(parksText()).toBe("acadia"));
+      await userEvent.click(screen.getByText("sign out"));
+      await waitFor(() => expect(screen.getByTestId("sign-out-error").textContent).toBe("Nope."));
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+      expect(localStorage.getItem(LAST_USER)).toBe(ALICE.id);
+      expect(screen.getByTestId("status").textContent).toBe("signed-in");
+      await userEvent.click(screen.getByText("collect zion"));
+      expect(api.put).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(parksText()).toBe("acadia,zion"));
+    });
+
+    it("a sign-out that throws (network) rejects and keeps the store and the cache", async () => {
+      api.load.mockResolvedValue(data({ acadia: { collectedAt: OLD } }));
+      auth.signOut.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(parksText()).toBe("acadia"));
+      await userEvent.click(screen.getByText("sign out"));
+      await waitFor(() => expect(screen.getByTestId("sign-out-error").textContent).toBe("Failed to fetch"));
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+      await userEvent.click(screen.getByText("collect zion"));
+      expect(api.put).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(parksText()).toBe("acadia,zion"));
+    });
+
+    it("the refusal is an AuthError carrying Better Auth's code", async () => {
+      auth.signOut.mockResolvedValueOnce({ data: null, error: { code: "FAILED", message: "Nope." } });
+      auth.set(signedIn(ALICE));
+      const grabbed: Array<ReturnType<typeof useAccount>> = [];
+      function Grab({ onValue }: { onValue(v: ReturnType<typeof useAccount>): void }) {
+        const value = useAccount();
+        useEffect(() => {
+          onValue(value);
+        });
+        return null;
+      }
+      render(
+        <SessionCollectionProvider>
+          <Grab onValue={(v) => grabbed.push(v)} />
+        </SessionCollectionProvider>,
+      );
+      const error = await grabbed.at(-1)!.signOut().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AuthError);
+      expect((error as AuthError).code).toBe("FAILED");
+    });
+  });
+
+  describe("leaving without this tab's sign-out", () => {
+    it("a sign-out elsewhere or an expired session clears the cache and disposes the store, keeping pending parks", async () => {
+      const dispose = vi.spyOn(AccountStore.prototype, "dispose");
+      api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+      auth.set(signedIn(ALICE));
+      const log: Seen[] = [];
+      renderProvider(log);
+      await waitFor(() => expect(parksText()).toBe("zion"));
+      const aliceStore = log.at(-1)!.store as AccountStore;
+      localStorage.setItem(pendingMergeKey(ALICE.id), JSON.stringify(data({ acadia: { collectedAt: OLD } })));
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+
+      act(() => auth.set({ data: null, isPending: false }));
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      expect(parksText()).toBe("");
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+      expect(localStorage.getItem(LAST_USER)).toBeNull();
+      expect(dispose.mock.contexts).toContain(aliceStore);
+      expect(localStorage.getItem(pendingMergeKey(ALICE.id))).not.toBeNull();
+      expect(auth.signOut).not.toHaveBeenCalled();
+      dispose.mockRestore();
+    });
+
+    it("switching from A to B clears A's cache and disposes A's store", async () => {
+      const dispose = vi.spyOn(AccountStore.prototype, "dispose");
+      api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+      auth.set(signedIn(ALICE));
+      const log: Seen[] = [];
+      renderProvider(log);
+      await waitFor(() => expect(parksText()).toBe("zion"));
+      const aliceStore = log.at(-1)!.store as AccountStore;
+
+      act(() => auth.set(signedIn(BOB)));
+      await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2));
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+      expect(dispose.mock.contexts).toContain(aliceStore);
+      expect(localStorage.getItem(LAST_USER)).toBe(BOB.id);
+      dispose.mockRestore();
+    });
+
+    it("a hint that resolves to a guest clears that user's cache and resets the hint", () => {
+      localStorage.setItem(LAST_USER, ALICE.id);
+      localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      auth.set({ data: null, isPending: true });
+      renderProvider();
+      expect(screen.getByTestId("store").textContent).toBe("account");
+      act(() => auth.set({ data: null, isPending: false }));
+      expect(screen.getByTestId("store").textContent).toBe("guest");
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).toBeNull();
+      // Pending again (a later session check): the stale hint must not come back.
+      act(() => auth.set({ data: null, isPending: true }));
+      expect(screen.getByTestId("store").textContent).toBe("guest");
+    });
+
+    it("a hint that resolves to another user keeps the hinted user's cache but drops their store", async () => {
+      const dispose = vi.spyOn(AccountStore.prototype, "dispose");
+      localStorage.setItem(LAST_USER, ALICE.id);
+      localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));
+      auth.set({ data: null, isPending: true });
+      const log: Seen[] = [];
+      renderProvider(log);
+      const hinted = log.at(-1)!.store as AccountStore;
+      act(() => auth.set(signedIn(BOB)));
+      await waitFor(() => expect(api.load).toHaveBeenCalledTimes(1));
+      expect(dispose.mock.contexts).toContain(hinted);
+      expect(localStorage.getItem(AccountStore.cacheKey(ALICE.id))).not.toBeNull();
+      dispose.mockRestore();
+    });
+  });
+
+  it("the guest collection never shows stale parks for a frame after a merge and sign-out", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    api.merge.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+    auth.set(signedIn(ALICE));
+    const log: Seen[] = [];
+    renderProvider(log);
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull());
+    await userEvent.click(screen.getByText("sign out"));
+    const asGuest = log.filter((s) => s.status === "guest");
+    expect(asGuest.length).toBeGreaterThan(0);
+    for (const seen of asGuest) expect(seen.parks).toEqual([]);
+  });
+
+  it("a successful merge removes the guest key even when the claim couldn't be written", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data({ zion: { collectedAt: OLD } })));
+    const setItem = Storage.prototype.setItem;
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k, v) {
+      if (k.startsWith("parks-collector:pending-merge:")) throw new Error("QuotaExceededError");
+      return setItem.call(this, k, v);
+    });
+    api.merge.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+    auth.set(signedIn(ALICE));
+    renderProvider();
+    await waitFor(() => expect(api.merge).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull());
+    spy.mockRestore();
   });
 
   it("useAccount exposes the session user with image defaulting to null", () => {

@@ -117,7 +117,29 @@ describe("SignUpSheet", () => {
     renderHost();
     await collectAndFinish("zion");
     const dialog = await screen.findByRole("dialog", { name: "Zion National Park is in your collection" });
-    expect(dialog).toHaveTextContent("Right now it's only saved in this browser. Sign in to keep it, and see it on any device.");
+    expect(dialog).toHaveTextContent("Right now it’s only saved in this browser. Sign in to keep it, and see it on any device.");
+    expect(localStorage.getItem(SHEET_KEY)).toBe("1");
+  });
+
+  it("closes for good when the person stops being a guest, so it can't come back uncounted after sign-out", async () => {
+    const store = new LocalStorageStore(null);
+    const tree = () => (
+      <CollectionProvider store={store}>
+        <SignUpNudges>
+          <Collect slug="zion" />
+        </SignUpNudges>
+      </CollectionProvider>
+    );
+    const { rerender } = render(tree());
+    await collectAndFinish("zion");
+    await screen.findByRole("dialog", { name: "Zion National Park is in your collection" });
+    setAccount("signed-in");
+    rerender(tree());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    setAccount("guest");
+    rerender(tree());
+    await act(async () => {});
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(localStorage.getItem(SHEET_KEY)).toBe("1");
   });
 

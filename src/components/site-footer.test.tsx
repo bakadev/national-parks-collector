@@ -9,6 +9,8 @@ const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/components/share/share-dialog", () => ({
   ShareDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Share dialog" /> : null),
 }));
@@ -21,7 +23,7 @@ const set = (status: string, user: unknown = null) => {
 };
 
 beforeEach(() => {
-  for (const fn of [signOut, push, auth.signInWithGoogle]) fn.mockReset();
+  for (const fn of [signOut, push, auth.signInWithGoogle, toast.error]) fn.mockReset();
   signOut.mockResolvedValue(undefined);
   set("guest");
 });
@@ -60,6 +62,15 @@ describe("site footer", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/");
+  });
+
+  test("a failed sign-out shows a toast and stays on the page", async () => {
+    signOut.mockRejectedValueOnce(new Error("refused"));
+    set("signed-in", { id: "u1", name: "Ada", image: null, email: "a@example.com" });
+    render(<SiteFooter />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
+    expect(toast.error).toHaveBeenCalledWith("Couldn’t sign out. Try again.", expect.anything());
+    expect(push).not.toHaveBeenCalled();
   });
 
   test("while loading, the account column shows neither Sign in nor Account", () => {

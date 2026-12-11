@@ -18,7 +18,7 @@ import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
 
-export const SAVE_ERROR_MESSAGE = "Couldn't save that change. Check your connection and try again.";
+export const SAVE_ERROR_MESSAGE = "Couldn’t save that change. Check your connection and try again.";
 
 /** The id (only) of the last signed-in user, so their cached copy paints before the session loads. */
 export const LAST_USER_KEY = "parks-collector:last-user";
@@ -125,6 +125,8 @@ async function syncAccount(userId: string, store: AccountStore, onError: (e: unk
   try {
     store.replace(await accountApi.merge(parks));
     removeItem(pendingKey);
+    // Merged into the account: the guest copy must go even if the claim couldn't be written.
+    removeItem(STORAGE_KEY);
   } catch (error) {
     onError(error);
     if (!isUnauthorized(error)) await store.refresh().catch(onError);
@@ -143,20 +145,38 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   const status: AccountValue["status"] = userId ? "signed-in" : isPending ? "loading" : "guest";
 
   // Safe during SSR: storage falls back to memory, and the hint reads as absent.
-  const [guestStore] = useState(() => new LocalStorageStore());
+  const [guestStore, setGuestStore] = useState(() => new LocalStorageStore());
   const [hint, setHint] = useState(() => readItem(LAST_USER_KEY));
+  // The hint only bridges the first session check: once the session is known, it is dropped
+  // (during render, like the store), so a later check can never bring back a stale user.
+  if (hint !== null && (userId || !isPending)) setHint(null);
   const storeId = userId ?? (isPending && !session ? hint : null);
 
   // One AccountStore per user id, never reused for another id. Replaced during
   // render (not in an effect), so a frame with the wrong user's store is never committed.
   const [held, setHeld] = useState<Held>(() => hold(storeId));
   let current = held;
+  let guest = guestStore;
   if ((held?.id ?? null) !== storeId) {
     current = hold(storeId);
     setHeld(current);
+    // The guest collection is handed back fresh, so it never paints parks a merge
+    // (or another tab) removed while it was out of view.
+    if (!current) {
+      guest = new LocalStorageStore();
+      setGuestStore(guest);
+    }
   }
   // The store for a confirmed session only (not a hint).
   const accountStore = userId && current?.id === userId ? current.store : null;
+
+  // A store that is no longer shown is retired, whatever replaced it.
+  const shownStore = current?.store ?? null;
+  const lastStore = useRef<AccountStore | null>(null);
+  useEffect(() => {
+    if (lastStore.current && lastStore.current !== shownStore) lastStore.current.dispose();
+    lastStore.current = shownStore;
+  }, [shownStore]);
 
   const onSyncError = useCallback(
     (error: unknown) => {
@@ -166,9 +186,23 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     [refetch],
   );
 
+  // When a user leaves by any route (sign-out here or in another tab, an expired
+  // session, another account), their cached copy is cleared, so a shared device
+  // doesn't keep showing their parks. Pending merges stay for their next sign-in.
+  const confirmedId = useRef<string | null>(null);
   useEffect(() => {
-    if (userId) writeItem(LAST_USER_KEY, userId);
-    else if (!isPending) removeItem(LAST_USER_KEY);
+    const prev = confirmedId.current;
+    if (userId) {
+      if (prev && prev !== userId) AccountStore.clearCache(prev);
+      confirmedId.current = userId;
+      writeItem(LAST_USER_KEY, userId);
+    } else if (!isPending) {
+      // Signed out, or the last user's hint resolved to a guest: either way their session is gone.
+      const gone = prev ?? readItem(LAST_USER_KEY);
+      if (gone) AccountStore.clearCache(gone);
+      confirmedId.current = null;
+      removeItem(LAST_USER_KEY);
+    }
   }, [userId, isPending]);
 
   // Merge (or load) once per sign-in. The ref survives StrictMode's effect re-run.
@@ -191,22 +225,22 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     return () => window.removeEventListener("focus", onFocus);
   }, [accountStore, onSyncError]);
 
-  /** Forgets this user on the device: the hint, the store and the cached copy. */
+  /** Retires this user's store and cached copy at once, before the session hook catches up. */
   const forgetUser = useCallback(() => {
-    removeItem(LAST_USER_KEY);
-    setHint(null);
     accountStore?.dispose();
     if (userId) AccountStore.clearCache(userId);
+    removeItem(LAST_USER_KEY);
   }, [accountStore, userId]);
 
   const signOut = useCallback(async () => {
-    await authSignOut();
+    const { error } = await authSignOut();
+    if (error) throw new AuthError(error.message ?? "Couldn’t sign out", error.code);
     forgetUser();
   }, [forgetUser]);
 
   const deleteAccount = useCallback(async () => {
     const { error } = await deleteUser();
-    if (error) throw new AuthError(error.message ?? "Couldn't delete the account", error.code);
+    if (error) throw new AuthError(error.message ?? "Couldn’t delete the account", error.code);
     // Deleted for good: the claimed guest parks must not outlive the account either.
     forgetUser();
     if (userId) removeItem(pendingMergeKey(userId));
@@ -232,10 +266,9 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     [status, user, signOut, deleteAccount, refreshUser],
   );
 
-  // The guest store re-reads storage when it is shown again, so it is empty after a merge.
   return (
     <AccountContext.Provider value={value}>
-      <CollectionProvider store={current?.store ?? guestStore}>{children}</CollectionProvider>
+      <CollectionProvider store={current?.store ?? guest}>{children}</CollectionProvider>
     </AccountContext.Provider>
   );
 }

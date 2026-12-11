@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
+import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount, type AccountUser } from "@/components/session-collection-provider";
 import { liveSharePath, useCopyLink, useLiveShare } from "@/components/share/use-live-share";
 import { Button } from "@/components/ui/button";
@@ -241,18 +242,14 @@ function SharingCard() {
 }
 
 function GoogleCard({ user }: { user: AccountUser }) {
-  const router = useRouter();
-  const { signOut } = useAccount();
+  const signOut = useSignOut();
   return (
     <Card title="Signed in with Google">
       <p className="text-[15px] font-semibold break-all">{user.email}</p>
       <Button
         type="button"
         variant="outline"
-        onClick={async () => {
-          await signOut();
-          router.push("/");
-        }}
+        onClick={() => void signOut()}
         className={cn(buttonClass, "self-start")}
       >
         Sign out

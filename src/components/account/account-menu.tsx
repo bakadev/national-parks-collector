@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { LogOut, UserRound } from "lucide-react";
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SignInButton } from "@/components/account/sign-in-button";
+import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount } from "@/components/session-collection-provider";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +22,8 @@ const focusRing =
 const itemClass = "min-h-11 gap-2.5 rounded-lg px-2.5 text-sm font-medium md:min-h-9";
 
 function AccountMenu({ name, image }: { name: string; image: string | null }) {
-  const router = useRouter();
-  const { signOut } = useAccount();
+  const signOut = useSignOut();
+  const [broken, setBroken] = useState<string | null>(null);
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
     <DropdownMenu>
@@ -33,9 +34,15 @@ function AccountMenu({ name, image }: { name: string; image: string | null }) {
           focusRing,
         )}
       >
-        {image ? (
+        {image && broken !== image ? (
           // eslint-disable-next-line @next/next/no-img-element -- remote Google photo, tiny
-          <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+          <img
+            src={image}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setBroken(image)}
+            className="size-full object-cover"
+          />
         ) : (
           <span aria-hidden>{initial}</span>
         )}
@@ -53,10 +60,7 @@ function AccountMenu({ name, image }: { name: string; image: string | null }) {
         </DropdownMenuItem>
         <DropdownMenuItem
           className={itemClass}
-          onClick={async () => {
-            await signOut();
-            router.push("/");
-          }}
+          onClick={() => void signOut()}
         >
           <LogOut aria-hidden className="text-muted-foreground" />
           Sign out

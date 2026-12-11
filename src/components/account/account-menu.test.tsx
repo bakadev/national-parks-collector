@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -9,6 +9,8 @@ const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 import { AccountControl } from "@/components/account/account-menu";
 import { SignInButton } from "@/components/account/sign-in-button";
@@ -28,7 +30,9 @@ const set = (status: string, u: unknown = null) => {
 describe("account control in the header", () => {
   beforeEach(() => {
     push.mockReset();
-    signOut.mockClear();
+    signOut.mockReset();
+    signOut.mockResolvedValue(undefined);
+    toast.error.mockReset();
     auth.signInWithGoogle.mockReset();
   });
   afterEach(cleanup);
@@ -84,6 +88,25 @@ describe("account control in the header", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+  });
+
+  test("a failed sign-out shows a toast and stays on the page", async () => {
+    signOut.mockRejectedValueOnce(new Error("refused"));
+    set("signed-in", user());
+    render(<AccountControl />);
+    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t sign out. Try again.", expect.anything()));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  test("a photo that fails to load falls back to the initial", async () => {
+    set("signed-in", user({ image: "https://example.com/broken.png" }));
+    render(<AccountControl />);
+    const trigger = screen.getByRole("button", { name: "Account menu" });
+    fireEvent.error(trigger.querySelector("img")!);
+    expect(trigger.querySelector("img")).toBeNull();
+    expect(trigger).toHaveTextContent("A");
   });
 });
 

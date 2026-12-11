@@ -9,6 +9,8 @@ const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 import { AccountView } from "@/components/account/account-view";
 
@@ -35,7 +37,7 @@ const calls = (key: string) =>
   fetchMock.mock.calls.filter(([path, init]) => `${init?.method ?? "GET"} ${path}` === key);
 
 beforeEach(() => {
-  for (const fn of [signOut, deleteAccount, refreshUser, push, auth.signInWithGoogle, fetchMock]) fn.mockReset();
+  for (const fn of [signOut, deleteAccount, refreshUser, push, auth.signInWithGoogle, fetchMock, toast.error]) fn.mockReset();
   deleteAccount.mockResolvedValue(undefined);
   vi.stubGlobal("fetch", fetchMock);
   routes({ "GET /api/me/share": { json: { code: "abc123", enabled: true } } });
@@ -216,6 +218,15 @@ describe("Google card", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+  });
+
+  test("a failed sign-out shows a toast and stays on the page", async () => {
+    signOut.mockRejectedValueOnce(new Error("refused"));
+    set("signed-in", ada);
+    render(<AccountView />);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t sign out. Try again.", expect.anything()));
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

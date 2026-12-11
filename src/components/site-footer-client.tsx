@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
+import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount } from "@/components/session-collection-provider";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { footerLink } from "@/components/site-footer-styles";
@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 
 /** "Your account" links: an empty 44px slot while loading, Sign in for guests, Account and Sign out when signed in. */
 export function FooterAccountLinks() {
-  const { status, signOut } = useAccount();
-  const router = useRouter();
+  const { status } = useAccount();
+  const signOut = useSignOut();
   if (status === "loading") return <li aria-hidden className="min-h-11 md:min-h-8" />;
   if (status === "signed-in") {
     return (
@@ -25,10 +25,7 @@ export function FooterAccountLinks() {
         <li>
           <button
             type="button"
-            onClick={async () => {
-              await signOut();
-              router.push("/");
-            }}
+            onClick={() => void signOut()}
             className={cn(footerLink, "w-full text-left")}
           >
             Sign out
