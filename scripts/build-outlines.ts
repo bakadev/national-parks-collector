@@ -12,6 +12,12 @@ const TOLERANCE = 0.6;
 const TIMEOUT_MS = 90_000;
 const OUT = path.join(process.cwd(), "src/data/park-outlines.generated.json");
 
+/** Parks whose NPS boundary doesn't make a recognisable silhouette; the page draws no outline for them. */
+const EXCLUDED: Record<string, string> = {
+  "american-samoa": "npsa's units are so far apart that the islands draw as two distant specks",
+  "wrangell-st-elias": "the NPS boundary data for wrst covers only a fragment of the park",
+};
+
 type Pt = [number, number];
 type Geometry = { type: "Polygon"; coordinates: Pt[][] } | { type: "MultiPolygon"; coordinates: Pt[][][] };
 
@@ -43,6 +49,11 @@ async function main() {
   const out: Record<string, { d: string; w: number; h: number }> = {};
   const skipped: string[] = [];
   for (const park of PARKS) {
+    if (EXCLUDED[park.slug]) {
+      skipped.push(park.slug);
+      console.warn(`skip ${park.slug} (${park.npsParkCode}): excluded, ${EXCLUDED[park.slug]}`);
+      continue;
+    }
     const started = Date.now();
     try {
       const shape = outlineShape(await fetchPolygons(park.npsParkCode), BOX, TOLERANCE);
