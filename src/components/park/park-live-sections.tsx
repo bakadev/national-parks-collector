@@ -1,4 +1,5 @@
 import type { Park } from "@/data/parks";
+import { parkToday } from "@/lib/nps/hours";
 import type { NpsParkDetails, NpsVideo } from "@/lib/nps/types";
 import { cn } from "@/lib/utils";
 import { parkFullName } from "@/lib/parks";
@@ -51,7 +52,7 @@ type DetailsContent = {
 function detailsContent(details: NpsParkDetails, videos: NpsVideo[]): DetailsContent | null {
   const about = aboutContent(details);
   const when = paragraphs(details.weatherInfo);
-  const visit = visitContent(details, new Date().toISOString().slice(0, 10));
+  const visit = visitContent(details, parkToday());
   // Present but empty: say so, the same as when there are no details at all.
   if (!about && when.length === 0 && !visit) return null;
   return { about, videos, when, visit };

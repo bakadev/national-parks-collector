@@ -39,6 +39,23 @@ function parseDate(s: string): Date | null {
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? d : null;
 }
 
+const HONOLULU_DATE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Pacific/Honolulu",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Today as YYYY-MM-DD in Honolulu, the latest US time zone with parks apart from American Samoa
+ * (ruling R8), so an hours exception never drops off before its last day is over in any park's zone.
+ */
+export function parkToday(now: Date = new Date()): string {
+  const parts = HONOLULU_DATE.formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 /** Exceptions with endDate >= today (YYYY-MM-DD compare), sorted by startDate, max 3; unparseable dates dropped. */
 export function upcomingExceptions(list: NpsHoursException[], today: string): NpsHoursException[] {
   return list

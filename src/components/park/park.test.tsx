@@ -341,6 +341,24 @@ describe("park live sections", () => {
     expect(within(visit).queryByText(/Old closure/)).not.toBeInTheDocument();
   });
 
+  it("keeps an exception through its last day in Hawaii (R8), even once that day is over on the mainland", async () => {
+    // 05:00 UTC on Dec 14: Dec 13 in Honolulu, Dec 14 in the eastern parks.
+    vi.setSystemTime(new Date("2026-12-14T05:00:00Z"));
+    details.mockResolvedValue({
+      ...SPARSE_DETAILS,
+      operatingHours: [
+        {
+          name: "American Samoa",
+          description: "",
+          standardHours: ALL_DAY,
+          exceptions: [{ name: "Storm closure", startDate: "2026-12-10", endDate: "2026-12-13", hours: CLOSED }],
+        },
+      ],
+    });
+    await renderLive("american-samoa");
+    expect(screen.getByText(/^Storm closure · Dec 10/)).toBeInTheDocument();
+  });
+
   it("falls back to the description when the week can't be summarized, and leaves out an empty set", async () => {
     details.mockResolvedValue({
       ...SPARSE_DETAILS,

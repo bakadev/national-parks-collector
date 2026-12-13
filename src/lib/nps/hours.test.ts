@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateRange, summarizeWeek, upcomingExceptions } from "./hours";
+import { formatDateRange, parkToday, summarizeWeek, upcomingExceptions } from "./hours";
 import type { NpsHoursException, NpsWeekHours } from "./types";
 
 const week = (o: Partial<NpsWeekHours> = {}, base = "Closed"): NpsWeekHours => ({
@@ -83,5 +83,14 @@ describe("formatDateRange", () => {
   });
   it("keeps both years across years", () => {
     expect(formatDateRange("2026-12-20", "2027-01-03")).toBe("Dec 20, 2026 – Jan 3, 2027");
+  });
+});
+
+describe("parkToday", () => {
+  it("is the date in Honolulu, the latest US time zone with parks apart from American Samoa", () => {
+    // 05:00 UTC on Dec 14 is still Dec 13 in Hawaii (UTC-10), though Dec 14 everywhere on the mainland.
+    expect(parkToday(new Date("2026-12-14T05:00:00Z"))).toBe("2026-12-13");
+    expect(parkToday(new Date("2026-12-14T10:00:00Z"))).toBe("2026-12-14");
+    expect(parkToday(new Date("2026-01-01T09:59:59Z"))).toBe("2025-12-31");
   });
 });

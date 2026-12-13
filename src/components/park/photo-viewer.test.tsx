@@ -99,6 +99,27 @@ describe("photo viewer", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("shows one photo at a time", () => {
+    renderAbout();
+    fireEvent.click(screen.getByRole("button", { name: "Open photo: Photo 2" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelectorAll("img")).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next photo" }));
+    expect(dialog.querySelectorAll("img")).toHaveLength(1);
+    expect(within(dialog).getByRole("img", { name: "Alt 3" })).toBeInTheDocument();
+  });
+
+  it("returns focus to the thumbnail that opened it", async () => {
+    renderAbout();
+    const thumb = screen.getByRole("button", { name: "Open photo: Photo 3" });
+    thumb.focus();
+    fireEvent.click(thumb);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Next photo" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close photos" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(thumb));
+  });
+
   it("closes with Escape", async () => {
     renderAbout();
     fireEvent.click(screen.getByRole("button", { name: "Open photo: Photo 2" }));
