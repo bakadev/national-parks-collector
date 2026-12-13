@@ -45,3 +45,15 @@ export type NpsAlert = {
   category: string;
   url: string;
 };
+
+export type NpsVideo = {
+  id: string;
+  title: string;
+  description: string;
+  credit: string;
+  durationMs: number;
+  src: string;
+  poster: string | null;
+  captionsVtt: string | null;
+  permalink: string;
+};

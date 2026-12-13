@@ -1,6 +1,7 @@
 import "server-only";
 import { cleanNpsText } from "@/lib/nps/text";
-import type { NpsAlert, NpsContacts, NpsHours, NpsParkDetails, NpsWeekHours } from "@/lib/nps/types";
+import { isNpsLink, isNpsUrl } from "@/lib/nps/urls";
+import type { NpsAlert, NpsContacts, NpsHours, NpsParkDetails, NpsVideo, NpsWeekHours } from "@/lib/nps/types";
 
 const BASE_URL = "https://developer.nps.gov/api/v1";
 /** NPS can be slow (a 200 after 35s has been measured), so give it room. Keep next.config.ts staticPageGenerationTimeout (240s) well above this. Nobody waits on this at request time. */
@@ -192,4 +193,46 @@ export async function getParkAlerts(
     ALERTS_REVALIDATE_S,
   );
   return data ? rows(data).map(mapAlert) : null;
+}
+
+const MAX_VIDEOS = 4;
+
+function mapVideo(raw: Obj): NpsVideo | null {
+  const mp4s = rows(raw.versions).filter((v) => str(v.fileType) === "video/mp4" && isNpsUrl(str(v.url)));
+  const height = (v: Obj) => (typeof v.heightPixels === "number" ? v.heightPixels : 0);
+  const best = mp4s.find((v) => height(v) === 720) ?? mp4s.reduce<Obj | undefined>((a, v) => (!a || height(v) > height(a) ? v : a), undefined);
+  if (!best) return null;
+
+  const splash = isObj(raw.splashImage) ? str(raw.splashImage.url) : "";
+  const caption = rows(raw.captionFiles).find(
+    (c) => str(c.fileType) === "text/vtt" && /^en/i.test(str(c.language)) && isNpsUrl(str(c.url)),
+  );
+  const permalink = str(raw.permalinkUrl);
+  return {
+    id: str(raw.id),
+    title: text(raw.title),
+    description: text(raw.description),
+    credit: text(raw.credit),
+    durationMs: typeof raw.durationMs === "number" ? raw.durationMs : 0,
+    src: str(best.url),
+    poster: isNpsUrl(splash) ? splash : null,
+    captionsVtt: caption ? str(caption.url) : null,
+    permalink: isNpsLink(permalink) ? permalink : "",
+  };
+}
+
+/** Up to 4 playable videos for an NPS park code. Null if unavailable. */
+export async function getParkVideos(code: string, opts: Options = {}): Promise<NpsVideo[] | null> {
+  const data = await npsData(
+    "multimedia/videos",
+    code,
+    `parkCode=${parkCodeParam(code)}&limit=12`,
+    opts,
+    PARK_REVALIDATE_S,
+  );
+  if (!data) return null;
+  return rows(data)
+    .map(mapVideo)
+    .filter((v): v is NpsVideo => v !== null)
+    .slice(0, MAX_VIDEOS);
 }

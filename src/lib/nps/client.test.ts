@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NPS_TIMEOUT_MS, getParkAlerts, getParkDetails } from "@/lib/nps/client";
+import { NPS_TIMEOUT_MS, getParkAlerts, getParkDetails, getParkVideos } from "@/lib/nps/client";
 
 vi.mock("server-only", () => ({}));
 
@@ -294,6 +294,91 @@ describe("getParkAlerts", () => {
     expect(
       await getParkAlerts("seki", { apiKey: "test-key", fetchImpl }),
     ).toBeNull();
+  });
+});
+
+function video(n: number, over: Record<string, unknown> = {}) {
+  return {
+    id: `v${n}`,
+    permalinkUrl: `https://www.nps.gov/media/video/view.htm?id=v${n}`,
+    title: `Video ${n}`,
+    description: "A film.",
+    credit: "NPS",
+    durationMs: 538000,
+    splashImage: { url: "https://www.nps.gov/img/poster.jpg" },
+    captionFiles: [{ language: "english", fileType: "text/vtt", url: "https://www.nps.gov/cc/x.vtt" }],
+    versions: [
+      { fileType: "video/mp4", heightPixels: 1080, url: `https://www.nps.gov/v/${n}_1920x1080.mp4` },
+      { fileType: "video/mp4", heightPixels: 720, url: `https://www.nps.gov/v/${n}_1280x720.mp4` },
+    ],
+    ...over,
+  };
+}
+
+describe("getParkVideos", () => {
+  const opts = (data: unknown[]) => ({ apiKey: "k", fetchImpl: fakeFetch(jsonResponse({ data })) });
+
+  it("picks the 720p mp4 and keeps 4", async () => {
+    const o = opts([1, 2, 3, 4, 5, 6].map((n) => video(n)));
+    const r = await getParkVideos("yose", o);
+    expect(r).toHaveLength(4);
+    expect(r?.[0].src).toBe("https://www.nps.gov/v/1_1280x720.mp4");
+    expect(r?.[0]).toMatchObject({
+      id: "v1", title: "Video 1", durationMs: 538000,
+      poster: "https://www.nps.gov/img/poster.jpg",
+      captionsVtt: "https://www.nps.gov/cc/x.vtt",
+      permalink: "https://www.nps.gov/media/video/view.htm?id=v1",
+    });
+    const [url, init] = o.fetchImpl.mock.calls[0] as unknown as [string, RequestInit & { next?: { revalidate?: number } }];
+    expect(url).toContain("/multimedia/videos?parkCode=yose&limit=12");
+    expect(init.next?.revalidate).toBe(86400);
+  });
+
+  it("falls back to the largest mp4 when there is no 720p", async () => {
+    const v = video(1, {
+      versions: [
+        { fileType: "video/mp4", heightPixels: 360, url: "https://www.nps.gov/v/s.mp4" },
+        { fileType: "video/mp4", heightPixels: 1080, url: "https://www.nps.gov/v/l.mp4" },
+        { fileType: "video/webm", heightPixels: 2160, url: "https://www.nps.gov/v/x.webm" },
+      ],
+    });
+    expect((await getParkVideos("yose", opts([v])))?.[0].src).toBe("https://www.nps.gov/v/l.mp4");
+  });
+
+  it("drops videos without a usable nps mp4", async () => {
+    const bad = (url: string) => video(9, { versions: [{ fileType: "video/mp4", heightPixels: 720, url }] });
+    const r = await getParkVideos("yose", opts([
+      bad("https://evil.example.com/a.mp4"),
+      bad("https://www.nps.govhttps://www.nps.gov/v/a.mp4"),
+      video(1, { versions: [] }),
+      video(2, { versions: [{ fileType: "video/webm", heightPixels: 720, url: "https://www.nps.gov/v/a.webm" }] }),
+      video(3),
+    ]));
+    expect(r?.map((v) => v.id)).toEqual(["v3"]);
+  });
+
+  it("poster and captions only from nps hosts", async () => {
+    const r = await getParkVideos("yose", opts([
+      video(1, {
+        splashImage: { url: "https://evil.example.com/p.jpg" },
+        captionFiles: [
+          { language: "spanish", fileType: "text/vtt", url: "https://www.nps.gov/cc/es.vtt" },
+          { language: "english", fileType: "text/vtt", url: "https://evil.example.com/en.vtt" },
+          { language: "english", fileType: "text/plain", url: "https://www.nps.gov/cc/en.txt" },
+        ],
+        permalinkUrl: "http://evil.example.com/x",
+      }),
+      video(2, { splashImage: { url: "" }, captionFiles: [] }),
+    ]));
+    expect(r?.[0]).toMatchObject({ poster: null, captionsVtt: null, permalink: "" });
+    expect(r?.[1]).toMatchObject({ poster: null, captionsVtt: null });
+  });
+
+  it("returns null without a key / on 500", async () => {
+    const f = fakeFetch(jsonResponse({ data: [video(1)] }));
+    expect(await getParkVideos("yose", { apiKey: "", fetchImpl: f })).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+    expect(await getParkVideos("yose", { apiKey: "k", fetchImpl: fakeFetch(jsonResponse({}, 500)) })).toBeNull();
   });
 });
 
