@@ -124,7 +124,4 @@ Failure handling:
   - It shows the large image, a "2 / 12" counter, Close, ‹ › buttons, arrow-key and Esc support, and the caption and credit below the image.
   - The page still shows 3 photos, but the viewer browses every park image NPS returns that passes `isNpsUrl`. No extra request is made.
   - Mobbin: Airbnb and KAYAK photo viewers.
-- **Smoother outlines (owner, 2026-12-13).** The blocky edges are real: many park boundaries follow the square-mile survey grid.
-  - At build time, smooth each simplified ring with 2 passes of Chaikin corner-cutting. That's the middle row of the comparison the owner saw.
-  - The overall shape is kept. Corners round off by about a quarter of an edge, and tiny specks may shrink.
-  - No runtime cost; no new dependency.
+- **Outlines stay as built (owner, 2026-12-13).** Smoothing was tried and dropped; the blocky edges are the real survey-grid boundaries.
