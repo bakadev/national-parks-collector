@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "gen:map": "tsx scripts/build-map.ts",
+    "gen:outlines": "tsx scripts/build-outlines.ts",
     "import:art": "tsx scripts/import-art.ts",
     "predev": "tsx scripts/build-art-index.ts",
     "prebuild": "tsx scripts/build-art-index.ts",
