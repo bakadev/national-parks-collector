@@ -285,3 +285,43 @@
 - [ ] **Step 3:** Implement and update the docs.
 - [ ] **Step 4:** Run `npm test`, lint, typecheck, `NPS_API_KEY= npm run build` and `npm run test:e2e`. Expect everything green. Check in the browser at 390px that the bar sticks, scrolls sideways and clears the Collect bar, and that tapping "Plan your visit" lands the heading visible below the bar.
 - [ ] **Step 5:** Commit `feat(park): sticky jump bar`.
+
+### Task 8: Collapsed alerts and photo viewer (owner addendum)
+
+**Files:**
+- Create:
+  - `src/components/park/park-alerts.tsx` (client), or a sections file if Task 5 split them;
+  - `src/components/park/photo-viewer.tsx` (client);
+  - tests next to each.
+- Modify: the About section and the alerts call in `park-live-sections.tsx`.
+
+**Interfaces:**
+- `export function ParkAlerts({ alerts }: { alerts: NpsAlert[] })`. It renders nothing when the list is empty.
+  - The heading is "Current alerts ({n})" with `id="park-alerts"`.
+  - It is an accordion with `multiple`, every item closed by default. Items are ordered with closures and danger (`WARNING_CATEGORIES`) first, otherwise in the original order.
+  - Each trigger is a button holding the icon and title. The panel holds the description and the "More info ↗" link, which shows only when `isNpsLink` passes.
+- `export function PhotoViewer({ images, startIndex, open, onOpenChange, parkName })` over `{ url, altText, title, credit, caption }[]`.
+  - It is a Base UI Dialog styled as a full-screen dark viewer.
+  - It shows the counter "{i+1} / {n}", a Close button (`aria-label="Close photos"`), and prev and next buttons (`aria-label="Previous photo"` / `"Next photo"`) that wrap around.
+  - Left and right arrow keys move between photos; Esc closes.
+  - The caption and credit sit below the image, which is drawn with `next/image` and `sizes="100vw"`.
+- About: each of the 3 thumbnails becomes a button (`aria-label="Open photo: {title or alt}"`) that opens the viewer at its index. The viewer receives every image that passes `isNpsUrl`, not only the 3 shown.
+
+- [ ] **Step 1: Write failing tests:**
+  - Alerts:
+    - with 3 alerts where the third is "Park Closure", the closure's row comes first;
+    - no description text is visible until its trigger is clicked;
+    - clicking shows the description and the "More info ↗" link;
+    - two rows can be open at once;
+    - the heading reads "Current alerts (3)";
+    - an empty list renders nothing.
+  - Viewer:
+    - clicking the 2nd thumbnail opens a dialog showing "2 / 5" and that photo's caption;
+    - Next on the last photo wraps to "1 / 5";
+    - ArrowLeft moves back one;
+    - Close and Esc close the dialog;
+    - images failing `isNpsUrl` are excluded from the count.
+- [ ] **Step 2:** Run the tests. Expect FAIL.
+- [ ] **Step 3:** Implement, following the existing alert styling (amber for warnings) and the shadcn/Base UI components already in `src/components/ui`.
+- [ ] **Step 4:** Run the full gate. Check `/parks/zion` (6 alerts) and `/parks/yosemite` (photos) in the browser at 1280px and 390px, in light and dark mode.
+- [ ] **Step 5:** Commit `feat(park): collapsed alerts and a photo viewer`.

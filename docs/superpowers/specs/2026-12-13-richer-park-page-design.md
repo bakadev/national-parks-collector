@@ -111,3 +111,16 @@ Failure handling:
 - How many videos the request fetches before filtering. At least enough that 4 usable ones usually remain.
 - Jump-bar active-section detection, for example IntersectionObserver, and the scroll offset under the sticky bar.
 - Test approach. It follows the project's rules: test-first, a fixture-based NPS client test for each new field, and an e2e check that the jump bar links only to sections that exist.
+
+## Addendum (owner, 2026-12-13): collapsed alerts and a photo viewer
+
+- **Alerts collapse.** The heading reads "Current alerts (N)".
+  - Each alert is a one-line row: icon, title and chevron.
+  - Closure and danger alerts come first and keep their amber tint.
+  - All rows start collapsed. Each opens on its own to show the description and "More info ↗".
+  - Built on the project's Base UI accordion, so keyboard and screen readers work.
+  - Mobbin: Square rules list, Savee FAQ.
+- **Photo viewer.** Clicking a photo opens a dark full-screen viewer.
+  - It shows the large image, a "2 / 12" counter, Close, ‹ › buttons, arrow-key and Esc support, and the caption and credit below the image.
+  - The page still shows 3 photos, but the viewer browses every park image NPS returns that passes `isNpsUrl`. No extra request is made.
+  - Mobbin: Airbnb and KAYAK photo viewers.
