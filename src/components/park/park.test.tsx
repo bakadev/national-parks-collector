@@ -360,12 +360,31 @@ describe("park live sections", () => {
   it("shows passes under the entrance fee only when there are passes", async () => {
     details.mockResolvedValue(YOSEMITE_DETAILS);
     const { unmount } = await renderLive("yosemite");
-    expect(screen.getByText("$35.00 · Private Vehicle")).toBeInTheDocument();
-    expect(screen.getByText("Annual pass $70 · Yosemite Annual Pass")).toBeInTheDocument();
+    // One money format: whole dollars drop the cents. The pass's NPS title already says what it is (R5).
+    expect(screen.getByText("$35 · Private Vehicle")).toBeInTheDocument();
+    expect(screen.getByText("Yosemite Annual Pass · $70")).toBeInTheDocument();
     unmount();
     details.mockResolvedValue(SPARSE_DETAILS);
     await renderLive("american-samoa");
-    expect(screen.queryByText(/Annual pass/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Annual/)).not.toBeInTheDocument();
+  });
+
+  it("names an untitled pass, and keeps cents and non-numeric costs as given", async () => {
+    details.mockResolvedValue({
+      ...YOSEMITE_DETAILS,
+      entranceFees: [{ cost: "12.50", title: "Per Person", description: "" }],
+      entrancePasses: [
+        { cost: "80.00", title: "", description: "" },
+        { cost: "Varies", title: "Interagency Pass", description: "" },
+        { cost: "", title: "Senior Pass", description: "" },
+      ],
+    });
+    await renderLive("yosemite");
+    const visit = screen.getByRole("complementary", { name: "Plan your visit" });
+    expect(within(visit).getByText("$12.50 · Per Person")).toBeInTheDocument();
+    expect(within(visit).getByText("Annual pass · $80")).toBeInTheDocument();
+    expect(within(visit).getByText("Interagency Pass · Varies")).toBeInTheDocument();
+    expect(within(visit).getByText("Senior Pass")).toBeInTheDocument();
   });
 
   it("links the Voice phone, the email and the physical address", async () => {

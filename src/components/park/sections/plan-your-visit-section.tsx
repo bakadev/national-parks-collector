@@ -38,11 +38,12 @@ function dollars(cost: string): string {
   return Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
 }
 
+/** "{title} · $70" (NPS titles already say what the pass is); "Annual pass · $70" when untitled. */
 function passLine(pass: NpsPass): string | null {
   const cost = dollars(pass.cost);
   const title = pass.title.trim();
   if (!cost && !title) return null;
-  return [`Annual pass${cost ? ` ${cost}` : ""}`, title].filter(Boolean).join(" · ");
+  return [title || "Annual pass", cost].filter(Boolean).join(" · ");
 }
 
 /** US 10-digit numbers as "(209) 372-0200", whatever NPS's format ("209/372-0200", "9064820984"); others as given. */
@@ -92,7 +93,7 @@ export function visitContent(details: NpsParkDetails, today: string): VisitConte
   const fee = details.entranceFees.find((f) => f.cost.trim() || f.title.trim());
   const content: VisitContent = {
     hours: hoursSets(details, today),
-    fee: fee ? [fee.cost.trim() && `$${fee.cost.trim()}`, fee.title.trim()].filter(Boolean).join(" · ") : null,
+    fee: fee ? [dollars(fee.cost), fee.title.trim()].filter(Boolean).join(" · ") : null,
     passes: details.entrancePasses.map(passLine).filter((p): p is string => p !== null),
     activities: details.activities.slice(0, MAX_ACTIVITIES),
     contacts: contactRows(details),
