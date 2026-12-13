@@ -4,9 +4,10 @@ import { cn } from "@/lib/utils";
 import { parkFullName } from "@/lib/parks";
 import { loadParkAlerts, loadParkDetails, loadParkVideos } from "./nps-loaders";
 import { isNpsLink, photosHref } from "./park-links";
+import { ParkJumpBar, type JumpSection } from "./park-jump-bar";
 import { ParkVideos } from "./park-videos";
-import { AboutSection, aboutContent } from "./sections/about-section";
-import { PlanYourVisitSection, visitContent } from "./sections/plan-your-visit-section";
+import { AboutSection, aboutContent, type AboutContent } from "./sections/about-section";
+import { PlanYourVisitSection, visitContent, type VisitContent } from "./sections/plan-your-visit-section";
 import { h2Class, linkClass, paragraphs } from "./sections/shared";
 import { WhenToGoSection } from "./sections/when-to-go-section";
 
@@ -14,8 +15,9 @@ const UNAVAILABLE = "Live park info is unavailable right now. Your collection is
 const WARNING_CATEGORIES = new Set(["Park Closure", "Danger"]);
 
 /**
- * Live NPS info: alerts, About + photos, Videos, then When to go beside Plan your visit. Details,
- * alerts and videos fail independently; without details a quiet note stands in for the rest.
+ * Live NPS info: the jump bar, alerts, About + photos, Videos, then When to go beside Plan your visit.
+ * Details, alerts and videos fail independently; without details a quiet note stands in for the rest,
+ * and there is no jump bar.
  */
 export async function ParkLiveSections({ park }: { park: Park }) {
   const [details, alerts, videos] = await Promise.all([
@@ -24,12 +26,42 @@ export async function ParkLiveSections({ park }: { park: Park }) {
     loadParkVideos(park.npsParkCode),
   ]);
 
+  const content = details ? detailsContent(details, videos ?? []) : null;
+
   return (
     <div className="flex flex-col gap-[22px] md:gap-8">
+      {content && <ParkJumpBar sections={jumpSections(content)} />}
       {alerts && alerts.length > 0 && <Alerts alerts={alerts} />}
-      {details ? <Details details={details} park={park} videos={videos ?? []} /> : <Unavailable />}
+      {content ? <Details content={content} park={park} /> : <Unavailable />}
     </div>
   );
+}
+
+type DetailsContent = {
+  about: AboutContent | null;
+  videos: NpsVideo[];
+  when: string[];
+  visit: VisitContent | null;
+};
+
+/** What each section would show, or null when none has anything (the unavailable note stands in). */
+function detailsContent(details: NpsParkDetails, videos: NpsVideo[]): DetailsContent | null {
+  const about = aboutContent(details);
+  const when = paragraphs(details.weatherInfo);
+  const visit = visitContent(details, new Date().toISOString().slice(0, 10));
+  // Present but empty: say so, the same as when there are no details at all.
+  if (!about && when.length === 0 && !visit) return null;
+  return { about, videos, when, visit };
+}
+
+/** The jump bar's links: exactly the sections Details renders, in page order. */
+function jumpSections({ about, videos, when, visit }: DetailsContent): JumpSection[] {
+  return [
+    about && { id: "park-about", label: "About" },
+    videos.length > 0 && { id: "park-videos", label: "Videos" },
+    when.length > 0 && { id: "park-when", label: "When to go" },
+    visit && { id: "park-visit", label: "Plan your visit" },
+  ].filter((s): s is JumpSection => Boolean(s));
 }
 
 function Unavailable() {
@@ -116,14 +148,8 @@ function AlertItem({ alert }: { alert: NpsAlert }) {
   );
 }
 
-function Details({ details, park, videos }: { details: NpsParkDetails; park: Park; videos: NpsVideo[] }) {
-  const about = aboutContent(details);
-  const when = paragraphs(details.weatherInfo);
-  const visit = visitContent(details, new Date().toISOString().slice(0, 10));
-
-  // Present but empty: say so, the same as when there are no details at all.
-  if (!about && when.length === 0 && !visit) return <Unavailable />;
-
+function Details({ content, park }: { content: DetailsContent; park: Park }) {
+  const { about, videos, when, visit } = content;
   return (
     <>
       {about && <AboutSection content={about} parkName={parkFullName(park)} moreHref={photosHref(park)} />}

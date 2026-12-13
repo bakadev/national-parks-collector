@@ -427,5 +427,37 @@ describe("park live sections", () => {
     await renderLive("yosemite");
     expect(screen.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "On this page" })).not.toBeInTheDocument();
+  });
+
+  it("puts a jump bar first that links to every section, in page order", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    videos.mockResolvedValue([VIDEO]);
+    const { container } = await renderLive("yosemite");
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    expect(container.firstElementChild?.firstElementChild).toBe(nav);
+    expect(within(nav).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["About", "#park-about"],
+      ["Videos", "#park-videos"],
+      ["When to go", "#park-when"],
+      ["Plan your visit", "#park-visit"],
+    ]);
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(document.getElementById(link.getAttribute("href")!.slice(1))).toBeInTheDocument();
+    }
+  });
+
+  it("leaves Videos and When to go out of the jump bar when those sections aren't there", async () => {
+    details.mockResolvedValue(SPARSE_DETAILS);
+    await renderLive("american-samoa");
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["About", "Plan your visit"]);
+  });
+
+  it("shows no jump bar when only one section renders", async () => {
+    details.mockResolvedValue({ ...SPARSE_DETAILS, description: "", images: [] });
+    await renderLive("american-samoa");
+    expect(screen.getByRole("heading", { name: "Plan your visit" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "On this page" })).not.toBeInTheDocument();
   });
 });

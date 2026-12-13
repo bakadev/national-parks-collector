@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ShareDialog } from "@/components/share/share-dialog";
-import { NAV_ITEMS, isCurrent } from "@/components/nav-items";
+import { NAV_ITEMS, isCurrent, navLinkClass } from "@/components/nav-items";
 import { AccountControl } from "@/components/account/account-menu";
 import { cn } from "@/lib/utils";
 
@@ -104,14 +104,7 @@ export function AppHeader() {
                   key={href}
                   href={href}
                   aria-current={current ? "page" : undefined}
-                  className={cn(
-                    "relative flex h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors",
-                    "after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 after:rounded-full after:transition-colors",
-                    focusRing,
-                    current
-                      ? "text-foreground after:bg-primary"
-                      : "text-muted-foreground after:bg-transparent hover:text-foreground",
-                  )}
+                  className={navLinkClass(current)}
                 >
                   {label}
                 </Link>

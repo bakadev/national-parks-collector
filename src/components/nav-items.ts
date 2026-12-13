@@ -11,3 +11,16 @@ export function isCurrent(href: NavItem["href"], pathname: string | null): boole
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const focusRing =
+  "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+/** Plain text link with a quiet 2px primary underline when current: the header nav and the park jump bar. */
+export function navLinkClass(current: boolean): string {
+  return [
+    "relative flex h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors",
+    "after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 after:rounded-full after:transition-colors",
+    focusRing,
+    current ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground",
+  ].join(" ");
+}

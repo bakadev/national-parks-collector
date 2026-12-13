@@ -13,6 +13,7 @@ A personal site for collecting the 63 U.S. National Parks: an illustrated map, p
 - `npm run build`, then `npm start` (`PORT` and `HOSTNAME` from the environment)
 - `npm run test:e2e`: builds and serves the standalone app on `E2E_PORT` (default 3217) against `E2E_DATABASE_URL` (default the `parks_e2e` database), signing in through a test-only route, never Google. One-time: `npx playwright install chromium webkit`
 - Docker dev: `NPC_PORT=3100 docker compose up --build`
+- `npm run gen:outlines`: rebuilds the park outlines in `src/data/park-outlines.generated.json` from the NPS API (needs `NPS_API_KEY` locally; commit the output)
 - `NPS_DEBUG=1` logs one line per NPS call (no key, no URL)
 
 ## Environment
