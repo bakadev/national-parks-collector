@@ -9,6 +9,7 @@ import { parkFullName } from "@/lib/parks";
 import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
 import { NpsLink } from "./nps-link";
+import { ParkOutline } from "./park-outline";
 import { mapsHref, npsHref } from "./park-links";
 
 /** One-word region names for the phone stat row, where the full labels don't fit a third of 390px. */
@@ -35,6 +36,7 @@ type ParkHeaderProps = {
 /**
  * The park's patch and manifest facts. Desktop: the board's header card with the Collect toggle
  * and links. Phones: the centred patch header and the 3-stat row (Collect lives in the sticky bar).
+ * Both draw the park's outline when there is one.
  */
 export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
   const { isCollected } = useCollectAction();
@@ -82,6 +84,8 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
             </a>
           </div>
         </div>
+        {/* Desktop: the boundary silhouette sits beside the facts, a secondary illustration to the patch. */}
+        <ParkOutline slug={park.slug} className="h-24 w-32 self-center max-md:hidden" />
       </section>
 
       <dl className="grid grid-cols-3 rounded-2xl border border-border bg-(--park-surface) px-1.5 py-3.5 md:hidden">
@@ -89,6 +93,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
         <Stat value={acres} label="acres" divided />
         <Stat value={REGION_SHORT[park.region]} label="Region" />
       </dl>
+      <ParkOutline slug={park.slug} className="mx-auto h-[72px] w-28 md:hidden" />
     </>
   );
 }

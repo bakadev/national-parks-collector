@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ParkNotFound from "@/app/parks/[slug]/not-found";
 import ParkPage, { generateMetadata, generateStaticParams } from "@/app/parks/[slug]/page";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { ParkHeader } from "@/components/park/park-header";
 import { ParkLiveSections } from "@/components/park/park-live-sections";
 import { getPark } from "@/lib/parks";
 import { CollectionProvider } from "@/lib/collection/context";
@@ -12,6 +13,9 @@ import { getParkAlerts, getParkDetails } from "@/lib/nps/client";
 import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/data/park-outlines.generated.json", () => ({
+  default: { yosemite: { d: "M0 0L120 0L120 80Z", w: 120, h: 80 } },
+}));
 vi.mock("@/lib/nps/client", () => ({ getParkDetails: vi.fn(), getParkAlerts: vi.fn() }));
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -207,5 +211,16 @@ describe("park page", () => {
     render(<ParkNotFound />);
     expect(screen.getByRole("heading", { name: "Park not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to the map" })).toHaveAttribute("href", "/");
+  });
+
+  it("draws the park's outline in the header when there is one, and nothing otherwise", () => {
+    const { unmount } = renderWithProviders(<ParkHeader park={getPark("yosemite")!} />);
+    const outlines = screen.getAllByRole("img", { name: "Outline of Yosemite National Park" });
+    expect(outlines.length).toBeGreaterThan(0);
+    expect(outlines[0].querySelector("path")).toHaveAttribute("d", "M0 0L120 0L120 80Z");
+    unmount();
+
+    renderWithProviders(<ParkHeader park={getPark("zion")!} />);
+    expect(screen.queryByRole("img", { name: /^Outline of/ })).not.toBeInTheDocument();
   });
 });
