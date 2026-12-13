@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ParkNotFound from "@/app/parks/[slug]/not-found";
@@ -193,7 +193,7 @@ describe("park page", () => {
     alerts.mockResolvedValue([]);
     await renderLive("zion");
 
-    expect(screen.queryByRole("heading", { name: "Current alerts" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Current alerts/ })).not.toBeInTheDocument();
     expect(screen.getByText(ZION_DETAILS.description)).toBeInTheDocument();
     expect(screen.getByText("Hiking")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Canyon walls at sunset" })).toBeInTheDocument();
@@ -205,8 +205,8 @@ describe("park page", () => {
     alerts.mockResolvedValue([CLOSURE]);
     await renderLive("zion");
 
-    const section = screen.getByRole("region", { name: "Current alerts" });
-    expect(within(section).getByText("Kolob Canyons Road closed")).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Current alerts (1)" });
+    fireEvent.click(within(section).getByRole("button", { name: /Kolob Canyons Road closed/ }));
     const more = within(section).getByRole("link", { name: /More info/ });
     expect(more).toHaveAttribute("href", CLOSURE.url);
     expect(more).toHaveAttribute("target", "_blank");
@@ -218,12 +218,14 @@ describe("park page", () => {
     for (const url of ["javascript:alert(1)", "http://www.nps.gov/zion/", "https://example.com/zion", "https://www.nps.gov.evil.test/"]) {
       alerts.mockResolvedValue([{ ...CLOSURE, url }]);
       const { unmount } = await renderLive("zion");
-      expect(screen.getByText("Kolob Canyons Road closed")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Kolob Canyons Road closed/ }));
+      expect(screen.getByText(CLOSURE.description)).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /More info/ })).not.toBeInTheDocument();
       unmount();
     }
     alerts.mockResolvedValue([{ ...CLOSURE, url: "https://home.nps.gov/zion/alert" }]);
     await renderLive("zion");
+    fireEvent.click(screen.getByRole("button", { name: /Kolob Canyons Road closed/ }));
     expect(screen.getByRole("link", { name: /More info/ })).toHaveAttribute("href", "https://home.nps.gov/zion/alert");
   });
 
@@ -251,7 +253,7 @@ describe("park page", () => {
     alerts.mockResolvedValue([CLOSURE]);
     await renderLive("zion");
 
-    expect(screen.getByRole("heading", { name: "Current alerts" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Current alerts (1)" })).toBeInTheDocument();
     expect(screen.getByText("Kolob Canyons Road closed")).toBeInTheDocument();
     expect(screen.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeInTheDocument();
   });

@@ -1,18 +1,18 @@
 import type { Park } from "@/data/parks";
-import type { NpsAlert, NpsParkDetails, NpsVideo } from "@/lib/nps/types";
+import type { NpsParkDetails, NpsVideo } from "@/lib/nps/types";
 import { cn } from "@/lib/utils";
 import { parkFullName } from "@/lib/parks";
 import { loadParkAlerts, loadParkDetails, loadParkVideos } from "./nps-loaders";
-import { isNpsLink, photosHref } from "./park-links";
+import { ParkAlerts } from "./park-alerts";
+import { photosHref } from "./park-links";
 import { ParkJumpBar, type JumpSection } from "./park-jump-bar";
 import { ParkVideos } from "./park-videos";
 import { AboutSection, aboutContent, type AboutContent } from "./sections/about-section";
 import { PlanYourVisitSection, visitContent, type VisitContent } from "./sections/plan-your-visit-section";
-import { h2Class, linkClass, paragraphs } from "./sections/shared";
+import { paragraphs } from "./sections/shared";
 import { WhenToGoSection } from "./sections/when-to-go-section";
 
 const UNAVAILABLE = "Live park info is unavailable right now. Your collection is unaffected.";
-const WARNING_CATEGORIES = new Set(["Park Closure", "Danger"]);
 
 /**
  * Live NPS info: the jump bar, alerts, About + photos, Videos, then When to go beside Plan your visit.
@@ -31,7 +31,7 @@ export async function ParkLiveSections({ park }: { park: Park }) {
   return (
     <div className="flex flex-col gap-[22px] md:gap-8">
       {content && <ParkJumpBar sections={jumpSections(content)} />}
-      {alerts && alerts.length > 0 && <Alerts alerts={alerts} />}
+      {alerts && <ParkAlerts alerts={alerts} />}
       {content ? <Details content={content} park={park} /> : <Unavailable />}
     </div>
   );
@@ -72,79 +72,6 @@ function Unavailable() {
     >
       {UNAVAILABLE}
     </p>
-  );
-}
-
-function Alerts({ alerts }: { alerts: NpsAlert[] }) {
-  return (
-    <section aria-labelledby="park-alerts" className="flex flex-col gap-2.5 md:gap-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="park-alerts" className={h2Class}>
-          Current alerts
-        </h2>
-        <span className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase max-md:hidden">
-          Live from NPS
-        </span>
-      </div>
-      <ul className="flex flex-col gap-2.5 md:gap-3.5">
-        {alerts.map((alert, i) => (
-          <AlertItem key={`${alert.id}-${i}`} alert={alert} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function AlertItem({ alert }: { alert: NpsAlert }) {
-  const warn = WARNING_CATEGORIES.has(alert.category);
-  return (
-    <li
-      className={cn(
-        "flex items-start gap-3 rounded-[14px] border p-3.5 md:gap-3.5 md:px-[18px] md:py-4",
-        warn
-          ? "border-(--park-alert-warn-border) bg-(--park-alert-warn)"
-          : "border-border bg-(--park-surface)",
-      )}
-    >
-      <svg
-        role="img"
-        aria-label={warn ? "Warning" : "Information"}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={cn("mt-0.5 size-5 shrink-0 md:size-[22px]", warn ? "text-accent-text" : "text-primary")}
-      >
-        {warn ? (
-          <>
-            <path d="M12 3l10 18H2z" />
-            <path d="M12 10v5" />
-            <path d="M12 18h.01" />
-          </>
-        ) : (
-          <>
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5" />
-            <path d="M12 8h.01" />
-          </>
-        )}
-      </svg>
-      <div className="flex min-w-0 flex-col gap-[3px] md:gap-1">
-        <p className="text-sm font-semibold md:text-[15px]">{alert.title}</p>
-        {alert.description && (
-          <p className="max-w-[72ch] text-[13px] leading-normal break-words whitespace-pre-line text-muted-foreground md:text-sm">
-            {alert.description}
-          </p>
-        )}
-        {isNpsLink(alert.url) && (
-          <a href={alert.url} target="_blank" rel="noopener noreferrer" className={cn(linkClass, "mt-1")}>
-            More info ↗
-          </a>
-        )}
-      </div>
-    </li>
   );
 }
 
