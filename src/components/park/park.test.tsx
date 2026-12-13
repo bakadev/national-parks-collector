@@ -290,15 +290,26 @@ describe("park page", () => {
     expect(screen.getByRole("link", { name: "Back to the map" })).toHaveAttribute("href", "/");
   });
 
-  it("draws the park's outline in the header when there is one, and nothing otherwise", () => {
-    const { unmount } = renderWithProviders(<ParkHeader park={getPark("yosemite")!} />);
+  it("draws the park's outline in the header when there is one, and nothing otherwise", async () => {
+    details.mockResolvedValue(null);
+    alerts.mockResolvedValue(null);
+    const { unmount } = await renderPage("yosemite");
     const outlines = screen.getAllByRole("img", { name: "Outline of Yosemite National Park" });
     expect(outlines.length).toBeGreaterThan(0);
     expect(outlines[0].querySelector("path")).toHaveAttribute("d", "M0 0L120 0L120 80Z");
+    expect(outlines[0]).toHaveAttribute("viewBox", "0 0 120 80");
     unmount();
 
-    renderWithProviders(<ParkHeader park={getPark("zion")!} />);
+    await renderPage("zion");
     expect(screen.queryByRole("img", { name: /^Outline of/ })).not.toBeInTheDocument();
+  });
+
+  it("takes the outline as a prop, so the outlines file stays on the server", () => {
+    renderWithProviders(<ParkHeader park={getPark("zion")!} outline={{ d: "M1 1L9 1L9 9Z", w: 10, h: 10 }} />);
+    expect(screen.getAllByRole("img", { name: "Outline of Zion National Park" })[0].querySelector("path")).toHaveAttribute(
+      "d",
+      "M1 1L9 1L9 9Z",
+    );
   });
 });
 

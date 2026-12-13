@@ -9,7 +9,7 @@ import { parkFullName } from "@/lib/parks";
 import { stateNamesOf } from "@/lib/states";
 import { cn } from "@/lib/utils";
 import { NpsLink } from "./nps-link";
-import { ParkOutline } from "./park-outline";
+import { ParkOutline, type Outline } from "./park-outline";
 import { mapsHref, npsHref } from "./park-links";
 
 /** One-word region names for the phone stat row, where the full labels don't fit a third of 390px. */
@@ -31,6 +31,8 @@ type ParkHeaderProps = {
   park: Park;
   /** The NPS details URL once the server has it (see `NpsLink`). */
   npsUrl?: Promise<string>;
+  /** The park's boundary silhouette, looked up on the server (see `parkOutline`); none when absent. */
+  outline?: Outline | null;
 };
 
 /**
@@ -38,16 +40,17 @@ type ParkHeaderProps = {
  * and links. Phones: the centred patch header and the 3-stat row (Collect lives in the sticky bar).
  * Both draw the park's outline when there is one.
  */
-export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
+export function ParkHeader({ park, npsUrl, outline }: ParkHeaderProps) {
   const { isCollected } = useCollectAction();
   const collected = isCollected(park.slug);
   const region = REGIONS.find((r) => r.id === park.region)?.label ?? park.region;
   const acres = park.acres.toLocaleString("en-US");
+  const name = parkFullName(park);
 
   return (
     <>
       <section
-        aria-label={parkFullName(park)}
+        aria-label={name}
         className="flex flex-col items-center gap-3.5 text-center md:flex-row md:flex-wrap md:gap-9 md:rounded-[20px] md:border md:border-border md:bg-(--park-surface) md:p-8 md:text-left"
       >
         {/* Phones show the xl patch at 150×180, the board's size. */}
@@ -62,7 +65,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
         </div>
         <div className="flex min-w-0 flex-col items-center gap-1 md:flex-[1_1_320px] md:items-start md:gap-3.5">
           <h1 className="font-display text-[30px] leading-[1.1] font-semibold text-balance md:text-[52px] md:leading-[1.02] md:tracking-[0.01em]">
-            {parkFullName(park)}
+            {name}
           </h1>
           <p className="text-[15px] text-muted-foreground md:order-first md:text-[13px] md:font-semibold md:tracking-[0.12em] md:text-accent-text md:uppercase">
             {stateNamesOf(park, " · ")}
@@ -85,7 +88,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
           </div>
         </div>
         {/* Desktop: the boundary silhouette sits beside the facts, a secondary illustration to the patch. */}
-        <ParkOutline slug={park.slug} className="h-24 w-32 self-center max-md:hidden" />
+        {outline && <ParkOutline outline={outline} name={name} className="h-24 w-32 self-center max-md:hidden" />}
       </section>
 
       <dl className="grid grid-cols-3 rounded-2xl border border-border bg-(--park-surface) px-1.5 py-3.5 md:hidden">
@@ -93,7 +96,7 @@ export function ParkHeader({ park, npsUrl }: ParkHeaderProps) {
         <Stat value={acres} label="acres" divided />
         <Stat value={REGION_SHORT[park.region]} label="Region" />
       </dl>
-      <ParkOutline slug={park.slug} className="mx-auto h-[72px] w-28 md:hidden" />
+      {outline && <ParkOutline outline={outline} name={name} className="mx-auto h-[72px] w-28 md:hidden" />}
     </>
   );
 }

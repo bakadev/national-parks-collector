@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { loadParkDetails } from "@/components/park/nps-loaders";
 import { ParkHeader } from "@/components/park/park-header";
 import { npsHref } from "@/components/park/park-links";
+import { parkOutline } from "@/components/park/park-outlines";
 import { ParkLiveSections, ParkLiveSkeleton } from "@/components/park/park-live-sections";
 import { pageColumnClass } from "@/components/park/sections/shared";
 import { StickyCollectBar } from "@/components/park/sticky-collect-bar";
@@ -48,7 +49,7 @@ export default async function ParkPage({ params }: PageProps<"/parks/[slug]">) {
           ← <span className="ml-1.5 md:hidden">Map</span>
           <span className="ml-1 max-md:hidden">Back to map</span>
         </Link>
-        <ParkHeader park={park} npsUrl={npsUrl} />
+        <ParkHeader park={park} npsUrl={npsUrl} outline={parkOutline(park.slug)} />
       </div>
       <Suspense fallback={<ParkLiveSkeleton />}>
         <ParkLiveSections park={park} />
