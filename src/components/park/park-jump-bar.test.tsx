@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ParkJumpBar } from "./park-jump-bar";
 
@@ -41,9 +41,19 @@ function renderWithHeadings() {
   );
 }
 
+/** Scrolls the page and pins the bar at the viewport top, as when it sticks. */
+function stick(nav: HTMLElement, stuck = true) {
+  Object.defineProperty(window, "scrollY", { configurable: true, value: stuck ? 600 : 0 });
+  nav.getBoundingClientRect = () => ({ top: stuck ? 0 : 300 }) as DOMRect;
+  act(() => {
+    window.dispatchEvent(new Event("scroll"));
+  });
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
 describe("ParkJumpBar", () => {
@@ -110,6 +120,48 @@ describe("ParkJumpBar", () => {
     expect(remove).toHaveBeenCalledWith("scrollend", expect.any(Function));
     expect(clearTimer).toHaveBeenCalledWith(setTimer.mock.results[lock].value);
     vi.restoreAllMocks();
+  });
+
+  it("hides the brand mark, out of focus and the accessibility tree, until the bar is stuck", () => {
+    render(<ParkJumpBar sections={SECTIONS} />);
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    const top = nav.querySelector<HTMLButtonElement>('button[aria-label="Back to top"]')!;
+    expect(top).not.toBeNull();
+    expect(top).toHaveAttribute("aria-hidden", "true");
+    expect(top).toHaveAttribute("tabindex", "-1");
+    expect(top).toHaveAttribute("inert");
+    expect(top).toHaveClass("opacity-0");
+    expect(within(nav).queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument();
+
+    stick(nav);
+    expect(within(nav).getByRole("button", { name: "Back to top" })).toBe(top);
+    expect(top).not.toHaveAttribute("aria-hidden");
+    expect(top).not.toHaveAttribute("inert");
+    expect(top).not.toHaveAttribute("tabindex", "-1");
+    expect(top).toHaveClass("opacity-100");
+    expect(top).not.toHaveAttribute("aria-current");
+    top.focus();
+    expect(document.activeElement).toBe(top);
+
+    stick(nav, false);
+    expect(top).toHaveAttribute("aria-hidden", "true");
+    expect(top).toHaveAttribute("inert");
+  });
+
+  it("scrolls to the top and moves focus to the page title when the brand mark is clicked", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    render(
+      <>
+        <h1>Yosemite National Park</h1>
+        <ParkJumpBar sections={SECTIONS} />
+      </>,
+    );
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    stick(nav);
+    fireEvent.click(within(nav).getByRole("button", { name: "Back to top" }));
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 
   it("marks a link current as soon as it is clicked", () => {

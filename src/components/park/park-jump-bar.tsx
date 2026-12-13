@@ -31,8 +31,8 @@ function currentSection(ids: string[], clicked: string | undefined): string | un
 
 /**
  * "On this page" links to the park's live sections. Spans the window and sticks to its top, with an
- * edge-to-edge hairline once stuck; its links line up with the 1120px page column. On phones it
- * scrolls sideways. The current section gets the header nav's underline.
+ * edge-to-edge hairline and the brand mark ("Back to top") once stuck; its contents sit in the 1120px
+ * page column. On phones it scrolls sideways. The current section gets the header nav's underline.
  */
 export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
   const navRef = useRef<HTMLElement>(null);
@@ -92,6 +92,16 @@ export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
 
   if (!show) return null;
 
+  /** Back to the top, landing keyboard focus on the page title (else the main landmark). */
+  function toTop() {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    const target = document.querySelector<HTMLElement>("main h1, h1") ?? document.getElementById("content");
+    if (!target) return;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }
+
   function onClick(id: string) {
     setActive(id);
     clicked.current = id;
@@ -118,12 +128,33 @@ export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
         stuck ? "border-border" : "border-transparent",
       )}
     >
-      {/* The page column's width without its padding: the list's own padding lines the links up with the text. */}
-      <div data-slot="page-column" className="mx-auto w-full max-w-[1120px]">
-        {/* Phones: a sideways scroll with no scrollbar and a soft fade at the right edge. */}
+      {/* The page column's width without its padding. */}
+      <div data-slot="page-column" className="mx-auto flex w-full max-w-[1120px] items-center">
+        {/*
+          The brand mark: "Back to top", shown only while the bar is stuck. Its slot is always reserved,
+          so the links never shift as it fades; the mark's left edge sits on the page column's text edge
+          (a 44px target, the 24px mark centred: 16px − 10px on phones, 24px − 10px on desktop).
+        */}
+        <button
+          type="button"
+          aria-label="Back to top"
+          onClick={toTop}
+          inert={!stuck}
+          aria-hidden={stuck ? undefined : true}
+          tabIndex={stuck ? undefined : -1}
+          className={cn(
+            "ml-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:ml-3.5",
+            "transition-opacity duration-200 motion-reduce:transition-none",
+            stuck ? "opacity-100" : "pointer-events-none opacity-0",
+          )}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG, as in the app header */}
+          <img src="/brand/mark.svg" alt="" width={24} height={24} className="size-6" />
+        </button>
+        {/* Phones: a sideways scroll with no scrollbar and a soft fade at the right edge. Desktop: roomier links. */}
         <ul
           ref={listRef}
-          className="no-scrollbar relative flex overflow-x-auto px-1 py-1 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] md:px-3"
+          className="no-scrollbar relative flex min-w-0 flex-1 overflow-x-auto px-1 py-1 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] md:gap-2"
         >
           {sections.map(({ id, label }) => {
             const current = id === active;
