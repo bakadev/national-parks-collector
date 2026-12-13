@@ -9,14 +9,14 @@ import { ParkLiveSections } from "@/components/park/park-live-sections";
 import { getPark } from "@/lib/parks";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
-import { getParkAlerts, getParkDetails } from "@/lib/nps/client";
-import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
+import { getParkAlerts, getParkDetails, getParkVideos } from "@/lib/nps/client";
+import type { NpsAlert, NpsParkDetails, NpsVideo } from "@/lib/nps/types";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/data/park-outlines.generated.json", () => ({
   default: { yosemite: { d: "M0 0L120 0L120 80Z", w: 120, h: 80 } },
 }));
-vi.mock("@/lib/nps/client", () => ({ getParkDetails: vi.fn(), getParkAlerts: vi.fn() }));
+vi.mock("@/lib/nps/client", () => ({ getParkDetails: vi.fn(), getParkAlerts: vi.fn(), getParkVideos: vi.fn() }));
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
   const confetti = Object.assign(vi.fn(), { create: vi.fn(() => fire) });
@@ -35,6 +35,7 @@ vi.mock("next/navigation", () => ({
 
 const details = vi.mocked(getParkDetails);
 const alerts = vi.mocked(getParkAlerts);
+const videos = vi.mocked(getParkVideos);
 
 const ZION_DETAILS: NpsParkDetails = {
   fullName: "Zion National Park",
@@ -117,6 +118,18 @@ const CLOSURE: NpsAlert = {
   url: "https://www.nps.gov/zion/planyourvisit/conditions.htm",
 };
 
+const VIDEO: NpsVideo = {
+  id: "",
+  title: "Yosemite Nature Notes 27: Bighorn Sheep",
+  description: "",
+  credit: "NPS",
+  durationMs: 538000,
+  src: "https://www.nps.gov/nps-audiovideo/legacy/yose/bighorn_1280x720.mp4",
+  poster: null,
+  captionsVtt: null,
+  permalink: "",
+};
+
 /** Awaits async server components in an element tree so it can render in jsdom. */
 async function resolveTree(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(node.map(resolveTree));
@@ -154,6 +167,8 @@ async function renderLive(slug: string) {
 beforeEach(() => {
   details.mockReset();
   alerts.mockReset();
+  videos.mockReset();
+  videos.mockResolvedValue([]);
   notFound.mockClear();
 });
 
@@ -378,6 +393,33 @@ describe("park live sections", () => {
     expect(screen.getByRole("link", { name: "Phone: (684) 633-7085 ext. 0021" })).toHaveAttribute("href", "tel:6846337085");
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(screen.queryByText("American Samoa")).not.toBeInTheDocument();
+  });
+
+  it("puts Videos between About and When to go, with no video element until play", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    videos.mockResolvedValue([VIDEO]);
+    await renderLive("yosemite");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "About",
+      "Videos",
+      "When to go",
+      "Plan your visit",
+    ]);
+    expect(screen.getByRole("button", { name: `Play ${VIDEO.title}` })).toBeInTheDocument();
+    expect(document.querySelector("video")).toBeNull();
+    expect(screen.getByRole("link", { name: "More videos on NPS ↗" })).toHaveAttribute(
+      "href",
+      "https://www.nps.gov/yose/learn/photosmultimedia/index.htm",
+    );
+  });
+
+  it("shows no Videos section when the videos fetch fails", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    videos.mockResolvedValue(null);
+    await renderLive("yosemite");
+    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Videos" })).not.toBeInTheDocument();
+    expect(videos).toHaveBeenCalledWith("yose");
   });
 
   it("still shows the unavailable note when there are no details", async () => {

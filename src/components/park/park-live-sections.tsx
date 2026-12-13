@@ -1,9 +1,10 @@
 import type { Park } from "@/data/parks";
-import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
+import type { NpsAlert, NpsParkDetails, NpsVideo } from "@/lib/nps/types";
 import { cn } from "@/lib/utils";
 import { parkFullName } from "@/lib/parks";
-import { loadParkAlerts, loadParkDetails } from "./nps-loaders";
+import { loadParkAlerts, loadParkDetails, loadParkVideos } from "./nps-loaders";
 import { isNpsLink, photosHref } from "./park-links";
+import { ParkVideos } from "./park-videos";
 import { AboutSection, aboutContent } from "./sections/about-section";
 import { PlanYourVisitSection, visitContent } from "./sections/plan-your-visit-section";
 import { h2Class, linkClass, paragraphs } from "./sections/shared";
@@ -13,19 +14,20 @@ const UNAVAILABLE = "Live park info is unavailable right now. Your collection is
 const WARNING_CATEGORIES = new Set(["Park Closure", "Danger"]);
 
 /**
- * Live NPS info: alerts, About + photos, then When to go beside Plan your visit. Details and
- * alerts fail independently; without details a quiet note stands in for the rest.
+ * Live NPS info: alerts, About + photos, Videos, then When to go beside Plan your visit. Details,
+ * alerts and videos fail independently; without details a quiet note stands in for the rest.
  */
 export async function ParkLiveSections({ park }: { park: Park }) {
-  const [details, alerts] = await Promise.all([
+  const [details, alerts, videos] = await Promise.all([
     loadParkDetails(park.npsParkCode),
     loadParkAlerts(park.npsParkCode),
+    loadParkVideos(park.npsParkCode),
   ]);
 
   return (
     <div className="flex flex-col gap-[22px] md:gap-8">
       {alerts && alerts.length > 0 && <Alerts alerts={alerts} />}
-      {details ? <Details details={details} park={park} /> : <Unavailable />}
+      {details ? <Details details={details} park={park} videos={videos ?? []} /> : <Unavailable />}
     </div>
   );
 }
@@ -114,7 +116,7 @@ function AlertItem({ alert }: { alert: NpsAlert }) {
   );
 }
 
-function Details({ details, park }: { details: NpsParkDetails; park: Park }) {
+function Details({ details, park, videos }: { details: NpsParkDetails; park: Park; videos: NpsVideo[] }) {
   const about = aboutContent(details);
   const when = paragraphs(details.weatherInfo);
   const visit = visitContent(details, new Date().toISOString().slice(0, 10));
@@ -125,7 +127,7 @@ function Details({ details, park }: { details: NpsParkDetails; park: Park }) {
   return (
     <>
       {about && <AboutSection content={about} parkName={parkFullName(park)} moreHref={photosHref(park)} />}
-      {/* Videos (Task 6) render here, between About and the When to go / Plan your visit row. */}
+      <ParkVideos videos={videos} moreHref={photosHref(park)} parkName={parkFullName(park)} />
       {(when.length > 0 || visit) && (
         <div className="flex flex-col gap-[22px] md:flex-row md:items-start md:gap-6">
           {when.length > 0 && <WhenToGoSection text={when} />}

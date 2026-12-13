@@ -125,6 +125,8 @@
   --park-chip: #eef2ea;
   --park-note-border: #c9c0ae;
   --park-stat-divider: #ece6da;
+  --park-video: #1f4d3a;
+  --park-video-ink: #f1e8d4;
 }
 
 /* Dark: deep forest/charcoal, cream ink, same sunset orange. */
@@ -194,6 +196,8 @@
   --park-chip: #243630;
   --park-note-border: #3b524a;
   --park-stat-divider: #2d403a;
+  --park-video: #24453a;
+  --park-video-ink: #f1ece0;
 }
 
 @layer base {
