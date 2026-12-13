@@ -19,7 +19,17 @@ export function formatDuration(ms: number): string {
  * Up to 4 NPS videos as poster cards. Nothing loads until play is pressed: only then does a card
  * get its <video>. Starting one pauses any other that is playing.
  */
-export function ParkVideos({ videos, moreHref, parkName }: { videos: NpsVideo[]; moreHref: string; parkName: string }) {
+export function ParkVideos({
+  videos,
+  moreHref,
+  parkName,
+  parkSlug,
+}: {
+  videos: NpsVideo[];
+  moreHref: string;
+  parkName: string;
+  parkSlug: string;
+}) {
   const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
   const listRef = useRef<HTMLUListElement>(null);
   const shown = videos.slice(0, MAX_VIDEOS);
@@ -43,7 +53,7 @@ export function ParkVideos({ videos, moreHref, parkName }: { videos: NpsVideo[];
         {shown.map((video, i) => (
           <li key={`${video.src}-${i}`} className="flex w-[82%] shrink-0 snap-start flex-col gap-2 md:w-auto md:gap-2.5">
             {started.has(video.src) ? (
-              <Player video={video} onPlay={onPlay} />
+              <Player video={video} parkSlug={parkSlug} onPlay={onPlay} />
             ) : (
               <button
                 type="button"
@@ -106,7 +116,15 @@ function Placeholder({ video, parkName }: { video: NpsVideo; parkName: string })
   );
 }
 
-function Player({ video, onPlay }: { video: NpsVideo; onPlay: (e: SyntheticEvent<HTMLVideoElement>) => void }) {
+function Player({
+  video,
+  parkSlug,
+  onPlay,
+}: {
+  video: NpsVideo;
+  parkSlug: string;
+  onPlay: (e: SyntheticEvent<HTMLVideoElement>) => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   // The play button is gone; keep keyboard focus on what replaced it.
   useEffect(() => ref.current?.focus(), []);
@@ -124,7 +142,7 @@ function Player({ video, onPlay }: { video: NpsVideo; onPlay: (e: SyntheticEvent
       className="aspect-video w-full rounded-[14px] bg-black outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {video.captionsVtt && (
-        <track kind="captions" srcLang="en" label="English" src={captionsHref(video.captionsVtt)} default />
+        <track kind="captions" srcLang="en" label="English" src={captionsHref(parkSlug, video.captionsVtt)} default />
       )}
     </video>
   );

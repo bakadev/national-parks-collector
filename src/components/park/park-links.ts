@@ -18,7 +18,10 @@ export function photosHref(park: Pick<Park, "npsParkCode">): string {
   return `https://www.nps.gov/${park.npsParkCode}/learn/photosmultimedia/index.htm`;
 }
 
-/** Our same-origin copy of an nps.gov caption file (src/app/api/nps-captions), so a <track> can load it. */
-export function captionsHref(vttUrl: string): string {
-  return `/api/nps-captions?url=${encodeURIComponent(vttUrl)}`;
+/**
+ * Our same-origin copy of an nps.gov caption file (src/app/api/nps-captions), so a <track> can load it.
+ * The route only serves a file that the park's own NPS videos list, so it needs the park's slug.
+ */
+export function captionsHref(parkSlug: string, vttUrl: string): string {
+  return `/api/nps-captions?park=${encodeURIComponent(parkSlug)}&url=${encodeURIComponent(vttUrl)}`;
 }

@@ -1,20 +1,49 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CAPTION_BYTES, clearCaptionCache } from "@/lib/nps/captions";
+import { getParkVideos } from "@/lib/nps/client";
+import type { NpsVideo } from "@/lib/nps/types";
 import { GET } from "./route";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/nps/client", () => ({ getParkVideos: vi.fn() }));
+
+const parkVideos = vi.mocked(getParkVideos);
 
 const VTT_URL = "https://www.nps.gov/nps-audiovideo/legacy/closed-caption/yose-bighornsheep.vtt";
 const VTT = "WEBVTT\n\n00:00.000 --> 00:02.000\nBighorn sheep\n";
 
-const get = (url: string | null) =>
-  GET(new Request(`http://localhost/api/nps-captions${url === null ? "" : `?url=${encodeURIComponent(url)}`}`));
+const video = (captionsVtt: string | null): NpsVideo => ({
+  id: "",
+  title: "Bighorn Sheep",
+  description: "",
+  credit: "NPS",
+  durationMs: 1000,
+  src: "https://www.nps.gov/nps-audiovideo/legacy/yose/bighorn_1280x720.mp4",
+  poster: null,
+  captionsVtt,
+  permalink: "",
+});
+
+const get = (url: string | null, park: string | null = "yosemite") => {
+  const query = new URLSearchParams();
+  if (park !== null) query.set("park", park);
+  if (url !== null) query.set("url", url);
+  return GET(new Request(`http://localhost/api/nps-captions?${query}`));
+};
 
 const ok = (body: BodyInit, headers: Record<string, string> = {}) => new Response(body, { status: 200, headers });
 
-beforeEach(() => clearCaptionCache());
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  clearCaptionCache();
+  parkVideos.mockReset();
+  // Yosemite's videos list this caption file (with a query string, as NPS sometimes does).
+  parkVideos.mockResolvedValue([video(null), video(`${VTT_URL}?v=3`)]);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("GET /api/nps-captions", () => {
   it("serves an nps.gov caption file as text/vtt from our own origin", async () => {
@@ -43,7 +72,7 @@ describe("GET /api/nps-captions", () => {
   });
 
   it("accepts a byte-order mark before the WebVTT signature", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(`﻿${VTT}`)));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(`\uFEFF${VTT}`)));
     expect((await get(VTT_URL)).status).toBe(200);
   });
 
@@ -83,6 +112,38 @@ describe("GET /api/nps-captions", () => {
     expect(res.status).toBe(502);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("looks the park's videos up by its NPS code", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(VTT)));
+    expect((await get(VTT_URL, "kings-canyon")).status).toBe(200);
+    expect(parkVideos).toHaveBeenCalledWith("seki");
+  });
+
+  it.each([
+    ["a url that isn't in the park's videos", VTT_URL.replace("bighornsheep", "frogs"), "yosemite"],
+    ["another park's caption file", VTT_URL, "zion"],
+    ["an unknown park", VTT_URL, "atlantis"],
+    ["a raw NPS park code", VTT_URL, "yose"],
+    ["no park", VTT_URL, null],
+  ])("answers 404 without fetching nps.gov for %s", async (_, url, park) => {
+    parkVideos.mockImplementation(async (code) => (code === "yose" ? [video(VTT_URL)] : [video(null)]));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await get(url, park);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 without fetching anything when there is no NPS key", async () => {
+    vi.stubEnv("NPS_API_KEY", "");
+    const real = await vi.importActual<typeof import("@/lib/nps/client")>("@/lib/nps/client");
+    parkVideos.mockImplementation((code) => real.getParkVideos(code));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await get(VTT_URL)).status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("refuses a declared Content-Length over the cap without reading the body", async () => {

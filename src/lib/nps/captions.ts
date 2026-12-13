@@ -5,10 +5,10 @@ import { isNpsUrl } from "./urls";
 // <track> with CORS, which nps.gov doesn't send (and it labels .vtt as binary/octet-stream).
 
 const TIMEOUT_MS = 15_000;
-export const MAX_CAPTION_BYTES = 1_000_000;
+export const MAX_CAPTION_BYTES = 256 * 1024;
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 200;
-const VTT_SIGNATURE = /^﻿?WEBVTT(?:[ \t\r\n]|$)/;
+const VTT_SIGNATURE = /^\uFEFF?WEBVTT(?:[ \t\r\n]|$)/;
 
 /** The canonical caption URL (no query or hash), or null unless it is https://www.nps.gov/nps-audiovideo/….vtt. */
 export function captionUrl(raw: string | null): string | null {

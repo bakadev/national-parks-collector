@@ -80,7 +80,7 @@ function Details({ content, park }: { content: DetailsContent; park: Park }) {
   return (
     <>
       {about && <AboutSection content={about} parkName={parkFullName(park)} moreHref={photosHref(park)} />}
-      <ParkVideos videos={videos} moreHref={photosHref(park)} parkName={parkFullName(park)} />
+      <ParkVideos videos={videos} moreHref={photosHref(park)} parkName={parkFullName(park)} parkSlug={park.slug} />
       {(when.length > 0 || visit) && (
         <div className="flex flex-col gap-[22px] md:flex-row md:items-start md:gap-6">
           {when.length > 0 && <WhenToGoSection text={when} />}

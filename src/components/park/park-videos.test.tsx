@@ -30,7 +30,7 @@ const FROGS: NpsVideo = {
 };
 
 function renderVideos(videos: NpsVideo[]) {
-  return render(<ParkVideos videos={videos} moreHref={MORE} parkName="Yosemite National Park" />);
+  return render(<ParkVideos videos={videos} moreHref={MORE} parkName="Yosemite National Park" parkSlug="yosemite" />);
 }
 
 afterEach(() => {
@@ -85,7 +85,8 @@ describe("ParkVideos", () => {
     expect(track).toHaveAttribute("srclang", "en");
     expect(track).toHaveAttribute("label", "English");
     expect(track).toHaveAttribute("default");
-    expect(track.getAttribute("src")).toContain(encodeURIComponent(BIGHORN.captionsVtt!));
+    // Same-origin, and park-checked: the route serves only caption files from this park's videos.
+    expect(track).toHaveAttribute("src", `/api/nps-captions?park=yosemite&url=${encodeURIComponent(BIGHORN.captionsVtt!)}`);
     expect(screen.queryByRole("button", { name: `Play ${BIGHORN.title}` })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(video);
   });
