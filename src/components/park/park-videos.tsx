@@ -20,7 +20,7 @@ export function formatDuration(ms: number): string {
  * get its <video>. Starting one pauses any other that is playing.
  */
 export function ParkVideos({ videos, moreHref, parkName }: { videos: NpsVideo[]; moreHref: string; parkName: string }) {
-  const [started, setStarted] = useState<ReadonlySet<number>>(new Set());
+  const [started, setStarted] = useState<ReadonlySet<string>>(new Set());
   const listRef = useRef<HTMLUListElement>(null);
   const shown = videos.slice(0, MAX_VIDEOS);
   if (shown.length === 0) return null;
@@ -42,13 +42,13 @@ export function ParkVideos({ videos, moreHref, parkName }: { videos: NpsVideo[];
       >
         {shown.map((video, i) => (
           <li key={`${video.src}-${i}`} className="flex w-[82%] shrink-0 snap-start flex-col gap-2 md:w-auto md:gap-2.5">
-            {started.has(i) ? (
+            {started.has(video.src) ? (
               <Player video={video} onPlay={onPlay} />
             ) : (
               <button
                 type="button"
                 aria-label={`Play ${video.title}`}
-                onClick={() => setStarted((s) => new Set(s).add(i))}
+                onClick={() => setStarted((s) => new Set(s).add(video.src))}
                 className="group relative aspect-video overflow-hidden rounded-[14px] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {video.poster ? (
