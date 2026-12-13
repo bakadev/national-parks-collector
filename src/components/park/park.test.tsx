@@ -52,6 +52,63 @@ const ZION_DETAILS: NpsParkDetails = {
   activities: ["Hiking", "Camping", "Stargazing"],
 };
 
+const ALL_DAY = { monday: "All Day", tuesday: "All Day", wednesday: "All Day", thursday: "All Day", friday: "All Day", saturday: "All Day", sunday: "All Day" };
+const CLOSED = { monday: "Closed", tuesday: "Closed", wednesday: "Closed", thursday: "Closed", friday: "Closed", saturday: "Closed", sunday: "Closed" };
+const DAYTIME = { monday: "7:00AM - 9:00PM", tuesday: "7:00AM - 9:00PM", wednesday: "7:00AM - 9:00PM", thursday: "7:00AM - 9:00PM", friday: "7:00AM - 9:00PM", saturday: "8:00AM - 5:00PM", sunday: "8:00AM - 5:00PM" };
+
+/** Yosemite-shaped: two hours sets, a pass, an upcoming and a past exception, full contacts. */
+const YOSEMITE_DETAILS: NpsParkDetails = {
+  fullName: "Yosemite National Park",
+  description: "Not just a great valley, but a shrine to human foresight.",
+  url: "https://www.nps.gov/yose/index.htm",
+  images: [
+    { url: "https://www.nps.gov/common/uploads/yose-1.jpg", altText: "Half Dome at dusk", title: "Half Dome", credit: "NPS/Al Golub", caption: "Half Dome glows above the valley floor." },
+    { url: "https://www.nps.gov/common/uploads/yose-2.jpg", altText: "Tunnel View", title: "Tunnel View", credit: "NPS", caption: "Tunnel View" },
+  ],
+  weatherInfo: "Summers are hot and dry.\nWinters bring snow above 5,000 feet.",
+  entrancePasses: [{ cost: "70.00", title: "Yosemite Annual Pass", description: "Valid for one year." }],
+  contacts: {
+    phones: [
+      { type: "Fax", number: "209/372-0000", extension: "" },
+      { type: "Voice", number: "209/372-0200", extension: "" },
+    ],
+    emails: ["yose_web_manager@nps.gov"],
+  },
+  addresses: [
+    { type: "Mailing", line1: "PO Box 577", line2: "", line3: "", city: "Yosemite National Park", stateCode: "CA", postalCode: "95389" },
+    { type: "Physical", line1: "9035 Village Drive", line2: "", line3: "", city: "Yosemite National Park", stateCode: "CA", postalCode: "95389" },
+  ],
+  operatingHours: [
+    {
+      name: "Yosemite National Park",
+      description: "Yosemite is open 24 hours a day.",
+      standardHours: ALL_DAY,
+      exceptions: [
+        { name: "Old closure", startDate: "2025-01-01", endDate: "2025-01-05", hours: CLOSED },
+        { name: "Glacier Point Road rehabilitation", startDate: "2027-05-22", endDate: "2027-09-07", hours: CLOSED },
+      ],
+    },
+    { name: "Hetch Hetchy Entrance", description: "Hours vary by season.", standardHours: DAYTIME, exceptions: [] },
+  ],
+  entranceFees: [{ cost: "35.00", title: "Private Vehicle", description: "7 days" }],
+  activities: ["Hiking", "Climbing"],
+};
+
+/** American Samoa-shaped: one hours set, no passes, no exceptions, no weather. */
+const SPARSE_DETAILS: NpsParkDetails = {
+  fullName: "National Park of American Samoa",
+  description: "Remote and rarely visited.",
+  url: "https://www.nps.gov/npsa/index.htm",
+  images: [{ url: "https://www.nps.gov/common/uploads/npsa-1.jpg", altText: "Ofu beach", title: "Ofu Beach", credit: "NPS", caption: "Ofu Beach" }],
+  weatherInfo: "",
+  entrancePasses: [],
+  contacts: { phones: [{ type: "Voice", number: "6846337085", extension: "0021" }], emails: [] },
+  addresses: [],
+  operatingHours: [{ name: "American Samoa", description: "", standardHours: ALL_DAY, exceptions: [] }],
+  entranceFees: [],
+  activities: [],
+};
+
 const CLOSURE: NpsAlert = {
   id: "",
   title: "Kolob Canyons Road closed",
@@ -100,7 +157,10 @@ beforeEach(() => {
   notFound.mockClear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("park page", () => {
   it("shows the unavailable note when details and alerts are null, and the header still renders", async () => {
@@ -222,5 +282,108 @@ describe("park page", () => {
 
     renderWithProviders(<ParkHeader park={getPark("zion")!} />);
     expect(screen.queryByRole("img", { name: /^Outline of/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("park live sections", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T12:00:00Z"));
+    alerts.mockResolvedValue([]);
+  });
+
+  it("orders the headings About, When to go, Plan your visit, with their anchor ids", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    await renderLive("yosemite");
+    const h2s = screen.getAllByRole("heading", { level: 2 });
+    expect(h2s.map((h) => h.textContent)).toEqual(["About", "When to go", "Plan your visit"]);
+    expect(h2s.map((h) => h.id)).toEqual(["park-about", "park-when", "park-visit"]);
+    expect(screen.getByText("Winters bring snow above 5,000 feet.")).toBeInTheDocument();
+  });
+
+  it("names each hours set, says Open 24 hours, shows a compact week and only upcoming exceptions", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    await renderLive("yosemite");
+    const visit = screen.getByRole("complementary", { name: "Plan your visit" });
+    expect(within(visit).getByText("Yosemite National Park")).toBeInTheDocument();
+    expect(within(visit).getByText("Hetch Hetchy Entrance")).toBeInTheDocument();
+    expect(within(visit).getByText("Open 24 hours")).toBeInTheDocument();
+    expect(within(visit).getByText("Mon–Fri 7:00AM - 9:00PM · Sat–Sun 8:00AM - 5:00PM")).toBeInTheDocument();
+    expect(within(visit).getByText("Glacier Point Road rehabilitation · May 22 – Sep 7, 2027 · Closed")).toBeInTheDocument();
+    expect(within(visit).queryByText(/Old closure/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to the description when the week can't be summarized, and leaves out an empty set", async () => {
+    details.mockResolvedValue({
+      ...SPARSE_DETAILS,
+      operatingHours: [
+        { name: "Visitor center", description: "Open daily in summer.", standardHours: { ...ALL_DAY, friday: "" }, exceptions: [] },
+        { name: "Backcountry", description: " ", standardHours: null, exceptions: [] },
+      ],
+    });
+    await renderLive("american-samoa");
+    expect(screen.getByText("Open daily in summer.")).toBeInTheDocument();
+    expect(screen.queryByText("Open 24 hours")).not.toBeInTheDocument();
+    // Only one set has anything to show, so it isn't labelled.
+    expect(screen.queryByText("Visitor center")).not.toBeInTheDocument();
+    expect(screen.queryByText("Backcountry")).not.toBeInTheDocument();
+  });
+
+  it("shows passes under the entrance fee only when there are passes", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    const { unmount } = await renderLive("yosemite");
+    expect(screen.getByText("$35.00 · Private Vehicle")).toBeInTheDocument();
+    expect(screen.getByText("Annual pass $70 · Yosemite Annual Pass")).toBeInTheDocument();
+    unmount();
+    details.mockResolvedValue(SPARSE_DETAILS);
+    await renderLive("american-samoa");
+    expect(screen.queryByText(/Annual pass/)).not.toBeInTheDocument();
+  });
+
+  it("links the Voice phone, the email and the physical address", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    await renderLive("yosemite");
+    const visit = screen.getByRole("complementary", { name: "Plan your visit" });
+    expect(within(visit).getByRole("link", { name: /\(209\) 372-0200/ })).toHaveAttribute("href", "tel:2093720200");
+    expect(within(visit).queryByText(/372-0000/)).not.toBeInTheDocument();
+    expect(within(visit).getByRole("link", { name: /yose_web_manager@nps.gov/ })).toHaveAttribute("href", "mailto:yose_web_manager@nps.gov");
+    const address = within(visit).getByRole("link", { name: /9035 Village Drive, Yosemite National Park, CA 95389/ });
+    expect(address).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=9035%20Village%20Drive%2C%20Yosemite%20National%20Park%2C%20CA%2095389",
+    );
+    expect(address).toHaveAttribute("target", "_blank");
+  });
+
+  it("shows a caption under a photo only when it differs from the title, and links to more photos", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    await renderLive("yosemite");
+    const about = screen.getByRole("region", { name: "About" });
+    expect(within(about).getByText("Half Dome glows above the valley floor.")).toBeInTheDocument();
+    expect(within(about).queryByText("Tunnel View")).not.toBeInTheDocument();
+    expect(within(about).getByText("NPS/Al Golub")).toBeInTheDocument();
+    const more = within(about).getByRole("link", { name: "More photos and videos on NPS ↗" });
+    expect(more).toHaveAttribute("href", "https://www.nps.gov/yose/learn/photosmultimedia/index.htm");
+    expect(more).toHaveAttribute("target", "_blank");
+  });
+
+  it("leaves out When to go when there is no weather info, and anything empty in Plan your visit", async () => {
+    details.mockResolvedValue(SPARSE_DETAILS);
+    await renderLive("american-samoa");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["About", "Plan your visit"]);
+    expect(screen.queryByRole("heading", { name: "When to go" })).not.toBeInTheDocument();
+    expect(screen.getByText("Open 24 hours")).toBeInTheDocument();
+    expect(screen.queryByText("Entrance fee")).not.toBeInTheDocument();
+    expect(screen.queryByText("Activities")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Phone: (684) 633-7085 ext. 0021" })).toHaveAttribute("href", "tel:6846337085");
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(screen.queryByText("American Samoa")).not.toBeInTheDocument();
+  });
+
+  it("still shows the unavailable note when there are no details", async () => {
+    details.mockResolvedValue(null);
+    await renderLive("yosemite");
+    expect(screen.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
   });
 });

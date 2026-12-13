@@ -12,3 +12,8 @@ export function npsHref(park: Pick<Park, "npsParkCode">, apiUrl?: string | null)
 export function mapsHref(park: Pick<Park, "slug" | "name">): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parkFullName(park))}`;
 }
+
+/** The park's NPS photos and multimedia page, the target of the "More … on NPS ↗" links. */
+export function photosHref(park: Pick<Park, "npsParkCode">): string {
+  return `https://www.nps.gov/${park.npsParkCode}/learn/photosmultimedia/index.htm`;
+}
