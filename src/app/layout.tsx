@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
+import { SITE_NAME, SITE_URL, socialMeta } from "@/lib/site";
 import { AppHeader } from "@/components/app-header";
 import { AppProviders } from "@/components/app-providers";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
@@ -20,8 +21,10 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: { default: "National Parks Collector", template: "%s · National Parks Collector" },
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   description: "Collect all 63 U.S. National Parks.",
+  ...socialMeta(SITE_NAME, "Collect all 63 U.S. National Parks."),
   robots: { index: false, follow: false },
 };
 

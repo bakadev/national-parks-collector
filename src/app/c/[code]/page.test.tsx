@@ -72,7 +72,9 @@ describe("/c/[code]", () => {
     expect(meta.openGraph).toMatchObject({
       title: "Sam’s collection",
       description: summary,
+      images: [expect.objectContaining({ url: "/brand/share-card.jpg" })],
     });
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
   });
 
   it.each([

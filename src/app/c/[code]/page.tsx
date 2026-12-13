@@ -1,3 +1,4 @@
+import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
@@ -31,8 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: summary,
     robots,
-    openGraph: { title, description: summary, type: "website" },
-    twitter: { card: "summary", title, description: summary },
+    ...socialMeta(title, summary),
   };
 }
 
