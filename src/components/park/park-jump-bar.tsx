@@ -13,7 +13,7 @@ const CLICK_LOCK_MS = 1000;
 
 /**
  * The reached heading nearest the line; the first section while none is reached. Headings side by side
- * (When to go beside Plan your visit on desktop) tie: the last-clicked one wins, else the earlier one.
+ * (About beside Plan your visit on desktop) tie: the last-clicked one wins, else the earlier one.
  */
 function currentSection(ids: string[], clicked: string | undefined): string | undefined {
   let best: string | undefined;
@@ -30,14 +30,17 @@ function currentSection(ids: string[], clicked: string | undefined): string | un
 }
 
 /**
- * "On this page" links to the park's live sections. Sticks to the top of the viewport, with a hairline
- * once stuck; on phones it scrolls sideways. The current section gets the header nav's underline.
+ * "On this page" links to the park's live sections. Spans the window and sticks to its top, with an
+ * edge-to-edge hairline once stuck; its links line up with the 1120px page column. On phones it
+ * scrolls sideways. The current section gets the header nav's underline.
  */
 export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
   const navRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const clickLock = useRef(false);
   const clicked = useRef<string | undefined>(undefined);
+  /** Ends the current click lock early: drops its scrollend listener and timer. */
+  const releaseClick = useRef<(() => void) | null>(null);
   const [active, setActive] = useState<string | undefined>();
   const [stuck, setStuck] = useState(false);
   const key = sections.map((s) => s.id).join(" ");
@@ -73,6 +76,8 @@ export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
     return () => observer.disconnect();
   }, [key, show]);
 
+  useEffect(() => () => releaseClick.current?.(), []);
+
   // Keep the current link in view when the bar scrolls sideways on phones.
   useEffect(() => {
     const list = listRef.current;
@@ -90,46 +95,53 @@ export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
   function onClick(id: string) {
     setActive(id);
     clicked.current = id;
+    releaseClick.current?.();
     clickLock.current = true;
     const release = () => {
       clickLock.current = false;
       window.removeEventListener("scrollend", release);
       clearTimeout(timer);
+      releaseClick.current = null;
     };
     const timer = setTimeout(release, CLICK_LOCK_MS);
     window.addEventListener("scrollend", release);
+    releaseClick.current = release;
   }
 
   return (
     <nav
       ref={navRef}
+      data-slot="park-jump-bar"
       aria-label="On this page"
       className={cn(
-        "sticky top-0 z-20 -mx-4 border-b bg-background transition-colors md:-mx-6",
+        "sticky top-0 z-20 border-b bg-background transition-colors",
         stuck ? "border-border" : "border-transparent",
       )}
     >
-      {/* Phones: a sideways scroll with no scrollbar and a soft fade at the right edge. */}
-      <ul
-        ref={listRef}
-        className="no-scrollbar relative flex overflow-x-auto px-1 py-1 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] md:px-3"
-      >
-        {sections.map(({ id, label }) => {
-          const current = id === active;
-          return (
-            <li key={id} className="shrink-0">
-              <a
-                href={`#${id}`}
-                aria-current={current ? "location" : undefined}
-                onClick={() => onClick(id)}
-                className={cn(navLinkClass(current), "whitespace-nowrap")}
-              >
-                {label}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      {/* The page column's width without its padding: the list's own padding lines the links up with the text. */}
+      <div data-slot="page-column" className="mx-auto w-full max-w-[1120px]">
+        {/* Phones: a sideways scroll with no scrollbar and a soft fade at the right edge. */}
+        <ul
+          ref={listRef}
+          className="no-scrollbar relative flex overflow-x-auto px-1 py-1 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] md:px-3"
+        >
+          {sections.map(({ id, label }) => {
+            const current = id === active;
+            return (
+              <li key={id} className="shrink-0">
+                <a
+                  href={`#${id}`}
+                  aria-current={current ? "location" : undefined}
+                  onClick={() => onClick(id)}
+                  className={cn(navLinkClass(current), "whitespace-nowrap")}
+                >
+                  {label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }

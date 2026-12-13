@@ -4,9 +4,9 @@ import { ParkJumpBar } from "./park-jump-bar";
 
 const SECTIONS = [
   { id: "park-about", label: "About" },
-  { id: "park-videos", label: "Videos" },
   { id: "park-when", label: "When to go" },
   { id: "park-visit", label: "Plan your visit" },
+  { id: "park-videos", label: "Videos" },
 ];
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
@@ -51,8 +51,8 @@ describe("ParkJumpBar", () => {
     render(<ParkJumpBar sections={SECTIONS} />);
     const nav = screen.getByRole("navigation", { name: "On this page" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["About", "Videos", "When to go", "Plan your visit"]);
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#park-about", "#park-videos", "#park-when", "#park-visit"]);
+    expect(links.map((l) => l.textContent)).toEqual(["About", "When to go", "Plan your visit", "Videos"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#park-about", "#park-when", "#park-visit", "#park-videos"]);
   });
 
   it("renders nothing with fewer than two sections", () => {
@@ -65,8 +65,9 @@ describe("ParkJumpBar", () => {
     renderWithHeadings();
     const nav = screen.getByRole("navigation", { name: "On this page" });
     expect(callbacks).toHaveLength(1);
-    // Scrolled so When to go has just passed under the bar; Plan your visit is still below it.
-    const tops: Record<string, number> = { "park-about": -900, "park-videos": -400, "park-when": 40, "park-visit": 700 };
+    // Scrolled so When to go (under About) has just passed under the bar; Plan your visit, beside
+    // About, is further up; Videos is still below.
+    const tops: Record<string, number> = { "park-about": -900, "park-visit": -900, "park-when": 40, "park-videos": 700 };
     for (const [id, top] of Object.entries(tops)) {
       document.getElementById(id)!.getBoundingClientRect = () => ({ top }) as DOMRect;
     }
@@ -80,18 +81,35 @@ describe("ParkJumpBar", () => {
     const callbacks = mockIntersectionObserver();
     renderWithHeadings();
     const nav = screen.getByRole("navigation", { name: "On this page" });
-    const tops: Record<string, number> = { "park-about": -900, "park-videos": -400, "park-when": 64, "park-visit": 64 };
+    // Desktop: About (left column) and Plan your visit (right column) share a top.
+    const tops: Record<string, number> = { "park-about": 64, "park-visit": 64, "park-when": 600, "park-videos": 1400 };
     for (const [id, top] of Object.entries(tops)) {
       document.getElementById(id)!.getBoundingClientRect = () => ({ top }) as DOMRect;
     }
     const report = () => act(() => callbacks[0]([{ target: document.getElementById("park-visit")!, isIntersecting: true }]));
     report();
-    expect(within(nav).getByRole("link", { name: "When to go" })).toHaveAttribute("aria-current", "location");
+    expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "location");
     act(() => within(nav).getByRole("link", { name: "Plan your visit" }).click());
     act(() => vi.advanceTimersByTime(1000));
     report();
     expect(within(nav).getByRole("link", { name: "Plan your visit" })).toHaveAttribute("aria-current", "location");
     vi.useRealTimers();
+  });
+
+  it("removes its scrollend listener and timer when it unmounts mid-jump", () => {
+    mockIntersectionObserver();
+    const setTimer = vi.spyOn(window, "setTimeout");
+    const clearTimer = vi.spyOn(window, "clearTimeout");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { unmount } = renderWithHeadings();
+    act(() => within(screen.getByRole("navigation", { name: "On this page" })).getByRole("link", { name: "Videos" }).click());
+    const lock = setTimer.mock.calls.findIndex(([, ms]) => ms === 1000);
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(remove).not.toHaveBeenCalledWith("scrollend", expect.any(Function));
+    unmount();
+    expect(remove).toHaveBeenCalledWith("scrollend", expect.any(Function));
+    expect(clearTimer).toHaveBeenCalledWith(setTimer.mock.results[lock].value);
+    vi.restoreAllMocks();
   });
 
   it("marks a link current as soon as it is clicked", () => {

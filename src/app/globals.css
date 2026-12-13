@@ -210,6 +210,11 @@
   html {
     @apply font-sans;
   }
+  /* The park page's sticky jump bar (src/components/park/park-jump-bar.tsx): keep anchor targets and
+     keyboard-focused links clear of it. Its height: a 44px link, the list's 2 × 4px padding, the 1px border. */
+  html:has([data-slot="park-jump-bar"]) {
+    scroll-padding-top: 53px;
+  }
   /* Tailwind v4's preflight resets buttons to the default cursor; restore the pointer for everything clickable
      in one place (Base UI menu items, cmdk options and tabs use these roles). */
   button:not(:disabled),

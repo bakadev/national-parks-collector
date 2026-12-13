@@ -397,22 +397,46 @@ describe("park live sections", () => {
     expect(screen.queryByText("American Samoa")).not.toBeInTheDocument();
   });
 
-  it("puts Videos between About and When to go, with no video element until play", async () => {
+  it("puts About over When to go beside Plan your visit, then Videos full width below, with no video element until play", async () => {
     details.mockResolvedValue(YOSEMITE_DETAILS);
     videos.mockResolvedValue([VIDEO]);
     await renderLive("yosemite");
+    // Page order is phone order: About, When to go, Plan your visit, Videos.
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "About",
-      "Videos",
       "When to go",
       "Plan your visit",
+      "Videos",
     ]);
+    const about = screen.getByRole("region", { name: "About" });
+    const when = screen.getByRole("region", { name: "When to go" });
+    const visit = screen.getByRole("complementary", { name: "Plan your visit" });
+    const videosSection = screen.getByRole("region", { name: "Videos" });
+    // Desktop: About and When to go stack in the left column; Plan your visit is the right column.
+    const columns = about.closest("[data-slot=park-columns]");
+    expect(columns).not.toBeNull();
+    expect(when.parentElement).toBe(about.parentElement);
+    expect(about.parentElement).not.toBe(columns);
+    expect(visit.parentElement).toBe(columns);
+    // Videos spans the page below both columns.
+    expect(columns!.contains(videosSection)).toBe(false);
+    expect(columns!.compareDocumentPosition(videosSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
     expect(screen.getByRole("button", { name: `Play ${VIDEO.title}` })).toBeInTheDocument();
     expect(document.querySelector("video")).toBeNull();
     expect(screen.getByRole("link", { name: "More videos on NPS ↗" })).toHaveAttribute(
       "href",
       "https://www.nps.gov/yose/learn/photosmultimedia/index.htm",
     );
+  });
+
+  it("keeps the jump bar out of the page column, so it can span the window, and the sections in it", async () => {
+    details.mockResolvedValue(YOSEMITE_DETAILS);
+    await renderLive("yosemite");
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    expect(nav.closest("[data-slot=page-column]")).toBeNull();
+    expect(nav.querySelector("[data-slot=page-column] ul")).not.toBeNull();
+    expect(screen.getByRole("region", { name: "About" }).closest("[data-slot=page-column]")).not.toBeNull();
   });
 
   it("shows no Videos section when the videos fetch fails", async () => {
@@ -440,9 +464,9 @@ describe("park live sections", () => {
     expect(container.firstElementChild?.firstElementChild).toBe(nav);
     expect(within(nav).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["About", "#park-about"],
-      ["Videos", "#park-videos"],
       ["When to go", "#park-when"],
       ["Plan your visit", "#park-visit"],
+      ["Videos", "#park-videos"],
     ]);
     for (const link of within(nav).getAllByRole("link")) {
       expect(document.getElementById(link.getAttribute("href")!.slice(1))).toBeInTheDocument();
