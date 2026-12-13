@@ -27,12 +27,24 @@ const PARK = {
       altText: "Trees",
       title: "Grove",
       credit: "NPS",
+      caption: "Half Dome at dusk.",
     },
     { altText: "no url", title: "Dropped", credit: "NPS" },
   ],
+  weatherInfo: "Summers are hot.",
+  entrancePasses: [{ cost: "70.00", title: "Annual Entrance - Park", description: "12 months" }],
   operatingHours: [{ name: "Main", description: "Open all day" }],
   entranceFees: [{ cost: "35.00", title: "Vehicle", description: "7 days" }],
   activities: [{ id: "1", name: "Hiking" }, { id: "2", name: "Camping" }],
+};
+
+const ALL_DAY = {
+  monday: "All Day", tuesday: "All Day", wednesday: "All Day", thursday: "All Day",
+  friday: "All Day", saturday: "All Day", sunday: "All Day",
+};
+const CLOSED = {
+  monday: "Closed", tuesday: "Closed", wednesday: "Closed", thursday: "Closed",
+  friday: "Closed", saturday: "Closed", sunday: "Closed",
 };
 
 const ALERT = {
@@ -94,9 +106,14 @@ describe("getParkDetails", () => {
           altText: "Trees",
           title: "Grove",
           credit: "NPS",
+          caption: "Half Dome at dusk.",
         },
       ],
-      operatingHours: [{ name: "Main", description: "Open all day" }],
+      weatherInfo: "Summers are hot.",
+      entrancePasses: [{ cost: "70.00", title: "Annual Entrance - Park", description: "12 months" }],
+      contacts: { phones: [], emails: [] },
+      addresses: [],
+      operatingHours: [{ name: "Main", description: "Open all day", standardHours: null, exceptions: [] }],
       entranceFees: [
         { cost: "35.00", title: "Vehicle", description: "7 days" },
       ],
@@ -169,6 +186,74 @@ describe("getParkDetails", () => {
       fetchImpl,
     });
     expect(result!.images).toEqual([]);
+  });
+});
+
+describe("getParkDetails richer fields", () => {
+  async function mapped(extra: Record<string, unknown>) {
+    const fetchImpl = fakeFetch(jsonResponse({ data: [{ ...PARK, ...extra }] }));
+    return (await getParkDetails("seki", { apiKey: "k", fetchImpl }))!;
+  }
+
+  it("maps weatherInfo, captions and passes", async () => {
+    const r = await mapped({ weatherInfo: "<b>Mild</b> &amp; dry." });
+    expect(r.weatherInfo).toBe("Mild & dry.");
+    expect(r.images[0].caption).toBe("Half Dome at dusk.");
+    expect(r.entrancePasses).toEqual([{ cost: "70.00", title: "Annual Entrance - Park", description: "12 months" }]);
+  });
+
+  it("maps standard hours and exceptions", async () => {
+    const r = await mapped({
+      operatingHours: [
+        {
+          name: "Main",
+          description: "d",
+          standardHours: ALL_DAY,
+          exceptions: [{ name: "Winter", startDate: "2027-01-01", endDate: "2027-03-01", exceptionHours: CLOSED }],
+        },
+        { name: "Other", description: "no hours" },
+        { name: "Partial", description: "p", standardHours: { monday: "Closed" } },
+      ],
+    });
+    expect(r.operatingHours[0].standardHours).toEqual(ALL_DAY);
+    expect(r.operatingHours[0].exceptions).toEqual([
+      { name: "Winter", startDate: "2027-01-01", endDate: "2027-03-01", hours: CLOSED },
+    ]);
+    expect(r.operatingHours[1].standardHours).toBeNull();
+    expect(r.operatingHours[1].exceptions).toEqual([]);
+    expect(r.operatingHours[2].standardHours).toBeNull();
+  });
+
+  it("maps contacts and addresses", async () => {
+    const r = await mapped({
+      contacts: {
+        phoneNumbers: [
+          { type: "Voice", phoneNumber: "(209) 372-0200", extension: "" },
+          { type: "Fax", phoneNumber: "", extension: "" },
+        ],
+        emailAddresses: [{ emailAddress: "a@nps.gov" }, { emailAddress: "" }],
+      },
+      addresses: [
+        { type: "Physical", line1: "1 Main", line2: "", line3: "", city: "Yosemite", stateCode: "CA", postalCode: "95389" },
+      ],
+    });
+    expect(r.contacts.phones).toEqual([{ type: "Voice", number: "(209) 372-0200", extension: "" }]);
+    expect(r.contacts.emails).toEqual(["a@nps.gov"]);
+    expect(r.addresses).toEqual([
+      { type: "Physical", line1: "1 Main", line2: "", line3: "", city: "Yosemite", stateCode: "CA", postalCode: "95389" },
+    ]);
+  });
+
+  it("tolerates missing new fields", async () => {
+    const bare: Record<string, unknown> = { ...PARK };
+    delete bare.weatherInfo;
+    delete bare.entrancePasses;
+    const fetchImpl = fakeFetch(jsonResponse({ data: [bare] }));
+    const r = (await getParkDetails("seki", { apiKey: "k", fetchImpl }))!;
+    expect(r.weatherInfo).toBe("");
+    expect(r.entrancePasses).toEqual([]);
+    expect(r.contacts).toEqual({ phones: [], emails: [] });
+    expect(r.addresses).toEqual([]);
   });
 });
 

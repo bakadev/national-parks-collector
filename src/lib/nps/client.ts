@@ -1,6 +1,6 @@
 import "server-only";
 import { cleanNpsText } from "@/lib/nps/text";
-import type { NpsAlert, NpsParkDetails } from "@/lib/nps/types";
+import type { NpsAlert, NpsContacts, NpsHours, NpsParkDetails, NpsWeekHours } from "@/lib/nps/types";
 
 const BASE_URL = "https://developer.nps.gov/api/v1";
 /** NPS can be slow (a 200 after 35s has been measured), so give it room. Keep next.config.ts staticPageGenerationTimeout (240s) well above this. Nobody waits on this at request time. */
@@ -77,6 +77,40 @@ async function npsData(
   }
 }
 
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+
+/** A week of hours, or null unless all seven days are strings. */
+function week(v: unknown): NpsWeekHours | null {
+  if (!isObj(v) || !DAYS.every((d) => typeof v[d] === "string")) return null;
+  return Object.fromEntries(DAYS.map((d) => [d, text(v[d])])) as NpsWeekHours;
+}
+
+function mapHours(h: Obj): NpsHours {
+  return {
+    name: text(h.name),
+    description: text(h.description),
+    standardHours: week(h.standardHours),
+    exceptions: rows(h.exceptions).map((e) => ({
+      name: text(e.name),
+      startDate: str(e.startDate),
+      endDate: str(e.endDate),
+      hours: week(e.exceptionHours),
+    })),
+  };
+}
+
+function mapContacts(v: unknown): NpsContacts {
+  const c = isObj(v) ? v : {};
+  return {
+    phones: rows(c.phoneNumbers)
+      .map((p) => ({ type: text(p.type), number: text(p.phoneNumber), extension: text(p.extension) }))
+      .filter((p) => p.number !== ""),
+    emails: rows(c.emailAddresses)
+      .map((e) => text(e.emailAddress))
+      .filter((e) => e !== ""),
+  };
+}
+
 function mapPark(raw: Obj): NpsParkDetails {
   return {
     fullName: text(raw.fullName),
@@ -89,11 +123,25 @@ function mapPark(raw: Obj): NpsParkDetails {
         altText: text(i.altText),
         title: text(i.title),
         credit: text(i.credit),
+        caption: text(i.caption),
       })),
-    operatingHours: rows(raw.operatingHours).map((h) => ({
-      name: text(h.name),
-      description: text(h.description),
+    weatherInfo: text(raw.weatherInfo),
+    entrancePasses: rows(raw.entrancePasses).map((f) => ({
+      cost: text(f.cost),
+      title: text(f.title),
+      description: text(f.description),
     })),
+    contacts: mapContacts(raw.contacts),
+    addresses: rows(raw.addresses).map((a) => ({
+      type: text(a.type),
+      line1: text(a.line1),
+      line2: text(a.line2),
+      line3: text(a.line3),
+      city: text(a.city),
+      stateCode: text(a.stateCode),
+      postalCode: text(a.postalCode),
+    })),
+    operatingHours: rows(raw.operatingHours).map(mapHours),
     entranceFees: rows(raw.entranceFees).map((f) => ({
       cost: text(f.cost),
       title: text(f.title),

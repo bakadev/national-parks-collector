@@ -37,9 +37,13 @@ const ZION_DETAILS: NpsParkDetails = {
   description: "Follow the paths where ancient native people and pioneers walked.",
   url: "https://www.nps.gov/zion/index.htm",
   images: [
-    { url: "https://www.nps.gov/common/uploads/zion-1.jpg", altText: "Canyon walls at sunset", title: "Sunset", credit: "NPS/Jane Doe" },
+    { url: "https://www.nps.gov/common/uploads/zion-1.jpg", altText: "Canyon walls at sunset", title: "Sunset", credit: "NPS/Jane Doe", caption: "" },
   ],
-  operatingHours: [{ name: "Zion", description: "Open 24 hours a day, year-round." }],
+  weatherInfo: "",
+  entrancePasses: [],
+  contacts: { phones: [], emails: [] },
+  addresses: [],
+  operatingHours: [{ name: "Zion", description: "Open 24 hours a day, year-round.", standardHours: null, exceptions: [] }],
   entranceFees: [{ cost: "35.00", title: "Private Vehicle", description: "7 days" }],
   activities: ["Hiking", "Camping", "Stargazing"],
 };
@@ -158,7 +162,7 @@ describe("park page", () => {
 
   it("shows the unavailable note when details exist but every displayed field is empty", async () => {
     alerts.mockResolvedValue([]);
-    details.mockResolvedValue({ fullName: "", description: "", url: "", images: [], operatingHours: [], entranceFees: [], activities: [] });
+    details.mockResolvedValue({ fullName: "", description: "", url: "", images: [], weatherInfo: "", entrancePasses: [], contacts: { phones: [], emails: [] }, addresses: [], operatingHours: [], entranceFees: [], activities: [] });
     await renderLive("zion");
     expect(screen.getByText("Live park info is unavailable right now. Your collection is unaffected.")).toBeInTheDocument();
   });
