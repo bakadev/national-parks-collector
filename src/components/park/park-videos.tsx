@@ -79,6 +79,11 @@ export function ParkVideos({
                 <Play aria-hidden className="size-3 fill-current" />
                 <span>{formatDuration(video.durationMs)}</span>
               </p>
+              {video.credit.trim() && (
+                <p data-slot="video-credit" className="truncate text-xs text-muted-foreground" title={video.credit.trim()}>
+                  {video.credit.trim()}
+                </p>
+              )}
             </div>
           </li>
         ))}

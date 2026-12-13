@@ -71,6 +71,14 @@ describe("ParkVideos", () => {
     expect(screen.getByRole("button", { name: `Play ${FROGS.title}` })).toBeInTheDocument();
   });
 
+  it("credits each video under its title and duration, when NPS gives a credit", () => {
+    renderVideos([{ ...BIGHORN, credit: "NPS/Steven Bumgardner" }, { ...FROGS, credit: "  " }]);
+    const cards = within(screen.getByRole("region", { name: "Videos" })).getAllByRole("listitem");
+    const credit = within(cards[0]).getByText("NPS/Steven Bumgardner");
+    expect(credit).toHaveAttribute("data-slot", "video-credit");
+    expect(cards[1].querySelector("[data-slot=video-credit]")).toBeNull();
+  });
+
   it("swaps in a video with its source and captions track when play is pressed", () => {
     renderVideos([BIGHORN, FROGS]);
     fireEvent.click(screen.getByRole("button", { name: `Play ${BIGHORN.title}` }));
