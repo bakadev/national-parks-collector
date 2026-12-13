@@ -88,6 +88,21 @@ describe("ParkAlerts", () => {
     expect(screen.queryByRole("link", { name: /More info/ })).not.toBeInTheDocument();
   });
 
+  it("shows an alert with nothing to open as a plain row: icon and title, no trigger or chevron", () => {
+    const bare: NpsAlert = { ...FLOODS, id: "a5", title: "Visitor center closed today", description: "", url: "javascript:void(0)" };
+    const linkOnly: NpsAlert = { ...SHUTTLE, id: "a6", title: "Road work", description: " ", url: SHUTTLE.url };
+    render(<ParkAlerts alerts={[bare, linkOnly]} />);
+    const section = screen.getByRole("region", { name: "Current alerts (2)" });
+    expect(within(section).queryByRole("button", { name: /Visitor center closed today/ })).not.toBeInTheDocument();
+    const row = within(section).getByRole("heading", { level: 3, name: /Visitor center closed today/ }).closest("[data-slot=alert-row]")!;
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByRole("img", { name: "Information" })).toBeInTheDocument();
+    expect(row.querySelector("[data-slot=accordion-trigger-icon]")).toBeNull();
+    // A link alone is still worth opening.
+    fireEvent.click(within(section).getByRole("button", { name: /Road work/ }));
+    expect(within(section).getByRole("link", { name: "More info ↗" })).toHaveAttribute("href", SHUTTLE.url);
+  });
+
   it("labels warning rows with the warning icon and others with the information icon", () => {
     render(<ParkAlerts alerts={[SHUTTLE, CLOSURE]} />);
     expect(within(screen.getByRole("button", { name: /Kolob/ })).getByRole("img", { name: "Warning" })).toBeInTheDocument();
