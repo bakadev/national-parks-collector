@@ -56,3 +56,6 @@ next-env.d.ts
 # local-only: art originals (the app uses the processed copies in public/) and the VPS deployment guide
 design/generated/
 docs/deployment.md
+
+# finished patches and badges for share pictures (npm run gen:share-art; the dev, build and test hooks run it)
+/generated/

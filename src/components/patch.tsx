@@ -2,13 +2,13 @@ import type { CSSProperties } from "react";
 import { patchSrc } from "@/lib/art";
 import { getPark, parkFullName } from "@/lib/parks";
 import { letterName, PATCH_SIZES, type PatchSize } from "@/lib/patch-lettering";
+import { cssPolygon, PATCH_INNER, PATCH_OUTER } from "@/lib/patch-shape";
 import { cn } from "@/lib/utils";
 
 export { PATCH_SIZES, type PatchSize } from "@/lib/patch-lettering";
 
-// Shield geometry from design/canvas/Main.dc.html (Art kit).
-const OUTER = "polygon(50% 1.25%, 97.5% 12.9%, 97.5% 87.1%, 50% 98.75%, 2.5% 87.1%, 2.5% 12.9%)";
-const INNER = "polygon(50% 4.17%, 94% 15%, 94% 85%, 50% 95.8%, 6% 85%, 6% 15%)";
+const OUTER = cssPolygon(PATCH_OUTER);
+const INNER = cssPolygon(PATCH_INNER);
 
 const SUBLINE = "· NATIONAL PARK ·";
 
