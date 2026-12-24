@@ -1,6 +1,6 @@
 # Share page, visits and notes: design
 
-Status: **draft for the owner's approval.** Nothing is built yet.
+Status: **approved by the owner, 2026-12-24.** Nothing is built yet. Plan for release 1: `../plans/2026-12-24-share-page.md`.
 Mockup (approved 2026-12-24): private artifact "Share page and visits mockup"; its source is local-only in `design/generated/share-mockup/`. Where this document and the mockup differ, this document is right.
 
 ## Goal
@@ -124,7 +124,7 @@ Without a name, the "by Sam" part goes. The device share menu gets the title and
 
 - Their name (optional, as today), the whole collection, the first style, both previews, Copy and Share.
 - "A snapshot of today. Parks you add later need a new link."
-- **Their preview needs our server.** Opening `/share` with parks collected sends the parks, and the name once typing pauses, to draw the picture. It is sent in the request body, never in an address, and is neither stored nor logged. The privacy page says so. *(Owner to confirm: today's page promises that nothing about a guest's collection is sent to us.)*
+- **Their preview needs our server.** Opening `/share` with parks collected sends the parks, and the name once typing pauses, to draw the picture. It is sent in the request body, never in an address, and is neither stored nor logged. The privacy page says so. (Approved by the owner, 2026-12-24.)
 - Park, Badge, State and Image show a lock and lead to the existing sign-up prompt. A short card says what an account adds.
 - **Nothing collected** (guest or signed in): "Nothing to share yet", with a button to the map. If a signed-in person with nothing collected already has sharing on, the page also shows the sharing switch, so they can turn it off.
 
