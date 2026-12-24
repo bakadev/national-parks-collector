@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { SharedCollectionView } from "@/components/share/shared-collection-view";
+import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { PatchGrid } from "@/components/collection/patch-grid";
 import { ParkCardContent } from "@/components/map/park-card";
@@ -52,6 +54,24 @@ afterEach(() => {
 });
 
 describe("shared collection (view-only)", () => {
+  it("never mentions the wishlist, even to a signed-in visitor who has one", () => {
+    account.value = { status: "signed-in", user: null };
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    const { store } = wishlistStore(wishlistData(["arches"]));
+    render(
+      <CollectionProvider store={store}>
+        <WishlistProvider>
+          <CelebrationProvider>
+            <SharedCollectionView title="Rae’s collection" data={wishlistData([], ["zion"])} />
+          </CelebrationProvider>
+        </WishlistProvider>
+      </CollectionProvider>,
+    );
+    expect(screen.queryByText(/want to go/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /want to go/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Arches National Park, not yet collected" })).toBeInTheDocument();
+  });
+
   it("shows only the shared parks, without Collect buttons, whatever the visitor has collected", () => {
     seed(["acadia"]);
     render(

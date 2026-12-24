@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
+import { WISHLIST_LABEL } from "@/lib/wishlist";
+import { PIN_DOT, type PinState } from "./map-pin";
 
 /** The map's hatched "stitched" green, as a CSS fill. */
 const STITCH: CSSProperties = {
@@ -15,16 +17,32 @@ const ART: CSSProperties = {
   boxShadow: "inset 0 0 0 1.5px var(--map-complete-keyline)",
 };
 
-/** Collected / Not yet / State complete (stitched) / with park art, drawn like the map itself. */
-export function MapLegend({ className }: { className?: string }) {
+function Dot({ state }: { state: PinState }) {
+  return <span aria-hidden className={cn("size-3 rounded-full [--pin-dot:12px]", PIN_DOT[state])} />;
+}
+
+type MapLegendProps = {
+  /** Off for a shared collection, which never shows anyone's wishlist. */
+  wishlist?: boolean;
+  className?: string;
+};
+
+/** Collected / Want to go / Not yet / State complete (stitched) / with park art, drawn like the map itself. */
+export function MapLegend({ wishlist = true, className }: MapLegendProps) {
   return (
     <ul className={cn("flex flex-wrap gap-x-[18px] gap-y-2 text-[13px] text-muted-foreground", className)}>
       <li className="flex items-center gap-2">
-        <span aria-hidden className="size-3 rounded-full border-[1.5px] border-(--map-pin-collected-stroke) bg-sunset shadow-[0_0_0_0.5px_var(--map-pin-stroke)]" />
+        <Dot state="collected" />
         Collected
       </li>
+      {wishlist && (
+        <li className="flex items-center gap-2">
+          <Dot state="wishlist" />
+          {WISHLIST_LABEL}
+        </li>
+      )}
       <li className="flex items-center gap-2">
-        <span aria-hidden className="size-3 rounded-full border-[1.5px] border-(--map-pin-stroke) bg-(--map-pin)" />
+        <Dot state="none" />
         Not yet
       </li>
       <li className="flex items-center gap-2">

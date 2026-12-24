@@ -43,7 +43,7 @@ type USMapProps = {
  * (zoom-pane.tsx).
  */
 export function USMap({ selected, onSelectedChange, className }: USMapProps) {
-  const { data, collected } = useCollection();
+  const { data, collected, wishlisted } = useCollection();
   // SVG ids (hatch, filters, clip paths) unique to this map instance.
   const uid = `map${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -115,7 +115,7 @@ export function USMap({ selected, onSelectedChange, className }: USMapProps) {
           <MapPin
             key={p.park.slug}
             park={p.park}
-            collected={collected.has(p.park.slug)}
+            state={collected.has(p.park.slug) ? "collected" : wishlisted.has(p.park.slug) ? "wishlist" : "none"}
             active={card.open && card.slug === p.park.slug}
             onSelect={openFromPin(p.park.slug)}
             style={{ left: `${(p.x / w) * 100}%`, top: `${(p.y / h) * 100}%` }}

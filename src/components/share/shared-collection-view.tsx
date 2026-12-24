@@ -46,9 +46,9 @@ export function SharedCollectionView({ title, data }: { title: string; data: Col
 
       <SharedCollectionProvider slugs={slugs} data={data}>
         <section aria-label="Map" className="flex flex-col gap-3.5">
-          <MapLegend className="max-md:hidden md:self-end" />
+          <MapLegend wishlist={false} className="max-md:hidden md:self-end" />
           <USMap />
-          <MapLegend className="md:hidden" />
+          <MapLegend wishlist={false} className="md:hidden" />
         </section>
 
         <SharedMilestones data={data} />

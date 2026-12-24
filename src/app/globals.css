@@ -99,7 +99,6 @@
   --map-label: #5d665f;
   --map-pin: #ffffff;
   --map-pin-stroke: #7d7568;
-  --map-pin-collected-stroke: #ffffff;
   --map-texture-opacity: 0.55;
   --map-search: #ffffff;
   --map-search-border: #d3cbbb;
@@ -173,7 +172,6 @@
   --map-label: #a9b3ab;
   --map-pin: #f1ece0;
   --map-pin-stroke: #8f8676;
-  --map-pin-collected-stroke: #f1ece0;
   --map-texture-opacity: 0.3;
   --map-search: #1b2a25;
   --map-search-border: #3b524a;

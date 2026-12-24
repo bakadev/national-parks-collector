@@ -11,7 +11,7 @@ import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionStore } from "@/lib/collection/types";
-import { wishlistStore } from "@/test/wishlist-store";
+import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 
 const account = vi.hoisted(() => ({ status: "guest" as "loading" | "guest" | "signed-in" }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
@@ -310,6 +310,30 @@ describe("the park card's Want to go button", () => {
   });
 });
 
+describe("want-to-go pins", () => {
+  beforeEach(() => setViewport(true));
+  afterEach(cleanup);
+  const dot = (name: string) => screen.getByRole("button", { name }).querySelector("span")!;
+
+  it("names the three states and draws each differently", () => {
+    account.status = "signed-in";
+    setup(wishlistStore(wishlistData(["zion"], ["arches"])).store);
+    const want = dot("Zion National Park, want to go");
+    const got = dot("Arches National Park, collected");
+    const not = dot("Acadia National Park, not yet collected");
+    expect(want).toHaveClass("border-sunset", "bg-(--map-pin)");
+    expect(got).toHaveClass("border-sunset", "bg-sunset");
+    expect(not).toHaveClass("border-(--map-pin-stroke)", "bg-(--map-pin)");
+  });
+
+  it("never counts toward completing a state", () => {
+    account.status = "signed-in";
+    // Every Utah park is on the list and none is collected.
+    const { container } = setup(wishlistStore(wishlistData(UTAH)).store);
+    expect(container.querySelector('path[data-fips="49"]')).not.toHaveAttribute("data-fill");
+  });
+});
+
 describe("map legend", () => {
   afterEach(cleanup);
 
@@ -319,5 +343,17 @@ describe("map legend", () => {
     expect(screen.getByText("Not yet")).toBeInTheDocument();
     expect(screen.getByText("State complete")).toBeInTheDocument();
     expect(screen.getByText("with park art")).toBeInTheDocument();
+  });
+
+  const items = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+
+  it("puts Want to go between Collected and Not yet", () => {
+    render(<MapLegend />);
+    expect(items()).toEqual(["Collected", "Want to go", "Not yet", "State complete", "with park art"]);
+  });
+
+  it("leaves Want to go out for a shared collection", () => {
+    render(<MapLegend wishlist={false} />);
+    expect(items()).toEqual(["Collected", "Not yet", "State complete", "with park art"]);
   });
 });
