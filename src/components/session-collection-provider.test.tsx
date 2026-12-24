@@ -52,6 +52,8 @@ const api = vi.hoisted(() => ({
   put: vi.fn(),
   remove: vi.fn(),
   merge: vi.fn(),
+  putWishlist: vi.fn(),
+  removeWishlist: vi.fn(),
 }));
 
 vi.mock("@/lib/collection/account-api", async (importOriginal) => ({
@@ -64,6 +66,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import { AccountApiError } from "@/lib/collection/account-api";
 import { useCollection } from "@/lib/collection/context";
+import { rememberIntent, takeIntent } from "@/lib/wishlist-intent";
 import {
   AuthError,
   EXISTING_ACCOUNT_MESSAGE,
@@ -135,6 +138,7 @@ const parksText = () => screen.getByTestId("parks").textContent;
 describe("SessionCollectionProvider", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     auth.set({ data: null, isPending: false });
     auth.refetch.mockClear();
     auth.signOut.mockClear();
@@ -145,6 +149,7 @@ describe("SessionCollectionProvider", () => {
     api.load.mockResolvedValue(data({}));
     api.put.mockResolvedValue(undefined);
     api.remove.mockResolvedValue(undefined);
+    api.putWishlist.mockResolvedValue(undefined);
   });
   afterEach(cleanup);
 
@@ -707,6 +712,65 @@ describe("SessionCollectionProvider", () => {
       name: "Cara",
       image: null,
       email: "c@example.com",
+    });
+  });
+
+  describe("the park a guest tapped before signing up", () => {
+    const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+
+    it("is saved once, after the signup merge finishes", async () => {
+      const guest = { arches: { collectedAt: OLD } };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data(guest)));
+      rememberIntent("zion");
+      const merge = deferred<CollectionData>();
+      api.merge.mockReturnValue(merge.promise);
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await settle();
+      expect(api.putWishlist).not.toHaveBeenCalled();
+      merge.resolve(data(guest));
+      await waitFor(() => expect(api.putWishlist).toHaveBeenCalledTimes(1));
+      expect(api.putWishlist.mock.calls[0][0]).toBe("zion");
+      expect(takeIntent()).toBeNull();
+      act(() => void window.dispatchEvent(new Event("focus")));
+      await settle();
+      expect(api.putWishlist).toHaveBeenCalledTimes(1);
+    });
+
+    it("is saved after a plain load when there is nothing to merge", async () => {
+      rememberIntent("zion");
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(api.putWishlist).toHaveBeenCalledTimes(1));
+      expect(api.merge).not.toHaveBeenCalled();
+    });
+
+    it("is dropped when the account has already collected it", async () => {
+      rememberIntent("zion");
+      api.load.mockResolvedValue(data({ zion: { collectedAt: OLD } }));
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await waitFor(() => expect(parksText()).toBe("zion"));
+      await settle();
+      expect(api.putWishlist).not.toHaveBeenCalled();
+      expect(takeIntent()).toBeNull();
+    });
+
+    it("isn't saved for a guest, and is kept for when they do sign in", async () => {
+      rememberIntent("zion");
+      renderProvider();
+      await settle();
+      expect(api.putWishlist).not.toHaveBeenCalled();
+      expect(takeIntent()).toBe("zion");
+    });
+
+    it("is cleared by sign-out", async () => {
+      auth.set(signedIn(ALICE));
+      renderProvider();
+      await settle();
+      rememberIntent("zion");
+      await userEvent.click(screen.getByText("sign out"));
+      expect(takeIntent()).toBeNull();
     });
   });
 });

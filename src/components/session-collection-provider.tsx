@@ -17,6 +17,7 @@ import { AccountStore } from "@/lib/collection/account-store";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
+import { clearIntent, takeIntent } from "@/lib/wishlist-intent";
 
 export const SAVE_ERROR_MESSAGE = "Couldn’t save that change. Check your connection and try again.";
 
@@ -239,7 +240,11 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     }
     if (syncedFor.current === userId) return;
     syncedFor.current = userId;
-    void syncAccount(userId, accountStore, onSyncError);
+    void syncAccount(userId, accountStore, onSyncError).then(() => {
+      // Only now is it known which parks the account holds: the store ignores a collected one.
+      const tapped = takeIntent();
+      if (tapped) accountStore.setWishlisted(tapped, true);
+    });
   }, [userId, accountStore, onSyncError]);
 
   // Pick up changes from other tabs and devices when the tab comes back.
@@ -255,6 +260,7 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     accountStore?.dispose();
     if (userId) AccountStore.clearCache(userId);
     removeItem(LAST_USER_KEY);
+    clearIntent();
   }, [accountStore, userId]);
 
   const signOut = useCallback(async () => {
