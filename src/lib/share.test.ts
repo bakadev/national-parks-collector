@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PARKS } from "@/data/parks";
-import { SHARE_ORDER, cleanShareName, decodeShare, encodeShare, sharePath, shareTitle, sharedCollection } from "@/lib/share";
+import { SHARE_ORDER, cleanShareName, decodeShare, encodeShare, orderedCollection, sharePath, shareTitle, sharedCollection } from "@/lib/share";
 
 describe("share links", () => {
   it("covers every park exactly once", () => {
@@ -62,5 +62,12 @@ describe("share links", () => {
     const data = sharedCollection(["zion", "arches"]);
     expect(Object.keys(data.parks)).toEqual(["arches", "zion"]);
     expect(Date.parse(data.parks.arches.collectedAt)).toBeLessThan(Date.parse(data.parks.zion.collectedAt));
+  });
+
+  it("keeps a given order with made-up dates, never real ones", () => {
+    const { parks } = orderedCollection(["zion", "arches"]);
+    expect(Object.keys(parks)).toEqual(["zion", "arches"]);
+    expect(Date.parse(parks.zion.collectedAt)).toBeLessThan(Date.parse(parks.arches.collectedAt));
+    expect(parks.zion.collectedAt.startsWith("2000-01-01")).toBe(true);
   });
 });

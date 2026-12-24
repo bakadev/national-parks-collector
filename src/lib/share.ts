@@ -77,17 +77,21 @@ export function shareTitle(name: string): string {
   return name ? `${name}’s collection` : "A national parks collection";
 }
 
-/**
- * A collection for the shared page. Links carry no dates, so parks get made-up ones in A–Z
- * order: "earliest collected" (which picks a complete state's map art) is then the first A–Z.
- */
-export function sharedCollection(slugs: readonly string[]): CollectionData {
+/** A collection with made-up dates that keep the given order, so no real collected time travels with it. */
+export function orderedCollection(slugs: readonly string[]): CollectionData {
   const base = Date.UTC(2000, 0, 1);
-  const sorted = [...slugs].sort();
   return {
     version: 1,
-    parks: Object.fromEntries(sorted.map((slug, i) => [slug, { collectedAt: new Date(base + i * 1000).toISOString() }])),
+    parks: Object.fromEntries(slugs.map((slug, i) => [slug, { collectedAt: new Date(base + i * 1000).toISOString() }])),
   };
+}
+
+/**
+ * A collection for a guest's shared page. Links carry no order, so parks go A–Z: "earliest
+ * collected" (which picks a complete state's map art) is then the first A–Z.
+ */
+export function sharedCollection(slugs: readonly string[]): CollectionData {
+  return orderedCollection([...slugs].sort());
 }
 
 /** "12 of 63 national parks collected · 2 of 32 states complete", for descriptions and previews. */

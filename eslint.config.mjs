@@ -7,6 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Local-only art and mockups, and built share art (both gitignored).
+    "design/generated/**",
+    "generated/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
