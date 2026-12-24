@@ -9,36 +9,14 @@ const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { useWishlist, WishlistProvider } from "@/components/wishlist/wishlist-context";
+import { WishlistToggle } from "@/components/wishlist/wishlist-toggle";
 import { CollectionProvider } from "@/lib/collection/context";
-import { withWishlist, type CollectionData, type CollectionStore } from "@/lib/collection/types";
+import type { CollectionData } from "@/lib/collection/types";
+import { ViewOnlyProvider } from "@/lib/collection/view-only";
 import { rememberIntent, takeIntent } from "@/lib/wishlist-intent";
-
-const OLD = "2026-01-01T00:00:00.000Z";
-
-/** An in-memory store with a wishlist, standing in for the account store. */
-function memoryStore(initial: CollectionData = { version: 1, parks: {} }) {
-  let data = initial;
-  const listeners = new Set<() => void>();
-  const calls: [string, boolean][] = [];
-  const store: CollectionStore = {
-    getSnapshot: () => data,
-    subscribe: (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    setCollected: () => {},
-    setWishlisted: (slug, on) => {
-      calls.push([slug, on]);
-      const wishlist = { ...data.wishlist };
-      if (on) wishlist[slug] = { addedAt: OLD };
-      else delete wishlist[slug];
-      data = withWishlist(data.parks, wishlist);
-      listeners.forEach((l) => l());
-    },
-  };
-  return { store, calls };
-}
+import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 
 function setDesktop(desktop: boolean) {
   Object.defineProperty(window, "matchMedia", {
@@ -64,7 +42,7 @@ function Tap({ slug }: { slug: string }) {
 
 function setup(status: typeof account.status, initial?: CollectionData) {
   account.status = status;
-  const { store, calls } = memoryStore(initial);
+  const { store, calls } = wishlistStore(initial);
   const tree = () => (
     <StrictMode>
       <CollectionProvider store={store}>
@@ -190,5 +168,42 @@ describe("WishlistProvider", () => {
     await tap();
     await become("signed-in");
     expect(calls).toEqual([["arches", true]]);
+  });
+});
+
+describe("WishlistToggle", () => {
+  function renderToggle(variant: "pill" | "icon", data?: CollectionData, viewOnly = false) {
+    account.status = "signed-in";
+    const { store } = wishlistStore(data);
+    return render(
+      <CollectionProvider store={store}>
+        <WishlistProvider>
+          <CelebrationProvider>
+            <ViewOnlyProvider value={viewOnly}>
+              <WishlistToggle slug="zion" name="Zion" variant={variant} />
+            </ViewOnlyProvider>
+          </CelebrationProvider>
+        </WishlistProvider>
+      </CollectionProvider>,
+    );
+  }
+
+  it.each(["pill", "icon"] as const)("%s: is named for the park and shows whether it's on the list", async (variant) => {
+    renderToggle(variant);
+    const button = screen.getByRole("button", { name: "Want to go Zion" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(button).toHaveAccessibleName("Want to go Zion");
+  });
+
+  it("isn't shown for a collected park", () => {
+    renderToggle("pill", wishlistData([], ["zion"]));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("isn't shown on someone else's collection", () => {
+    renderToggle("pill", undefined, true);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

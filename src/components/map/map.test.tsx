@@ -7,9 +7,15 @@ import { CelebrationProvider } from "@/components/celebration/celebration-contex
 import { ParkSearch } from "@/components/map/park-search";
 import { MapLegend } from "@/components/map/map-legend";
 import { USMap } from "@/components/map/us-map";
+import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionStore } from "@/lib/collection/types";
+import { wishlistStore } from "@/test/wishlist-store";
+
+const account = vi.hoisted(() => ({ status: "guest" as "loading" | "guest" | "signed-in" }));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: vi.fn() }));
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -67,9 +73,11 @@ function setup(store: CollectionStore = seeded()) {
   const user = userEvent.setup();
   const view = render(
     <CollectionProvider store={store}>
-      <CelebrationProvider>
-        <Harness />
-      </CelebrationProvider>
+      <WishlistProvider>
+        <CelebrationProvider>
+          <Harness />
+        </CelebrationProvider>
+      </WishlistProvider>
     </CollectionProvider>,
   );
   return { user, store, ...view };
@@ -82,6 +90,7 @@ const PIN_LABEL = /National Park( of American Samoa)?, (collected|not yet collec
 
 describe("interactive map", () => {
   beforeEach(() => {
+    account.status = "guest";
     setViewport(true);
     // jsdom gaps used by cmdk.
     Element.prototype.scrollIntoView ??= () => {};
@@ -259,6 +268,45 @@ describe("interactive map", () => {
     const sheet = await screen.findByRole("dialog", { name: "Zion National Park" });
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Zion National Park" })).toBeNull());
+  });
+});
+
+describe("the park card's Want to go button", () => {
+  beforeEach(() => setViewport(true));
+  afterEach(cleanup);
+
+  const openZion = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "Zion National Park, not yet collected" }));
+    return screen.findByRole("dialog", { name: "Zion National Park" });
+  };
+
+  it("signed in: adds the park and leaves the card open", async () => {
+    account.status = "signed-in";
+    const { store, calls } = wishlistStore();
+    const { user } = setup(store);
+    const card = await openZion(user);
+    await user.click(within(card).getByRole("button", { name: "Want to go Zion" }));
+    expect(calls).toEqual([["zion", true]]);
+    expect(within(card).getByRole("button", { name: "Want to go Zion" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it.each([true, false])("guest (desktop: %s): the card gives way to the sign-up prompt", async (desktop) => {
+    setViewport(desktop);
+    account.status = "guest";
+    const { user } = setup();
+    const card = await openZion(user);
+    await user.click(within(card).getByRole("button", { name: "Want to go Zion" }));
+    expect(await screen.findByRole("dialog", { name: "Save Zion for later" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Zion National Park" })).toBeNull());
+  });
+
+  it("while the session loads: the card closes, so a late prompt never stacks on it", async () => {
+    account.status = "loading";
+    const { user } = setup();
+    const card = await openZion(user);
+    await user.click(within(card).getByRole("button", { name: "Want to go Zion" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 

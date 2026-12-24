@@ -8,6 +8,7 @@ import { PARKS } from "@/data/parks";
 import { HomeHero } from "@/components/home/home-hero";
 import { pickNextMilestone } from "@/components/home/next-milestone";
 import { RecentlyCollected } from "@/components/home/recently-collected";
+import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { MILESTONES } from "@/lib/milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
@@ -268,9 +269,11 @@ describe("HomeMap", () => {
     const user = userEvent.setup();
     render(
       <CollectionProvider store={seeded([])}>
+        <WishlistProvider>
         <CelebrationProvider>
           <HomeMap />
         </CelebrationProvider>
+        </WishlistProvider>
       </CollectionProvider>,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -288,10 +291,12 @@ describe("home skip link", () => {
     setViewport(true);
     const { container } = render(
       <CollectionProvider store={new LocalStorageStore(null)}>
+        <WishlistProvider>
         <CelebrationProvider>
           <HomeMap />
           <RecentlyCollected />
         </CelebrationProvider>
+        </WishlistProvider>
       </CollectionProvider>,
     );
     const skip = screen.getByRole("link", { name: "Skip the map" });

@@ -1,6 +1,7 @@
 "use client";
 
 import { CollectToggle } from "@/components/collect-toggle";
+import { WishlistToggle } from "@/components/wishlist/wishlist-toggle";
 import type { Park } from "@/data/parks";
 import { NpsLink } from "./nps-link";
 import { npsHref } from "./park-links";
@@ -11,13 +12,14 @@ type StickyCollectBarProps = {
 };
 
 /**
- * Phones only: the Collect toggle and an nps.gov icon link, pinned just above the tab bar
+ * Phones only: the Collect toggle, the wishlist bookmark and an nps.gov icon link, pinned just above the tab bar
  * (whose height is 66px plus max(18px, safe-area inset)).
  */
 export function StickyCollectBar({ park, npsUrl }: StickyCollectBarProps) {
   return (
     <div data-sticky-bar className="fixed inset-x-0 bottom-[calc(66px+max(18px,env(safe-area-inset-bottom)))] z-30 flex gap-2.5 border-t border-border bg-card px-4 py-3 md:hidden">
       <CollectToggle slug={park.slug} name={park.name} className="flex-1" />
+      <WishlistToggle slug={park.slug} name={park.name} variant="icon" className="size-12 border" />
       <NpsLink
         fallback={npsHref(park)}
         href={npsUrl}

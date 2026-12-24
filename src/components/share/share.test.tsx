@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { PatchGrid } from "@/components/collection/patch-grid";
 import { ParkCardContent } from "@/components/map/park-card";
 import { SHARE_NAME_KEY, ShareButton } from "@/components/share/share-dialog";
@@ -34,7 +35,9 @@ function seed(slugs: string[]) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <CollectionProvider store={new LocalStorageStore()}>
-      <CelebrationProvider>{children}</CelebrationProvider>
+      <WishlistProvider>
+        <CelebrationProvider>{children}</CelebrationProvider>
+      </WishlistProvider>
     </CollectionProvider>
   );
 }

@@ -6,12 +6,16 @@ import ParkPage, { generateMetadata, generateStaticParams } from "@/app/parks/[s
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { ParkHeader } from "@/components/park/park-header";
 import { ParkLiveSections } from "@/components/park/park-live-sections";
+import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { getPark } from "@/lib/parks";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import { getParkAlerts, getParkDetails, getParkVideos } from "@/lib/nps/client";
 import type { NpsAlert, NpsParkDetails, NpsVideo } from "@/lib/nps/types";
 
+const account = vi.hoisted(() => ({ status: "guest" as "loading" | "guest" | "signed-in" }));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/data/park-outlines.generated.json", () => ({
   default: { yosemite: { d: "M0 0L120 0L120 80Z", w: 120, h: 80 } },
@@ -149,7 +153,9 @@ const props = (slug: string) => ({ params: Promise.resolve({ slug }), searchPara
 function renderWithProviders(ui: ReactNode) {
   return render(
     <CollectionProvider store={new LocalStorageStore(null)}>
-      <CelebrationProvider>{ui}</CelebrationProvider>
+      <WishlistProvider>
+        <CelebrationProvider>{ui}</CelebrationProvider>
+      </WishlistProvider>
     </CollectionProvider>,
   );
 }
@@ -533,5 +539,21 @@ describe("park live sections", () => {
     await renderLive("american-samoa");
     expect(screen.getByRole("heading", { name: "Plan your visit" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "On this page" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Want to go on the park page", () => {
+  afterEach(cleanup);
+
+  it("sits beside Collect in the header and in the phone's sticky bar", async () => {
+    details.mockResolvedValue(null);
+    alerts.mockResolvedValue([]);
+    videos.mockResolvedValue([]);
+    const { container } = await renderPage("zion");
+    const all = screen.getAllByRole("button", { name: "Want to go Zion" });
+    expect(all).toHaveLength(2);
+    const bar = container.querySelector<HTMLElement>("[data-sticky-bar]")!;
+    expect(within(bar).getByRole("button", { name: "Want to go Zion" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Zion National Park" })).getByRole("button", { name: "Want to go Zion" })).toBeInTheDocument();
   });
 });

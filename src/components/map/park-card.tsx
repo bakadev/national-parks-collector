@@ -7,6 +7,7 @@ import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Popover } from "@/components/ui/popover";
+import { WishlistToggle } from "@/components/wishlist/wishlist-toggle";
 import type { Park } from "@/data/parks";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useCollection } from "@/lib/collection/context";
@@ -21,16 +22,16 @@ type ParkCardContentProps = {
   slug: string;
   /** `popover` follows the Home board's card, `sheet` the phone board's bottom sheet. */
   variant?: Variant;
-  /** Called just before a collect (not an un-collect), so the host can close the card. */
-  onBeforeCollect?: () => void;
+  /** Called just before another dialog may open (a collect's celebration, the sign-up prompt), so the host can close the card. */
+  onBeforeDialog?: () => void;
 };
 
 export function parkSubtitle(park: Pick<Park, "states" | "established">): string {
   return `${stateNamesOf(park)} · Est. ${park.established}`;
 }
 
-/** Patch, name, states and year, a Collect toggle and a link to the park page. */
-export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: ParkCardContentProps) {
+/** Patch, name, states and year, Collect and wishlist toggles and a link to the park page. */
+export function ParkCardContent({ slug, variant = "popover", onBeforeDialog }: ParkCardContentProps) {
   const { isCollected } = useCollectAction();
   // A shared collection: show its state (not the visitor's own) and no Collect button.
   const viewOnly = useViewOnly();
@@ -46,7 +47,7 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
     <div className={cn("flex flex-col", sheet ? "gap-4" : "gap-3.5")}>
       <div className={cn("flex items-center", sheet ? "gap-4" : "gap-3.5")}>
         <Patch slug={park.slug} name={park.name} collected={collected} size="sm" />
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <NameTag
             className={cn(
               "m-0 font-display font-semibold text-foreground",
@@ -57,6 +58,13 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
           </NameTag>
           <p className="text-sm text-muted-foreground">{parkSubtitle(park)}</p>
         </div>
+        <WishlistToggle
+          slug={slug}
+          name={park.name}
+          variant="icon"
+          className="-mt-1 -mr-2 self-start"
+          onBeforePrompt={onBeforeDialog}
+        />
       </div>
       <div
         className={cn(
@@ -75,7 +83,7 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeCollect }: 
           size={sheet ? "lg" : "md"}
           className={sheet ? "text-[15px]" : undefined}
           onBeforeToggle={(wasCollected) => {
-            if (!wasCollected) onBeforeCollect?.();
+            if (!wasCollected) onBeforeDialog?.();
           }}
         />
         )}
@@ -117,7 +125,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
 
   const label = parkFullName(park);
   const finalFocus = () => returnFocus?.() ?? true;
-  const beforeCollect = () => {
+  const beforeDialog = () => {
     returnFocus?.()?.focus();
     onOpenChange(false);
   };
@@ -140,7 +148,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
               finalFocus={finalFocus}
               className="w-[300px] origin-(--transform-origin) rounded-[18px] bg-card p-4 text-card-foreground shadow-(--shadow-map-card) ring-1 ring-border outline-none duration-150 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
             >
-              <ParkCardContent slug={park.slug} onBeforeCollect={beforeCollect} />
+              <ParkCardContent slug={park.slug} onBeforeDialog={beforeDialog} />
             </PopoverPrimitive.Popup>
           </PopoverPrimitive.Positioner>
         </PopoverPrimitive.Portal>
@@ -156,7 +164,7 @@ export function ResponsiveParkCard({ slug, open, onOpenChange, anchor, returnFoc
       >
         <div className="flex flex-col gap-4 px-5 pt-2.5 pb-[max(24px,env(safe-area-inset-bottom))]">
           <div aria-hidden className="h-[5px] w-10 self-center rounded-full bg-(--map-search-border)" />
-          <ParkCardContent slug={park.slug} variant="sheet" onBeforeCollect={beforeCollect} />
+          <ParkCardContent slug={park.slug} variant="sheet" onBeforeDialog={beforeDialog} />
           <DrawerClose className="relative -mt-1 min-h-9 self-center rounded-full px-5 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']">
             Close
           </DrawerClose>

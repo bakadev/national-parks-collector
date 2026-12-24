@@ -3,6 +3,7 @@
 import { useCollectAction } from "@/components/celebration/celebration-context";
 import { CollectToggle } from "@/components/collect-toggle";
 import { Patch } from "@/components/patch";
+import { WishlistToggle } from "@/components/wishlist/wishlist-toggle";
 import type { Park } from "@/data/parks";
 import { REGIONS, type RegionId } from "@/data/regions";
 import { parkFullName } from "@/lib/parks";
@@ -77,8 +78,9 @@ export function ParkHeader({ park, npsUrl, outline }: ParkHeaderProps) {
             <span aria-hidden>·</span>
             <span>{region}</span>
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 md:pt-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-3 md:justify-start md:pt-1.5">
             <CollectToggle slug={park.slug} name={park.name} className="px-[22px] max-md:hidden" />
+            <WishlistToggle slug={park.slug} name={park.name} variant="pill" className="max-md:hidden" />
             <NpsLink fallback={npsHref(park)} href={npsUrl} className={cn(linkClass, "max-md:hidden")}>
               nps.gov ↗
             </NpsLink>
