@@ -1,6 +1,7 @@
 "use client";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useCollectAction } from "@/components/celebration/celebration-context";
 import { CollectToggle } from "@/components/collect-toggle";
@@ -58,45 +59,53 @@ export function ParkCardContent({ slug, variant = "popover", onBeforeDialog }: P
           </NameTag>
           <p className="text-sm text-muted-foreground">{parkSubtitle(park)}</p>
         </div>
-        <WishlistToggle
-          slug={slug}
-          name={park.name}
-          variant="icon"
-          className="-mt-1 -mr-2 self-start"
-          onBeforePrompt={onBeforeDialog}
-        />
       </div>
-      <div
-        className={cn(
-          sheet ? "grid gap-2.5" : "flex items-center justify-between gap-2.5",
-          sheet && !viewOnly && "grid-cols-2",
-        )}
-      >
-        {viewOnly ? (
+      {viewOnly ? (
+        <div className={cn(sheet ? "grid" : "flex items-center justify-between gap-2.5")}>
           <p className={cn("font-semibold text-muted-foreground", sheet ? "sr-only" : "text-sm")}>
             {collected ? "Collected" : "Not yet collected"}
           </p>
-        ) : (
-        <CollectToggle
-          slug={slug}
-          name={park.name}
-          size={sheet ? "lg" : "md"}
-          className={sheet ? "text-[15px]" : undefined}
-          onBeforeToggle={(wasCollected) => {
-            if (!wasCollected) onBeforeDialog?.();
-          }}
-        />
-        )}
-        <Link
-          href={`/parks/${park.slug}`}
-          className={cn(
-            "inline-flex items-center justify-center rounded-full font-semibold text-primary outline-none hover:text-primary/80 focus-visible:ring-3 focus-visible:ring-ring/50",
-            sheet ? "min-h-12 border border-(--map-search-border) text-[15px]" : "min-h-11 px-1 text-sm",
-          )}
-        >
-          View park →
-        </Link>
-      </div>
+          <Link
+            href={`/parks/${park.slug}`}
+            className={cn(
+              "inline-flex items-center justify-center rounded-full font-semibold text-primary outline-none hover:text-primary/80 focus-visible:ring-3 focus-visible:ring-ring/50",
+              sheet ? "min-h-12 border border-(--map-search-border) text-[15px]" : "min-h-11 px-1 text-sm",
+            )}
+          >
+            View park →
+          </Link>
+        </div>
+      ) : (
+        // The same row as the phone park page's sticky bar, with our park page in place of nps.gov.
+        <div className="flex gap-2.5">
+          <CollectToggle
+            slug={slug}
+            name={park.name}
+            size={sheet ? "lg" : "md"}
+            className="flex-1"
+            onBeforeToggle={(wasCollected) => {
+              if (!wasCollected) onBeforeDialog?.();
+            }}
+          />
+          <WishlistToggle
+            slug={slug}
+            name={park.name}
+            variant="icon"
+            className={cn("border", sheet && "size-12")}
+            onBeforePrompt={onBeforeDialog}
+          />
+          <Link
+            href={`/parks/${park.slug}`}
+            aria-label={`View ${park.name} park page`}
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-full border border-(--map-search-border) text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+              sheet ? "size-12" : "size-11",
+            )}
+          >
+            <ArrowRight aria-hidden className="size-5" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

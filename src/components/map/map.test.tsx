@@ -301,6 +301,17 @@ describe("the park card's Want to go button", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Zion National Park" })).toBeNull());
   });
 
+  it.each([true, false])("sits in one row (desktop: %s): Collect, Want to go, then the park page", async (desktop) => {
+    setViewport(desktop);
+    const { user } = setup();
+    const card = await openZion(user);
+    const collect = within(card).getByRole("button", { name: "Collect Zion" });
+    const bookmark = within(card).getByRole("button", { name: "Want to go Zion" });
+    const link = within(card).getByRole("link", { name: "View Zion park page" });
+    expect(link).toHaveAttribute("href", "/parks/zion");
+    expect([...collect.parentElement!.children]).toEqual([collect, bookmark, link]);
+  });
+
   it("while the session loads: the card closes, so a late prompt never stacks on it", async () => {
     account.status = "loading";
     const { user } = setup();

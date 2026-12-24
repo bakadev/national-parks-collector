@@ -11,7 +11,7 @@ import { useWishlist } from "./wishlist-context";
 const VARIANTS = {
   /** Beside Collect in the desktop park header. */
   pill: "min-h-12 gap-2 border px-5 text-base font-semibold",
-  /** The phone's sticky bar (bordered by its host) and the map card. */
+  /** The phone's sticky bar and the map card, which add the border. */
   icon: "size-11",
 } as const;
 
