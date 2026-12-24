@@ -306,27 +306,40 @@ describe("/api/me merge only on signup", () => {
 describe("/api/me share", () => {
   beforeEach(resetDb);
 
-  it("creates, toggles and resets the link", async () => {
+  const patch = async (h: Headers, body: unknown) => (await patchShare(req("PATCH", body, h))).json();
+
+  it("creates, uses, toggles and resets the link", async () => {
     const h = await signedIn();
+    const show = { name: true, map: true, milestones: true };
     const first = await (await getShare(req("GET", undefined, h))).json();
-    expect(first.enabled).toBe(true);
-    expect(first.code).toMatch(/^[A-Za-z0-9_-]{10}$/);
+    expect(first).toEqual({ code: expect.stringMatching(/^[A-Za-z0-9_-]{10}$/), state: "new", show });
+
+    expect(await patch(h, { use: true })).toEqual({ code: first.code, state: "on", show });
 
     const off = await patchShare(req("PATCH", { enabled: false }, h));
     expect(off.status).toBe(200);
     expect(off.headers.get("cache-control")).toBe("no-store");
-    expect(await off.json()).toEqual({ code: first.code, enabled: false });
+    expect(await off.json()).toEqual({ code: first.code, state: "off", show });
+
+    expect((await patch(h, { use: true })).state).toBe("off");
+    expect((await patch(h, { show: { name: false } })).show).toEqual({ ...show, name: false });
 
     const reset = await (await resetShare(req("POST", undefined, h))).json();
-    expect(reset.enabled).toBe(false);
+    expect(reset.state).toBe("off");
+    expect(reset.show.name).toBe(false);
     expect(reset.code).not.toBe(first.code);
   });
 
   it.each([
-    ["a string", { enabled: "yes" }, undefined],
-    ["missing", {}, undefined],
-    ["not JSON", undefined, "{nope"],
-  ])("rejects enabled that is %s with 400", async (_n, body, raw) => {
+    ["enabled is a string", { enabled: "yes" }, undefined],
+    ["it is empty", {}, undefined],
+    ["it asks for two things", { enabled: true, use: true }, undefined],
+    ["use is false", { use: false }, undefined],
+    ["show is empty", { show: {} }, undefined],
+    ["show names something else", { show: { wishlist: true } }, undefined],
+    ["show isn't a boolean", { show: { name: "no" } }, undefined],
+    ["it isn't JSON", undefined, "{nope"],
+  ])("rejects a change with 400 when %s", async (_n, body, raw) => {
     const h = await signedIn();
     const res = await patchShare(req("PATCH", body, h, raw));
     expect(res.status).toBe(400);

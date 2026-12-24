@@ -40,7 +40,7 @@ beforeEach(() => {
   for (const fn of [signOut, deleteAccount, refreshUser, push, auth.signInWithGoogle, fetchMock, toast.error]) fn.mockReset();
   deleteAccount.mockResolvedValue(undefined);
   vi.stubGlobal("fetch", fetchMock);
-  routes({ "GET /api/me/share": { json: { code: "abc123", enabled: true } } });
+  routes({ "GET /api/me/share": { json: { code: "abc123", state: "on" } } });
 });
 afterEach(() => {
   cleanup();
@@ -118,7 +118,7 @@ describe("profile card", () => {
 
   test("saving sends the trimmed name, refreshes the user and says Saved", async () => {
     routes({
-      "GET /api/me/share": { json: { code: "abc123", enabled: true } },
+      "GET /api/me/share": { json: { code: "abc123", state: "on" } },
       "PATCH /api/me/profile": { json: { name: "Grace" } },
     });
     render(<AccountView />);
@@ -134,7 +134,7 @@ describe("profile card", () => {
 
   test("a failed save says so and does not refresh", async () => {
     routes({
-      "GET /api/me/share": { json: { code: "abc123", enabled: true } },
+      "GET /api/me/share": { json: { code: "abc123", state: "on" } },
       "PATCH /api/me/profile": { ok: false },
     });
     render(<AccountView />);
@@ -156,7 +156,7 @@ describe("sharing card", () => {
   });
 
   test("when sharing is off the switch is off and there is no link", async () => {
-    routes({ "GET /api/me/share": { json: { code: "abc123", enabled: false } } });
+    routes({ "GET /api/me/share": { json: { code: "abc123", state: "off" } } });
     render(<AccountView />);
     const toggle = await screen.findByRole("switch", { name: "Share my collection" });
     expect(toggle).not.toBeChecked();
@@ -166,8 +166,8 @@ describe("sharing card", () => {
 
   test("turning the switch off saves enabled false", async () => {
     routes({
-      "GET /api/me/share": { json: { code: "abc123", enabled: true } },
-      "PATCH /api/me/share": { json: { code: "abc123", enabled: false } },
+      "GET /api/me/share": { json: { code: "abc123", state: "on" } },
+      "PATCH /api/me/share": { json: { code: "abc123", state: "off" } },
     });
     render(<AccountView />);
     await userEvent.click(await screen.findByRole("switch", { name: "Share my collection" }));
@@ -177,8 +177,8 @@ describe("sharing card", () => {
 
   test("Reset link asks first, then shows the new link", async () => {
     routes({
-      "GET /api/me/share": { json: { code: "abc123", enabled: true } },
-      "POST /api/me/share/reset": { json: { code: "zzz999", enabled: true } },
+      "GET /api/me/share": { json: { code: "abc123", state: "on" } },
+      "POST /api/me/share/reset": { json: { code: "zzz999", state: "on" } },
     });
     render(<AccountView />);
     await userEvent.click(await screen.findByRole("button", { name: "Reset link" }));

@@ -1,22 +1,34 @@
 import Link from "next/link";
+import { useId } from "react";
 import { PatchGrid } from "@/components/collection/patch-grid";
 import { MapLegend } from "@/components/map/map-legend";
 import { USMap } from "@/components/map/us-map";
 import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
 import { SharedMilestones } from "@/components/share/shared-milestones";
 import { PARKS } from "@/data/parks";
-import type { CollectionData } from "@/lib/collection/types";
 import { statesWithParks } from "@/lib/parks";
+import { orderedCollection } from "@/lib/share";
 import { completedStates } from "@/lib/states";
 
 export const linkClass =
   "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-primary-foreground";
 
-/** A shared collection: heading, counts, map, milestones and patches. Used by /share and /c/[code]. */
-export function SharedCollectionView({ title, data }: { title: string; data: CollectionData }) {
-  const slugs = Object.keys(data.parks);
-  const states = completedStates(new Set(slugs)).length;
-  const percent = Math.round((slugs.length / PARKS.length) * 100);
+/**
+ * A shared collection: heading, counts, map, milestones and patches. Used by /share and /c/[code].
+ * `parks` runs collected first to last; no dates come with it.
+ */
+export function SharedCollectionView({
+  title,
+  parks,
+  show = { map: true, milestones: true },
+}: {
+  title: string;
+  parks: readonly string[];
+  show?: { map: boolean; milestones: boolean };
+}) {
+  const patchesId = useId();
+  const states = completedStates(new Set(parks)).length;
+  const percent = Math.round((parks.length / PARKS.length) * 100);
 
   return (
     <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-[22px] px-4 pt-[18px] pb-6 md:gap-10 md:px-6 md:pt-8 md:pb-16">
@@ -26,7 +38,7 @@ export function SharedCollectionView({ title, data }: { title: string; data: Col
           <h1 className="font-display text-[30px] leading-[1.05] font-semibold break-words md:text-5xl">{title}</h1>
         </div>
         <p className="text-[15px] font-medium tabular-nums md:text-lg">
-          {slugs.length} of {PARKS.length} parks
+          {parks.length} of {PARKS.length} parks
           <span className="text-muted-foreground">
             {" "}
             · {states} of {statesWithParks().length} states complete
@@ -37,25 +49,27 @@ export function SharedCollectionView({ title, data }: { title: string; data: Col
           aria-label="Parks collected"
           aria-valuemin={0}
           aria-valuemax={PARKS.length}
-          aria-valuenow={slugs.length}
+          aria-valuenow={parks.length}
           className="h-2.5 w-full max-w-[560px] overflow-hidden rounded-full bg-muted"
         >
           <div className="h-full rounded-full bg-sunset" style={{ width: `${Math.max(percent, 2)}%` }} />
         </div>
       </section>
 
-      <SharedCollectionProvider slugs={slugs} data={data}>
-        <section aria-label="Map" className="flex flex-col gap-3.5">
-          <MapLegend wishlist={false} className="max-md:hidden md:self-end" />
-          <USMap />
-          <MapLegend wishlist={false} className="md:hidden" />
-        </section>
+      <SharedCollectionProvider slugs={parks}>
+        {show.map && (
+          <section aria-label="Map" className="flex flex-col gap-3.5">
+            <MapLegend wishlist={false} className="max-md:hidden md:self-end" />
+            <USMap />
+            <MapLegend wishlist={false} className="md:hidden" />
+          </section>
+        )}
 
-        <SharedMilestones data={data} />
+        {show.milestones && <SharedMilestones data={orderedCollection(parks)} />}
 
-        <section aria-labelledby="shared-patches-title" className="flex flex-col gap-3 md:gap-[18px]">
+        <section aria-labelledby={patchesId} className="flex flex-col gap-3 md:gap-[18px]">
           <h2
-            id="shared-patches-title"
+            id={patchesId}
             className="font-display text-xl font-semibold md:text-[26px] md:tracking-[0.02em]"
           >
             Patches

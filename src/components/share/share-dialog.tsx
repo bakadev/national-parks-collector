@@ -178,7 +178,7 @@ function AccountShareBody() {
     );
   }
 
-  if (!share.enabled) {
+  if (share.state !== "on") {
     return (
       <>
         {header("Anyone with your link can see your collection, and it stays up to date as you collect.")}

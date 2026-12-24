@@ -11,7 +11,7 @@ import {
 } from "./collection-repo";
 import { testDb } from "@/test/db";
 import { collectedPark, session, wishlistedPark } from "./db/schema";
-import { findShared, getShare, resetShare, setShareEnabled } from "./share-repo";
+import { findShared, getShare, resetShare, setShareEnabled, setShareShow, startSharing } from "./share-repo";
 import { setDisplayName } from "./profile-repo";
 
 beforeEach(resetDb);
@@ -202,26 +202,53 @@ describe("wishlist", () => {
   });
 });
 
+const ALL_SHOWN = { name: true, map: true, milestones: true };
+
 describe("share", () => {
-  it("returns a stable code, and reset invalidates the old one", async () => {
+  it("starts unused: a stable code that opens nothing until it is used", async () => {
     const { id } = await createTestUser();
     const a = await getShare(id);
     expect(a.code).toMatch(/^[A-Za-z0-9_-]{10}$/);
-    expect(a.enabled).toBe(true);
+    expect(a).toEqual({ code: a.code, state: "new", show: ALL_SHOWN });
     expect(await getShare(id)).toEqual(a);
-    const b = await resetShare(id);
-    expect(b.code).not.toBe(a.code);
     expect(await findShared(a.code)).toBeNull();
-    expect(await findShared(b.code)).not.toBeNull();
   });
 
-  it("returns null when disabled, and works again when re-enabled", async () => {
+  it("first use turns it on, but never overrides turning it off", async () => {
     const { id } = await createTestUser();
     const { code } = await getShare(id);
-    expect((await setShareEnabled(id, false)).enabled).toBe(false);
-    expect(await findShared(code)).toBeNull();
-    await setShareEnabled(id, true);
+    expect((await startSharing(id)).state).toBe("on");
     expect(await findShared(code)).not.toBeNull();
+    expect((await setShareEnabled(id, false)).state).toBe("off");
+    expect((await startSharing(id)).state).toBe("off");
+    expect(await findShared(code)).toBeNull();
+    expect((await setShareEnabled(id, true)).state).toBe("on");
+    expect(await findShared(code)).not.toBeNull();
+  });
+
+  it("turning off a link that was never used counts as off", async () => {
+    const { id } = await createTestUser();
+    expect((await setShareEnabled(id, false)).state).toBe("off");
+  });
+
+  it("reset breaks the old link and keeps the state and choices", async () => {
+    const { id } = await createTestUser();
+    const { code } = await startSharing(id);
+    await setShareShow(id, { map: false });
+    const next = await resetShare(id);
+    expect(next.code).not.toBe(code);
+    expect(next).toMatchObject({ state: "on", show: { name: true, map: false, milestones: true } });
+    expect(await findShared(code)).toBeNull();
+    expect(await findShared(next.code)).not.toBeNull();
+    await setShareEnabled(id, false);
+    expect((await resetShare(id)).state).toBe("off");
+  });
+
+  it("saves each choice on its own", async () => {
+    const { id } = await createTestUser();
+    expect((await setShareShow(id, { name: false })).show).toEqual({ ...ALL_SHOWN, name: false });
+    expect((await setShareShow(id, { milestones: false })).show).toEqual({ name: false, map: true, milestones: false });
+    expect((await getShare(id)).state).toBe("new");
   });
 
   it("rejects malformed codes", async () => {
@@ -230,24 +257,34 @@ describe("share", () => {
     expect(await findShared("unknowncode")).toBeNull();
   });
 
-  it("exposes only the name and the dated parks", async () => {
+  it("gives a recipient the name, the parks in order and what to show, and nothing else", async () => {
     const { id } = await createTestUser({ name: "Rae Ranger", email: "rae@example.test" });
-    await setCollected(id, "zion", new Date("2024-01-01T00:00:00.000Z"));
-    const { code } = await getShare(id);
+    await setCollected(id, "zion", new Date("2019-07-04T09:41:07.123Z"));
+    await setCollected(id, "arches", new Date("2024-01-01T00:00:00.000Z"));
+    await setCollected(id, "acadia", new Date("2024-01-01T00:00:00.000Z"));
+    await setWishlisted(id, "yosemite", new Date());
+    const { code } = await startSharing(id);
     const shared = await findShared(code);
-    expect(Object.keys(shared!).sort()).toEqual(["data", "name"]);
     expect(shared).toEqual({
       name: "Rae Ranger",
-      data: { version: 1, parks: { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } } },
+      parks: ["zion", "acadia", "arches"],
+      show: { map: true, milestones: true },
     });
-    expect(JSON.stringify(shared)).not.toContain("rae@example.test");
+    expect(JSON.stringify(shared)).not.toMatch(/2019|2024|rae@example|yosemite/);
+  });
+
+  it("withholds a hidden name", async () => {
+    const { id } = await createTestUser({ name: "Rae Ranger" });
+    const { code } = await startSharing(id);
+    await setShareShow(id, { name: false, map: false });
+    expect(await findShared(code)).toEqual({ name: null, parks: [], show: { map: false, milestones: true } });
   });
 });
 
 describe("setDisplayName", () => {
   it("changes the name shown on a shared page", async () => {
     const { id } = await createTestUser({ name: "Old" });
-    const { code } = await getShare(id);
+    const { code } = await startSharing(id);
     await setDisplayName(id, "New Name");
     expect((await findShared(code))?.name).toBe("New Name");
   });

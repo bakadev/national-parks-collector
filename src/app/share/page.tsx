@@ -2,7 +2,7 @@ import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
-import { cleanShareName, decodeShare, shareSummary, shareTitle, sharedCollection } from "@/lib/share";
+import { cleanShareName, decodeShare, shareSummary, shareTitle } from "@/lib/share";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -43,5 +43,6 @@ export default async function SharePage({ searchParams }: { searchParams: Promis
     );
   }
 
-  return <SharedCollectionView title={share.title} data={sharedCollection(share.slugs)} />;
+  // The link carries no order, so A–Z decides which park's art a complete state shows.
+  return <SharedCollectionView title={share.title} parks={[...share.slugs].sort()} />;
 }

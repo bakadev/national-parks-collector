@@ -14,7 +14,7 @@ import { SharedMilestones } from "@/components/share/shared-milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
-import { sharedCollection } from "@/lib/share";
+import { orderedCollection } from "@/lib/share";
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -62,7 +62,7 @@ describe("shared collection (view-only)", () => {
       <CollectionProvider store={store}>
         <WishlistProvider>
           <CelebrationProvider>
-            <SharedCollectionView title="Rae’s collection" data={wishlistData([], ["zion"])} />
+            <SharedCollectionView title="Rae’s collection" parks={["zion"]} />
           </CelebrationProvider>
         </WishlistProvider>
       </CollectionProvider>,
@@ -114,6 +114,19 @@ describe("shared collection (view-only)", () => {
     expect(screen.getAllByRole("link", { name: "View park →" })).toHaveLength(2);
   });
 
+  it("never shows a date: the ones inside are made up", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    const { container } = render(
+      <Shell>
+        <SharedCollectionView title="Rae’s collection" parks={UTAH} />
+        <SharedCollectionProvider slugs={UTAH}>
+          <ParkCardContent slug="zion" />
+        </SharedCollectionProvider>
+      </Shell>,
+    );
+    expect(container.innerHTML).not.toMatch(/\b2000-|, 2000|Jan(uary)? 1/);
+  });
+
   it("never writes to the visitor's collection", () => {
     seed(["acadia"]);
     const before = localStorage.getItem(STORAGE_KEY);
@@ -128,12 +141,12 @@ describe("shared collection (view-only)", () => {
   });
 
   it("lists earned milestones only, and nothing when there are none", () => {
-    const { container, rerender } = render(<SharedMilestones data={sharedCollection(UTAH)} />);
+    const { container, rerender } = render(<SharedMilestones data={orderedCollection(UTAH)} />);
     const list = screen.getByRole("list");
     expect(within(list).getByText("Mighty 5")).toBeInTheDocument();
     expect(within(list).getByText("First park")).toBeInTheDocument();
     expect(within(list).queryByText("All 63")).not.toBeInTheDocument();
-    rerender(<SharedMilestones data={sharedCollection([])} />);
+    rerender(<SharedMilestones data={orderedCollection([])} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -237,7 +250,7 @@ describe("share dialog (signed in)", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const fetchMock = vi.fn(() => gate.then(() => reply({ code: CODE, enabled: true })));
+    const fetchMock = vi.fn(() => gate.then(() => reply({ code: CODE, state: "on" })));
     const { user, dialog } = await open(fetchMock);
     expect(within(dialog).getByText(/Loading/)).toBeInTheDocument();
     release();
@@ -258,7 +271,7 @@ describe("share dialog (signed in)", () => {
 
   it("offers to turn sharing on when it is off, then shows the link", async () => {
     const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
-      init?.method === "PATCH" ? reply({ code: CODE, enabled: true }) : reply({ code: CODE, enabled: false }),
+      init?.method === "PATCH" ? reply({ code: CODE, state: "on" }) : reply({ code: CODE, state: "off" }),
     );
     const { user, dialog } = await open(fetchMock);
     expect(await within(dialog).findByText("Sharing is off")).toBeInTheDocument();
@@ -280,7 +293,7 @@ describe("share dialog (signed in)", () => {
     const fetchMock = vi
       .fn()
       .mockImplementationOnce(() => reply({}, false))
-      .mockImplementation(() => reply({ code: CODE, enabled: true }));
+      .mockImplementation(() => reply({ code: CODE, state: "on" }));
     const { user, dialog } = await open(fetchMock);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Couldn.t load/);
     await user.click(within(dialog).getByRole("button", { name: "Try again" }));

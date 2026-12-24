@@ -33,6 +33,13 @@ const VERSION = "1";
 const INDEX = new Map(SHARE_ORDER.map((slug, i) => [slug, i]));
 export const SHARE_NAME_MAX = 40;
 
+/** A link that was never used, one that opens, and one its owner turned off. */
+export type ShareState = "new" | "on" | "off";
+/** What the owner lets the shared page show. The patches always show. */
+export type ShareShow = { name: boolean; map: boolean; milestones: boolean };
+/** A signed-in user's share link, for their own eyes. */
+export type Share = { code: string; state: ShareState; show: ShareShow };
+
 /** Encodes the collected park slugs. Unknown slugs are ignored. */
 export function encodeShare(slugs: Iterable<string>): string {
   const bytes = new Uint8Array(Math.ceil(SHARE_ORDER.length / 8));
@@ -84,14 +91,6 @@ export function orderedCollection(slugs: readonly string[]): CollectionData {
     version: 1,
     parks: Object.fromEntries(slugs.map((slug, i) => [slug, { collectedAt: new Date(base + i * 1000).toISOString() }])),
   };
-}
-
-/**
- * A collection for a guest's shared page. Links carry no order, so parks go A–Z: "earliest
- * collected" (which picks a complete state's map art) is then the first A–Z.
- */
-export function sharedCollection(slugs: readonly string[]): CollectionData {
-  return orderedCollection([...slugs].sort());
 }
 
 /** "12 of 63 national parks collected · 2 of 32 states complete", for descriptions and previews. */

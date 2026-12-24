@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-
-export type LiveShare = { code: string; enabled: boolean };
+import type { Share } from "@/lib/share";
 
 const jsonHeaders = { "content-type": "application/json" };
 
-async function callShare(path: string, init?: RequestInit): Promise<LiveShare> {
+async function callShare(path: string, init?: RequestInit): Promise<Share> {
   const res = await fetch(path, { cache: "no-store", ...init });
   if (!res.ok) throw new Error(`share ${res.status}`);
-  return (await res.json()) as LiveShare;
+  return (await res.json()) as Share;
 }
 
 /** The link as people see it: the live share page on this site. */
@@ -17,7 +16,7 @@ export const liveSharePath = (code: string) => `/c/${code}`;
 
 /** A signed-in user's live share link: loads it, and turns it on or off or replaces it. */
 export function useLiveShare() {
-  const [share, setShare] = useState<LiveShare | null>(null);
+  const [share, setShare] = useState<Share | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const last = useRef<{ path: string; init?: RequestInit }>({ path: "/api/me/share" });

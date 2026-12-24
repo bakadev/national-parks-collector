@@ -2,7 +2,7 @@ import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
-import { cleanShareName, shareSummary, shareTitle } from "@/lib/share";
+import { shareSummary, shareTitle } from "@/lib/share";
 import { findShared } from "@/server/share-repo";
 
 // A live link: always the owner's current parks, and gone the moment sharing is turned off.
@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const robots = { index: false, follow: false };
   const shared = await lookup(params);
   if (!shared) return { title: "Collection not shared", robots };
-  const title = shareTitle(cleanShareName(shared.name));
-  const summary = shareSummary(Object.keys(shared.data.parks));
+  const title = shareTitle(shared.name ?? "");
+  const summary = shareSummary(shared.parks);
   return {
     title,
     description: summary,
@@ -56,5 +56,5 @@ export default async function SharedCodePage({ params }: Props) {
     );
   }
 
-  return <SharedCollectionView title={shareTitle(cleanShareName(shared.name))} data={shared.data} />;
+  return <SharedCollectionView title={shareTitle(shared.name ?? "")} parks={shared.parks} show={shared.show} />;
 }

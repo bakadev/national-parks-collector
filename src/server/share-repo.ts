@@ -1,11 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { CollectionData } from "@/lib/collection/types";
+import { cleanShareName, type Share, type ShareShow } from "@/lib/share";
 import { getCollection } from "./collection-repo";
 import { getDb } from "./db/client";
 import { shareLink, user } from "./db/schema";
 
-export type Share = { code: string; enabled: boolean };
+/** All a recipient ever receives: no collected times, wishlist, or name its owner has hidden. */
+export type SharedView = {
+  name: string | null;
+  /** Collected first to last. */
+  parks: string[];
+  show: { map: boolean; milestones: boolean };
+};
 
 const CODE_FORMAT = /^[A-Za-z0-9_-]{10}$/;
 const MAX_ATTEMPTS = 5;
@@ -32,14 +39,16 @@ async function withNewCode(write: (code: string) => Promise<Share>): Promise<Sha
 }
 
 async function find(userId: string): Promise<Share | undefined> {
-  const [row] = await getDb()
-    .select({ code: shareLink.code, enabled: shareLink.enabled })
-    .from(shareLink)
-    .where(eq(shareLink.userId, userId));
-  return row;
+  const [row] = await getDb().select().from(shareLink).where(eq(shareLink.userId, userId));
+  if (!row) return undefined;
+  return {
+    code: row.code,
+    state: row.enabled ? "on" : row.used ? "off" : "new",
+    show: { name: row.showName, map: row.showMap, milestones: row.showMilestones },
+  };
 }
 
-/** The user's share link, created on first use. */
+/** The user's share link. The first call creates it, unused, so it can be copied in the same tap that turns it on. */
 export async function getShare(userId: string): Promise<Share> {
   const existing = await find(userId);
   if (existing) return existing;
@@ -50,9 +59,33 @@ export async function getShare(userId: string): Promise<Share> {
   });
 }
 
+/** The owner's own switch. */
 export async function setShareEnabled(userId: string, enabled: boolean): Promise<Share> {
   await getShare(userId);
-  await getDb().update(shareLink).set({ enabled }).where(eq(shareLink.userId, userId));
+  await getDb().update(shareLink).set({ enabled, used: true }).where(eq(shareLink.userId, userId));
+  return (await find(userId))!;
+}
+
+/**
+ * Turns on a link that has never been used, as it is copied or sent. One its owner turned off
+ * stays off, even when a page that hasn't heard yet asks.
+ */
+export async function startSharing(userId: string): Promise<Share> {
+  await getShare(userId);
+  await getDb()
+    .update(shareLink)
+    .set({ enabled: true, used: true })
+    .where(and(eq(shareLink.userId, userId), eq(shareLink.used, false)));
+  return (await find(userId))!;
+}
+
+/** Changes what the shared page shows. Choices left out keep their value. */
+export async function setShareShow(userId: string, show: Partial<ShareShow>): Promise<Share> {
+  await getShare(userId);
+  await getDb()
+    .update(shareLink)
+    .set({ showName: show.name, showMap: show.map, showMilestones: show.milestones })
+    .where(eq(shareLink.userId, userId));
   return (await find(userId))!;
 }
 
@@ -65,15 +98,32 @@ export async function resetShare(userId: string): Promise<Share> {
   });
 }
 
-/** A shared collection by code: the owner's name and parks, never anything else. */
-export async function findShared(code: string): Promise<{ name: string; data: CollectionData } | null> {
+/** What a link shows, or null when it doesn't exist or isn't on. */
+export async function findShared(code: string): Promise<SharedView | null> {
   if (typeof code !== "string" || !CODE_FORMAT.test(code)) return null;
   const [row] = await getDb()
-    .select({ userId: shareLink.userId, name: user.name })
+    .select({
+      userId: shareLink.userId,
+      name: user.name,
+      showName: shareLink.showName,
+      map: shareLink.showMap,
+      milestones: shareLink.showMilestones,
+    })
     .from(shareLink)
     .innerJoin(user, eq(user.id, shareLink.userId))
     .where(and(eq(shareLink.code, code), eq(shareLink.enabled, true)))
     .limit(1);
   if (!row) return null;
-  return { name: row.name, data: await getCollection(row.userId) };
+  return {
+    name: (row.showName && cleanShareName(row.name)) || null,
+    parks: parksInOrder(await getCollection(row.userId)),
+    show: { map: row.map, milestones: row.milestones },
+  };
+}
+
+/** Park slugs, collected first to last; those collected at the same moment go A–Z. */
+export function parksInOrder(data: CollectionData): string[] {
+  return Object.entries(data.parks)
+    .sort(([a, x], [b, y]) => Date.parse(x.collectedAt) - Date.parse(y.collectedAt) || (a < b ? -1 : 1))
+    .map(([slug]) => slug);
 }

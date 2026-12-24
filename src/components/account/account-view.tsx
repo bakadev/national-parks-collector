@@ -176,13 +176,13 @@ function SharingCard() {
             </label>
             <Switch
               id={switchId}
-              checked={share.enabled}
+              checked={share.state === "on"}
               disabled={busy}
               onCheckedChange={setEnabled}
               className="after:-inset-y-3.5"
             />
           </div>
-          {share.enabled && (
+          {share.state === "on" && (
             <>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={linkId} className="text-[13px] font-semibold">

@@ -33,7 +33,13 @@ export const shareLink = pgTable("share_link", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   code: text("code").notNull().unique(),
-  enabled: boolean("enabled").notNull().default(true),
+  /** The link opens only while this is on, and it starts off: opening the share page must not share anything. */
+  enabled: boolean("enabled").notNull().default(false),
+  /** True once the owner has shared or used the switch, so "never used" and "turned off" stay apart. */
+  used: boolean("used").notNull().default(false),
+  showName: boolean("show_name").notNull().default(true),
+  showMap: boolean("show_map").notNull().default(true),
+  showMilestones: boolean("show_milestones").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

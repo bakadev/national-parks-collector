@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PARKS } from "@/data/parks";
-import { SHARE_ORDER, cleanShareName, decodeShare, encodeShare, orderedCollection, sharePath, shareTitle, sharedCollection } from "@/lib/share";
+import { SHARE_ORDER, cleanShareName, decodeShare, encodeShare, orderedCollection, sharePath, shareTitle } from "@/lib/share";
 
 describe("share links", () => {
   it("covers every park exactly once", () => {
@@ -56,12 +56,6 @@ describe("share links", () => {
     expect(sharePath(["acadia"], " Travis W ")).toBe("/share?c=1AQAAAAAAAAA&n=Travis+W");
     expect(shareTitle("Travis")).toBe("Travis’s collection");
     expect(shareTitle("")).toBe("A national parks collection");
-  });
-
-  it("builds a collection whose earliest park is the first A–Z", () => {
-    const data = sharedCollection(["zion", "arches"]);
-    expect(Object.keys(data.parks)).toEqual(["arches", "zion"]);
-    expect(Date.parse(data.parks.arches.collectedAt)).toBeLessThan(Date.parse(data.parks.zion.collectedAt));
   });
 
   it("keeps a given order with made-up dates, never real ones", () => {

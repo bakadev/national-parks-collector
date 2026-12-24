@@ -1,8 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { patchSrc } from "@/lib/art";
-import type { CollectionData } from "@/lib/collection/types";
-import { findShared } from "@/server/share-repo";
+import { findShared, type SharedView } from "@/server/share-repo";
 import SharedCodePage, { generateMetadata } from "./page";
 
 vi.mock("@/server/share-repo", () => ({ findShared: vi.fn() }));
@@ -13,16 +12,12 @@ vi.mock("canvas-confetti", () => ({
 const find = vi.mocked(findShared);
 const params = (code: string) => ({ params: Promise.resolve({ code }) });
 
-const at = (iso: string) => ({ collectedAt: iso });
-const UTAH: CollectionData = {
-  version: 1,
-  parks: {
-    arches: at("2025-06-01T00:00:00.000Z"),
-    "bryce-canyon": at("2025-05-01T00:00:00.000Z"),
-    canyonlands: at("2025-07-01T00:00:00.000Z"),
-    "capitol-reef": at("2025-08-01T00:00:00.000Z"),
-    zion: at("2020-01-01T00:00:00.000Z"),
-  },
+const SHOW = { map: true, milestones: true };
+/** Utah, zion collected first. */
+const UTAH: SharedView = {
+  name: "Sam",
+  parks: ["zion", "bryce-canyon", "arches", "canyonlands", "capitol-reef"],
+  show: SHOW,
 };
 
 beforeEach(() => {
@@ -41,29 +36,50 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("/c/[code]", () => {
-  it("shows the owner's collection under their name, with the real dates", async () => {
-    find.mockResolvedValue({ name: "Sam", data: UTAH });
+  it("shows the owner's collection under their name, in the order they collected", async () => {
+    find.mockResolvedValue(UTAH);
     const { container } = render(await SharedCodePage(params("abcdefghij")));
     expect(find).toHaveBeenCalledWith("abcdefghij");
     expect(screen.getByRole("heading", { level: 1, name: "Sam’s collection" })).toBeInTheDocument();
     expect(screen.getByText(/5 of 63 parks/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Zion/ })).toHaveAttribute("href", "/parks/zion");
     expect(screen.queryByRole("button", { name: /Collect/ })).not.toBeInTheDocument();
-    // Utah is complete: its art is the park collected first (zion, 2020), not the first A-Z (arches).
+    // Utah is complete: its art is the park collected first (zion), not the first A-Z (arches).
     const images = [...container.querySelectorAll("image")].map((i) => i.getAttribute("href") ?? "");
     expect(images.some((h) => h.includes(patchSrc("zion")))).toBe(true);
     expect(images.some((h) => h.includes(patchSrc("arches")))).toBe(false);
   });
 
   it("renders a name as text, never as markup", async () => {
-    find.mockResolvedValue({ name: "<script>alert(1)</script>", data: UTAH });
+    find.mockResolvedValue({ ...UTAH, name: "<script>alert(1)</script>" });
     const { container } = render(await SharedCodePage(params("abcdefghij")));
     expect(container.querySelector("script")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("<script>alert(1)</script>");
   });
 
+  it("leaves out a hidden name", async () => {
+    find.mockResolvedValue({ ...UTAH, name: null });
+    render(await SharedCodePage(params("abcdefghij")));
+    expect(screen.getByRole("heading", { level: 1, name: "A national parks collection" })).toBeInTheDocument();
+    expect((await generateMetadata(params("abcdefghij"))).title).toBe("A national parks collection");
+  });
+
+  it("leaves out the map and milestones when they are hidden, and always shows the patches", async () => {
+    find.mockResolvedValue(UTAH);
+    const { unmount } = render(await SharedCodePage(params("abcdefghij")));
+    expect(screen.getByRole("region", { name: "Map" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Milestones earned" })).toBeInTheDocument();
+    unmount();
+    find.mockResolvedValue({ ...UTAH, show: { map: false, milestones: false } });
+    render(await SharedCodePage(params("abcdefghij")));
+    expect(screen.queryByRole("region", { name: "Map" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Milestones earned" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Patches" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Zion/ })).toBeInTheDocument();
+  });
+
   it("is not indexable, and previews with the same title and summary as /share", async () => {
-    find.mockResolvedValue({ name: "Sam", data: UTAH });
+    find.mockResolvedValue(UTAH);
     const meta = await generateMetadata(params("abcdefghij"));
     expect(meta.robots).toEqual({ index: false, follow: false });
     expect(meta.title).toBe("Sam’s collection");

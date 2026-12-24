@@ -64,10 +64,10 @@ describe("database schema", () => {
     ).rejects.toThrow();
   });
 
-  it("share_link defaults to enabled", async () => {
+  it("share_link starts off and unused, showing everything", async () => {
     const u = await createTestUser();
     await testDb().insert(shareLink).values({ userId: u.id, code: "xyz789" });
     const [row] = await testDb().select().from(shareLink);
-    expect(row.enabled).toBe(true);
+    expect(row).toMatchObject({ enabled: false, used: false, showName: true, showMap: true, showMilestones: true });
   });
 });
