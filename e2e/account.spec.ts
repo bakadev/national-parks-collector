@@ -1,18 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { STORAGE_KEY, waitForHydration } from "./helpers";
+import { closeFirstParkCelebration, NAME, signIn, STORAGE_KEY, uniqueEmail, waitForHydration } from "./helpers";
 
 // Needs the webServer's E2E_AUTH=1 (playwright.config.ts). Google is never called.
-
-/** A fresh email per test run, so reruns and parallel workers never share an account. */
-const uniqueEmail = () => `e2e-${test.info().workerIndex}-${Date.now()}@example.test`;
-
-const NAME = "Rae Ranger";
-
-/** Signs in through the test-only route with the page's request context, so the session cookie lands in the browser. */
-async function signIn(page: Page, email: string) {
-  const res = await page.request.post("/api/test/sign-in", { data: { email, name: NAME } });
-  expect(res.status()).toBe(200);
-}
 
 const collected = (page: Page, park: string) => page.getByRole("button", { name: new RegExp(`^✓ Collected\\s*${park}`) });
 const notCollected = (page: Page, park: string) => page.getByRole("button", { name: new RegExp(`^Collect\\s*${park}`) });
@@ -23,12 +12,6 @@ const guestKeys = (page: Page) =>
     (key) => Object.keys(localStorage).filter((k) => k === key || k.startsWith("parks-collector:pending-merge:")),
     STORAGE_KEY,
   );
-
-/** Steps through a first park's celebration: the park, then the "First park" milestone. */
-async function closeFirstParkCelebration(page: Page, park: string) {
-  await page.getByRole("dialog", { name: `${park} National Park` }).getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" }).click();
-}
 
 const DISCARDED_NOTE = "You already have a collection, so parks picked while signed out weren’t added.";
 

@@ -1,21 +1,22 @@
 # Handoff: National Parks Collector
 
-The site is **built and live** at `https://nationalparkscollector.com`. The **accounts release** (Google sign-in, collections in Postgres, live share links, `/account`, `/privacy`, the footer) is built on branch `feat/accounts`, reviewed task by task, and covered by unit, database and end-to-end tests; it is **not pushed or deployed yet**. The owner pushes it after the server prep in `docs/deployment.md` (local-only). This page says where things are, what was decided, and how to work on it.
+The site is **built and live** at `https://nationalparkscollector.com`. The **accounts release** (Google sign-in, collections in Postgres, live share links, `/account`, `/privacy`, the footer) was built on branch `feat/accounts`, reviewed task by task, and covered by unit, database and end-to-end tests; it is **live**, as is the richer park page. The wishlist is built on `feat/wishlist` and not pushed. This page says where things are, what was decided, and how to work on it.
 
-## Status (2026-12-13)
+## Status (2026-12-24)
 
 | Item | State |
 |---|---|
 | Design spec | Approved: `docs/superpowers/specs/2026-11-14-national-parks-collector-design.md` |
 | Visual mockups | Approved. Sources in `design/canvas/` (read `design/canvas/README.md`) |
 | Build plan | `docs/superpowers/plans/2026-11-14-national-parks-collector.md`: 15 tasks, all done, plus Task 16 (state fill) |
-| Accounts | Spec `docs/superpowers/specs/2026-12-10-accounts-and-database-design.md`; all 13 tasks done on `feat/accounts`, not pushed |
-| App | Built: map, collection, milestones, celebrations, park pages with live NPS info, light and dark mode, phone and desktop layouts. On `feat/accounts`: Google sign-in, Postgres collections with a guest merge at signup only, live share links (`/c/{code}`), `/account`, `/privacy`, footer |
+| Accounts | Spec `docs/superpowers/specs/2026-12-10-accounts-and-database-design.md`; all 13 tasks done, live |
+| App | Built: map, collection, milestones, celebrations, park pages with live NPS info, light and dark mode, phone and desktop layouts. Also Google sign-in, Postgres collections with a guest merge at signup only, live share links (`/c/{code}`), `/account`, `/privacy`, footer |
 | Tests | Vitest unit tests and a `db` project against Postgres, plus Playwright e2e against the production standalone build in three projects (desktop Chrome, Pixel 7, iPhone 14 WebKit), including a signed-in flow via a test-only sign-in route |
 | Art | Complete: logo, badges, placeholder, home header, map texture and all 63 park patches (the last 60 generated 2026-11-14). Prompts are in `design/art-prompts.md`. Missing art would still fall back to the placeholder |
-| Richer park page | Spec `docs/superpowers/specs/2026-12-13-richer-park-page-design.md`; all 8 tasks and the final fix wave done on `feat/park-page`, not pushed: park outline, two-column live sections (About over When to go, Plan your visit beside; Videos full width below), playable NPS videos with captions, sticky full-width jump bar, collapsed alerts, photo viewer |
-| Git | `main` pushed; `feat/accounts` and `feat/park-page` local only |
-| Deploy | `main` is live. The accounts release needs the server prep and release order in `docs/deployment.md` (local-only, gitignored) |
+| Richer park page | Spec `docs/superpowers/specs/2026-12-13-richer-park-page-design.md`; all 8 tasks and the final fix wave done, live: park outline, two-column live sections (About over When to go, Plan your visit beside; Videos full width below), playable NPS videos with captions, sticky full-width jump bar, collapsed alerts, photo viewer |
+| Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; built on `feat/wishlist`, not pushed: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
+| Git | `main` pushed; `feat/wishlist` local only |
+| Deploy | `main` is live. Server notes are in `docs/deployment.md` (local-only, gitignored) |
 
 ## Read in this order
 
@@ -143,7 +144,15 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **R8.** "Today" for hours exceptions is the Pacific/Honolulu date (`parkToday()` in `src/lib/nps/hours.ts`), the latest US time zone with parks apart from American Samoa, so an exception never drops off early. Cost: on its last day an exception can show a few hours too long in eastern parks.
   - **Minors.** The WebVTT BOM is written as `\uFEFF`. The jump bar drops its `scrollend` listener and timer on unmount. The page sets `scroll-padding-top` to the bar's height while the bar is present (`html:has([data-slot="park-jump-bar"])` in `globals.css`), so focused links aren't hidden under it. New tests cover the photo viewer's focus return and its single image.
 - **2026-12-13, site icon and share card (owner).** Link previews showed Next's default "N": `src/app/favicon.ico` was never replaced. It is now rendered from our badge (`src/app/icon.svg`) by `npm run gen:icons` (`scripts/build-icons.ts`: 16/32/48px PNGs in one ICO, plus a 180px `src/app/apple-icon.png` on the cream page colour). No page set `og:image` before, so Messages scraped the home header art and share links had no image. Every page now uses one 1200×630 card, `public/brand/share-card.jpg`: the home header art with a forest-green "NATIONAL PARKS COLLECTOR / Collect all 63 U.S. National Parks" banner, generated with Higgsfield (GPT Image 2.6, owner's go-ahead, variant A of 2; masters in the gitignored `design/generated/og/`). `src/lib/site.ts` holds `SITE_URL` (the root layout's `metadataBase`) and `socialMeta(title, description)`, which `/share` and `/c/[code]` use so their own title and summary sit over the same card with `summary_large_image`.
-- **2026-12-24, wishlist approved (owner; reverses "No want to go list").** An open, unranked list labelled "Want to go" (the label is one constant, so it can change). Private: never on `/c/{code}` or `/share`. Signed-in only; guests see the button and section as a sign-up teaser. The home page gets a section. Map dots: collected is orange inside and out, want to go is an orange border with a white middle, not yet is unchanged. Nothing is built yet. Design: `docs/superpowers/specs/2026-12-24-wishlist-design.md`; background: `wishlist-scoping.md`.
+- **2026-12-24, wishlist approved (owner; reverses "No want to go list").** An open, unranked list labelled "Want to go" (the label is one constant, so it can change). Private: never on `/c/{code}` or `/share`. Signed-in only; guests see the button and section as a sign-up teaser. The home page gets a section. Map dots: collected is orange inside and out, want to go is an orange border with a white middle, not yet is unchanged. Design: `docs/superpowers/specs/2026-12-24-wishlist-design.md`; background: `wishlist-scoping.md`.
+- **2026-12-24, wishlist built (`feat/wishlist`, not pushed).** Plan: `docs/superpowers/plans/2026-12-24-wishlist.md`.
+  - **Data.** Table `wishlisted_park` (migration `drizzle/0003_young_living_tribunal.sql`, applied at startup) and `PUT`/`DELETE /api/me/wishlist/[slug]`. `getAccountCollection` returns parks plus wishlist for the signed-in person; `getCollection` stays parks-only and is what shared pages use. Collecting a park deletes its wishlist row in the same transaction.
+  - **Label.** `WISHLIST_LABEL` in `src/lib/wishlist.ts` renames it everywhere, including the pin's spoken label and the privacy page. The e2e and unit tests spell the label out, so they need updating with it.
+  - **Guests.** The tapped park is kept in `sessionStorage` (`parks-collector:wishlist-intent`, 30 minutes) only when they continue to Google, and saved once after sign-in.
+  - **Shared code.** The sign-up sheet's frame is now `nudge/sign-up-frame.tsx` (also used by the wishlist prompt), and the home strips share `home/patch-strip.tsx`.
+  - **Small extras.** The park header's button row is left-aligned from 768px (it wraps there now). The picked Show chip on phones in dark mode is readable (it had dark text on dim green).
+  - **Dot border on phones.** Browsers round border widths down, so the ring is 1px at 1x (thicker on real phone screens), the same as in the approved mockup.
+  - **e2e and the rate limiter.** Better Auth allows 100 calls per 10 seconds per client address. The whole Playwright run shared one, so late tests got 429s; that was why the two signed-in `account.spec.ts` tests failed in Mobile Safari. Each worker now sends its own `x-forwarded-for` (`playwright.config.ts`). The app's limiter is unchanged.
 
 ## Backlog (owner's ideas, not scheduled)
 

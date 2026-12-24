@@ -5,6 +5,9 @@ const PORT = Number(process.env.E2E_PORT ?? 3217);
 // One host for both the server and the tests, so they cannot disagree about localhost vs 127.0.0.1.
 const HOST = "127.0.0.1";
 const BASE_URL = `http://${HOST}:${PORT}`;
+// Better Auth allows 100 calls per 10s per client address, which one address for the whole run
+// exceeds (late tests then never learn who is signed in). Each worker is its own client, as behind a proxy.
+const CLIENT_IP = `10.0.${Math.floor(Number(process.env.TEST_WORKER_INDEX ?? 0) / 250)}.${(Number(process.env.TEST_WORKER_INDEX ?? 0) % 250) + 1}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,6 +19,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL: BASE_URL,
+    extraHTTPHeaders: { "x-forwarded-for": CLIENT_IP },
     trace: "retain-on-failure",
     // The app skips confetti under reduced motion, which keeps the canvas out of the way.
     reducedMotion: "reduce",

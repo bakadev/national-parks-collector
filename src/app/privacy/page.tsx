@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WISHLIST_LABEL } from "@/lib/wishlist";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -21,7 +22,7 @@ export default function PrivacyPage() {
     <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col gap-8 px-4 py-10 md:py-16">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-[36px] leading-[1.05] font-semibold md:text-[52px]">Privacy</h1>
-        <p className={P}>Last updated December 10, 2026</p>
+        <p className={P}>Last updated December 24, 2026</p>
       </header>
 
       <Section title="Without an account">
@@ -36,6 +37,7 @@ export default function PrivacyPage() {
         <ul className={`${P} list-disc space-y-1 pl-5`}>
           <li>Your name, email address and profile photo link, from Google.</li>
           <li>The parks you collect, and when you collected them.</li>
+          <li>The parks you want to visit, and when you added them.</li>
           <li>Your share link code, and whether sharing is on.</li>
           <li>Your sign-in sessions, which include your IP address and browser user agent.</li>
           <li>The sign-in tokens Google gives us (used only to confirm it&rsquo;s you).</li>
@@ -50,7 +52,8 @@ export default function PrivacyPage() {
       <Section title="Who can see it">
         <p className={P}>
           Only you, unless you turn on sharing. If you do, anyone with the link can see your display name and the parks
-          you&rsquo;ve collected. Nothing else is public. You can turn sharing off at any time on your account page.
+          you&rsquo;ve collected. Nothing else is public. Your “{WISHLIST_LABEL}” list is never
+          shown on your shared page. You can turn sharing off at any time on your account page.
         </p>
       </Section>
 
@@ -59,14 +62,15 @@ export default function PrivacyPage() {
           Signing in sets one cookie that keeps you signed in. While you&rsquo;re being sent to Google and back, a
           short-lived cookie (a few minutes) protects the sign-in, then it&rsquo;s removed. Your browser also stores
           your collection, a cached copy of it for your account, and a few small settings, like whether you dismissed
-          the sign-up prompts and the name you typed for a guest share link. No ads, no analytics, no tracking.
+          the sign-up prompts and the name you typed for a guest share link. If you try to save a park before signing up, your
+          browser remembers that one park for up to 30 minutes. No ads, no analytics, no tracking.
         </p>
       </Section>
 
       <Section title="Deleting your data">
         <p className={P}>
           Go to <Link href="/account" className={LINK}>Account</Link>, then Delete account. That permanently removes
-          your account, sessions, Google link and sign-in tokens, collected parks and share link. Nightly backups keep
+          your account, sessions, Google link and sign-in tokens, collected parks, “{WISHLIST_LABEL}” list and share link. Nightly backups keep
           a copy for up to 14 days before it&rsquo;s gone for good.
         </p>
       </Section>

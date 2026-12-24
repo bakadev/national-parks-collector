@@ -85,6 +85,15 @@ describe("Privacy page", () => {
 
   it("shows the last updated date", () => {
     render(<PrivacyPage />);
-    expect(screen.getByText("Last updated December 10, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Last updated December 24, 2026")).toBeInTheDocument();
+  });
+
+  it("covers the wishlist: what is stored, that it is private, the 30 minute memory and deletion", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent;
+    expect(text).toContain("The parks you want to visit, and when you added them.");
+    expect(text).toContain("Your “Want to go” list is never shown on your shared page.");
+    expect(text).toContain("If you try to save a park before signing up, your browser remembers that one park for up to 30 minutes.");
+    expect(text).toContain("collected parks, “Want to go” list and share link");
   });
 });
