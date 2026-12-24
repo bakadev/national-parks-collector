@@ -5,6 +5,7 @@ import { session, signupMerge } from "@/server/db/schema";
 import { getAuth } from "@/server/auth";
 import { GET as getCollection } from "./collection/route";
 import { DELETE as deletePark, PUT as putPark } from "./collection/[slug]/route";
+import { DELETE as deleteWish, PUT as putWish } from "./wishlist/[slug]/route";
 import { POST as merge } from "./collection/merge/route";
 import { GET as getShare, PATCH as patchShare } from "./share/route";
 import { POST as resetShare } from "./share/reset/route";
@@ -50,6 +51,8 @@ describe("/api/me without a session", () => {
     ["GET collection", () => getCollection(req("GET"))],
     ["PUT park", () => putPark(req("PUT", {}), slugParams("yosemite"))],
     ["DELETE park", () => deletePark(req("DELETE"), slugParams("yosemite"))],
+    ["PUT wishlist", () => putWish(req("PUT", {}), slugParams("yosemite"))],
+    ["DELETE wishlist", () => deleteWish(req("DELETE"), slugParams("yosemite"))],
     ["POST merge", () => merge(req("POST", { parks: {} }))],
     ["GET share", () => getShare(req("GET"))],
     ["PATCH share", () => patchShare(req("PATCH", { enabled: true }))],
@@ -78,6 +81,8 @@ describe("/api/me cross-site writes", () => {
     const calls: Array<[string, () => Promise<Response>]> = [
       ["PUT park", () => putPark(req("PUT", {}, f), slugParams("yosemite"))],
       ["DELETE park", () => deletePark(req("DELETE", undefined, f), slugParams("yosemite"))],
+      ["PUT wishlist", () => putWish(req("PUT", {}, f), slugParams("yosemite"))],
+      ["DELETE wishlist", () => deleteWish(req("DELETE", undefined, f), slugParams("yosemite"))],
       ["POST merge", () => merge(req("POST", { parks: { zion: { collectedAt: "2024-01-01T00:00:00.000Z" } } }, f))],
       ["PATCH share", () => patchShare(req("PATCH", { enabled: false }, f))],
       ["POST share reset", () => resetShare(req("POST", undefined, f))],
@@ -87,7 +92,7 @@ describe("/api/me cross-site writes", () => {
       const res = await call();
       expect([name, res.status]).toEqual([name, 403]);
     }
-    expect((await (await getCollection(req("GET", undefined, h))).json()).parks).toEqual({});
+    expect(await (await getCollection(req("GET", undefined, h))).json()).toEqual({ version: 1, parks: {} });
   });
 
   it("a write from the app's own origin still works", async () => {
@@ -182,6 +187,32 @@ describe("/api/me collection", () => {
     const res = await merge(req("POST", body, h, raw));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid" });
+  });
+});
+
+describe("/api/me wishlist", () => {
+  beforeEach(resetDb);
+
+  it("adds, lists and removes a park", async () => {
+    const h = await signedIn();
+    const put = await putWish(req("PUT", { addedAt: "2024-05-01T00:00:00.000Z" }, h), slugParams("zion"));
+    expect(put.status).toBe(204);
+    expect(await (await getCollection(req("GET", undefined, h))).json()).toEqual({
+      version: 1,
+      parks: {},
+      wishlist: { zion: { addedAt: "2024-05-01T00:00:00.000Z" } },
+    });
+    expect((await deleteWish(req("DELETE", undefined, h), slugParams("zion"))).status).toBe(204);
+    expect(await (await getCollection(req("GET", undefined, h))).json()).toEqual({ version: 1, parks: {} });
+  });
+
+  it("answers 404 for an unknown slug and 400 for a bad body", async () => {
+    const h = await signedIn();
+    expect((await putWish(req("PUT", {}, h), slugParams("atlantis"))).status).toBe(404);
+    expect((await deleteWish(req("DELETE", undefined, h), slugParams("atlantis"))).status).toBe(404);
+    expect((await putWish(req("PUT", [], h), slugParams("zion"))).status).toBe(400);
+    expect((await putWish(req("PUT", undefined, h, "{nope"), slugParams("zion"))).status).toBe(400);
+    expect(await (await getCollection(req("GET", undefined, h))).json()).toEqual({ version: 1, parks: {} });
   });
 });
 

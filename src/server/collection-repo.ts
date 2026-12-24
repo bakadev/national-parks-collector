@@ -1,7 +1,7 @@
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { CollectionData } from "@/lib/collection/types";
 import { getDb } from "./db/client";
-import { collectedPark, signupMerge } from "./db/schema";
+import { collectedPark, signupMerge, wishlistedPark } from "./db/schema";
 import { knownSlug, normalizeCollectedAt } from "./validate";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
@@ -18,18 +18,60 @@ async function read(db: Db, userId: string): Promise<CollectionData> {
   return { version: 1, parks };
 }
 
+/** The collection plus the private wishlist, for the account's own eyes only. */
+async function readAccount(db: Db, userId: string): Promise<CollectionData> {
+  const data = await read(db, userId);
+  const rows = await db
+    .select({ slug: wishlistedPark.parkSlug, addedAt: wishlistedPark.addedAt })
+    .from(wishlistedPark)
+    .where(eq(wishlistedPark.userId, userId));
+  const wishlist: NonNullable<CollectionData["wishlist"]> = {};
+  for (const row of rows) {
+    // Two devices can save at once and leave a row for a collected park: collected wins.
+    if (knownSlug(row.slug) && !(row.slug in data.parks)) wishlist[row.slug] = { addedAt: row.addedAt.toISOString() };
+  }
+  return Object.keys(wishlist).length > 0 ? { ...data, wishlist } : data;
+}
+
+/** Collected parks only. Shared pages read this, so it must never include the wishlist. */
 export function getCollection(userId: string): Promise<CollectionData> {
   return read(getDb(), userId);
 }
 
-/** Collects a park (keeping an existing date) or, with null, removes it. */
+export function getAccountCollection(userId: string): Promise<CollectionData> {
+  return readAccount(getDb(), userId);
+}
+
+/** Collects a park (keeping an existing date, and taking it off the wishlist) or, with null, removes it. */
 export async function setCollected(userId: string, slug: string, collectedAt: Date | null): Promise<void> {
   const db = getDb();
   if (collectedAt === null) {
     await db.delete(collectedPark).where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
     return;
   }
-  await db.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
+    await tx
+      .delete(wishlistedPark)
+      .where(and(eq(wishlistedPark.userId, userId), eq(wishlistedPark.parkSlug, slug)));
+  });
+}
+
+/** Adds a park to the wishlist (keeping an existing date; a collected park is ignored) or, with null, removes it. */
+export async function setWishlisted(userId: string, slug: string, addedAt: Date | null): Promise<void> {
+  const db = getDb();
+  if (addedAt === null) {
+    await db
+      .delete(wishlistedPark)
+      .where(and(eq(wishlistedPark.userId, userId), eq(wishlistedPark.parkSlug, slug)));
+    return;
+  }
+  const [collected] = await db
+    .select({ slug: collectedPark.parkSlug })
+    .from(collectedPark)
+    .where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
+  if (collected) return;
+  await db.insert(wishlistedPark).values({ userId, parkSlug: slug, addedAt }).onConflictDoNothing();
 }
 
 /** How long a new account may still merge the guest parks it signed up with. */
@@ -92,7 +134,16 @@ export async function mergeSignupCollection(
           target: [collectedPark.userId, collectedPark.parkSlug],
           set: { collectedAt: sql`least(${collectedPark.collectedAt}, excluded.collected_at)` },
         });
+      await tx.delete(wishlistedPark).where(
+        and(
+          eq(wishlistedPark.userId, userId),
+          inArray(
+            wishlistedPark.parkSlug,
+            rows.map((r) => r.parkSlug),
+          ),
+        ),
+      );
     }
-    return read(tx, userId);
+    return readAccount(tx, userId);
   });
 }

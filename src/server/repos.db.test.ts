@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDb } from "@/test/db";
-import { bindSignupMerge, getCollection, grantSignupMerge, mergeSignupCollection, setCollected } from "./collection-repo";
+import {
+  bindSignupMerge,
+  getAccountCollection,
+  getCollection,
+  grantSignupMerge,
+  mergeSignupCollection,
+  setCollected,
+  setWishlisted,
+} from "./collection-repo";
 import { testDb } from "@/test/db";
-import { session } from "./db/schema";
+import { collectedPark, session, wishlistedPark } from "./db/schema";
 import { findShared, getShare, resetShare, setShareEnabled } from "./share-repo";
 import { setDisplayName } from "./profile-repo";
 
@@ -108,6 +116,80 @@ describe("setCollected", () => {
     expect((await getCollection(id)).parks.zion.collectedAt).toBe("2024-01-01T00:00:00.000Z");
     await setCollected(id, "zion", null);
     expect((await getCollection(id)).parks).toEqual({});
+  });
+});
+
+describe("wishlist", () => {
+  const T = "2026-01-01T00:00:00.000Z";
+
+  it("lists wishlisted parks for the account only, never through getCollection", async () => {
+    const { id } = await createTestUser();
+    await setWishlisted(id, "zion", new Date(T));
+    expect((await getAccountCollection(id)).wishlist).toEqual({ zion: { addedAt: T } });
+    expect(await getCollection(id)).toEqual({ version: 1, parks: {} });
+  });
+
+  it("a shared collection never contains the wishlist", async () => {
+    const { id } = await createTestUser();
+    await setWishlisted(id, "zion", new Date());
+    const { code } = await getShare(id);
+    expect(JSON.stringify(await findShared(code))).not.toMatch(/wishlist|zion/);
+  });
+
+  it("collecting removes the entry and un-collecting doesn't restore it", async () => {
+    const { id } = await createTestUser();
+    await setWishlisted(id, "zion", new Date());
+    await setCollected(id, "zion", new Date());
+    await setCollected(id, "zion", null);
+    expect(await getAccountCollection(id)).toEqual({ version: 1, parks: {} });
+  });
+
+  it("ignores a wishlist add for a collected park", async () => {
+    const { id } = await createTestUser();
+    await setCollected(id, "zion", new Date());
+    await setWishlisted(id, "zion", new Date());
+    await setCollected(id, "zion", null);
+    expect((await getAccountCollection(id)).wishlist).toBeUndefined();
+  });
+
+  it("keeps the first date when added twice, and removes with null", async () => {
+    const { id } = await createTestUser();
+    await setWishlisted(id, "zion", new Date(T));
+    await setWishlisted(id, "zion", new Date("2026-06-01T00:00:00.000Z"));
+    expect((await getAccountCollection(id)).wishlist).toEqual({ zion: { addedAt: T } });
+    await setWishlisted(id, "zion", null);
+    expect((await getAccountCollection(id)).wishlist).toBeUndefined();
+  });
+
+  it("belongs to one person", async () => {
+    const a = await createTestUser();
+    const b = await createTestUser();
+    await setWishlisted(a.id, "zion", new Date(T));
+    await setCollected(b.id, "zion", new Date());
+    await setWishlisted(b.id, "zion", null);
+    expect((await getAccountCollection(a.id)).wishlist).toEqual({ zion: { addedAt: T } });
+    expect((await getAccountCollection(b.id)).wishlist).toBeUndefined();
+  });
+
+  it("skips a stored row whose park is collected or unknown", async () => {
+    const { id } = await createTestUser();
+    await testDb().insert(collectedPark).values({ userId: id, parkSlug: "zion", collectedAt: new Date() });
+    await testDb().insert(wishlistedPark).values([
+      { userId: id, parkSlug: "zion", addedAt: new Date() },
+      { userId: id, parkSlug: "atlantis", addedAt: new Date() },
+      { userId: id, parkSlug: "arches", addedAt: new Date(T) },
+    ]);
+    expect((await getAccountCollection(id)).wishlist).toEqual({ arches: { addedAt: T } });
+  });
+
+  it("the signup merge clears entries for the parks it adds and returns the rest", async () => {
+    const { id } = await newUser();
+    await setWishlisted(id, "zion", new Date(T));
+    await setWishlisted(id, "arches", new Date(T));
+    const merged = await mergeCollection(id, { zion: { collectedAt: T } });
+    expect(merged).toEqual({ version: 1, parks: { zion: { collectedAt: T } }, wishlist: { arches: { addedAt: T } } });
+    await setCollected(id, "zion", null);
+    expect((await getAccountCollection(id)).wishlist).toEqual({ arches: { addedAt: T } });
   });
 });
 

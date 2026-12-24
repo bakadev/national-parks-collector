@@ -1,4 +1,4 @@
-import { getCollection } from "@/server/collection-repo";
+import { getAccountCollection } from "@/server/collection-repo";
 import { json, requireUser } from "../_lib";
 
 export const dynamic = "force-dynamic";
@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await requireUser(req);
   if (user instanceof Response) return user;
-  return json(await getCollection(user.id));
+  return json(await getAccountCollection(user.id));
 }

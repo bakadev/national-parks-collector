@@ -1,6 +1,11 @@
 export type CollectionData = {
   version: 1;
   parks: Record<string, { collectedAt: string }>;
+  /**
+   * Parks an account wants to visit; never holds a collected park, and left out when empty.
+   * Optional (still version 1), so a tab running older code keeps reading the parks.
+   */
+  wishlist?: Record<string, { addedAt: string }>;
 };
 
 export const EMPTY_COLLECTION: CollectionData = Object.freeze({

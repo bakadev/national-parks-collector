@@ -15,6 +15,19 @@ export const collectedPark = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.parkSlug] })],
 );
 
+/** Parks someone wants to visit. Private to the account; a collected park has no row here. */
+export const wishlistedPark = pgTable(
+  "wishlisted_park",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    parkSlug: text("park_slug").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.parkSlug] })],
+);
+
 export const shareLink = pgTable("share_link", {
   userId: text("user_id")
     .primaryKey()
