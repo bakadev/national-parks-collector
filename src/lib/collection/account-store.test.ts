@@ -44,6 +44,12 @@ function fakeApi() {
   const loads: Deferred<CollectionData>[] = [];
   const puts: Deferred<void>[] = [];
   const removes: Deferred<void>[] = [];
+  const wishes: Deferred<void>[] = [];
+  const wish = () => {
+    const d = deferred<void>();
+    wishes.push(d);
+    return d.promise;
+  };
   const api = {
     load: vi.fn(() => {
       const d = deferred<CollectionData>();
@@ -60,9 +66,11 @@ function fakeApi() {
       removes.push(d);
       return d.promise;
     }),
+    putWishlist: vi.fn<AccountApi["putWishlist"]>(wish),
+    removeWishlist: vi.fn<AccountApi["removeWishlist"]>(wish),
     merge: vi.fn<AccountApi["merge"]>(async () => EMPTY_COLLECTION),
   } satisfies AccountApi;
-  return { api, loads, puts, removes };
+  return { api, loads, puts, removes, wishes };
 }
 
 const data = (parks: CollectionData["parks"]): CollectionData => ({
@@ -344,5 +352,133 @@ describe("AccountStore", () => {
     store.setCollected("zion", true, NOW);
     expect(has(store, "zion")).toBe(true);
     expect(() => AccountStore.clearCache(USER, storage)).not.toThrow();
+  });
+});
+
+describe("AccountStore wishlist", () => {
+  const listed = (at = OLD): CollectionData => ({ version: 1, parks: {}, wishlist: { zion: { addedAt: at } } });
+  const wish = (store: AccountStore) => store.getSnapshot().wishlist;
+  const setup = (cached?: CollectionData) => {
+    const { storage, map } = fakeStorage(cached ? { [KEY]: JSON.stringify(cached) } : {});
+    const fake = fakeApi();
+    const onSaveError = vi.fn();
+    const store = new AccountStore(USER, fake.api, { storage, onSaveError });
+    return { ...fake, map, onSaveError, store };
+  };
+
+  it("adds at once, saves with the same date and caches it", () => {
+    const { store, api, map } = setup();
+    store.setWishlisted("zion", true, NOW);
+    expect(wish(store)).toEqual({ zion: { addedAt: ISO } });
+    expect(api.putWishlist).toHaveBeenCalledWith("zion", ISO);
+    expect(JSON.parse(map.get(KEY) as string)).toEqual(listed(ISO));
+  });
+
+  it("removes, leaving no empty wishlist behind", async () => {
+    const { store, api, wishes } = setup(listed());
+    store.setWishlisted("zion", false);
+    expect(store.getSnapshot()).toEqual(data({}));
+    expect("wishlist" in store.getSnapshot()).toBe(false);
+    expect(api.removeWishlist).toHaveBeenCalledWith("zion");
+    wishes[0].resolve();
+    await flush();
+    expect(wish(store)).toBeUndefined();
+  });
+
+  it("rolls back a failed save and reports it", async () => {
+    const { store, wishes, onSaveError } = setup();
+    store.setWishlisted("zion", true, NOW);
+    wishes[0].reject(new Error("500"));
+    await flush();
+    expect(wish(store)).toBeUndefined();
+    expect(onSaveError).toHaveBeenCalledWith("zion");
+  });
+
+  it("collecting takes the park off the list; a failed collect puts it back with its date", async () => {
+    const { store, puts } = setup(listed());
+    store.setCollected("zion", true, NOW);
+    expect(store.getSnapshot()).toEqual(data({ zion: { collectedAt: ISO } }));
+    puts[0].reject(new Error("500"));
+    await flush();
+    expect(store.getSnapshot()).toEqual(listed());
+  });
+
+  it("un-collecting doesn't put it back", async () => {
+    const { store, puts, removes } = setup(listed());
+    store.setCollected("zion", true, NOW);
+    puts[0].resolve();
+    await flush();
+    store.setCollected("zion", false);
+    removes[0].resolve();
+    await flush();
+    expect(store.getSnapshot()).toEqual(data({}));
+  });
+
+  it("sends quick on, off, on taps one at a time and ends listed", async () => {
+    const { store, api, wishes } = setup();
+    store.setWishlisted("zion", true, NOW);
+    store.setWishlisted("zion", false, NOW);
+    store.setWishlisted("zion", true, NOW);
+    expect(wishes).toHaveLength(1);
+    wishes[0].resolve();
+    await flush();
+    expect(api.removeWishlist).toHaveBeenCalledTimes(1);
+    expect(api.putWishlist).toHaveBeenCalledTimes(1);
+    wishes[1].resolve();
+    await flush();
+    expect(api.putWishlist).toHaveBeenCalledTimes(2);
+    wishes[2].resolve();
+    await flush();
+    expect(wish(store)).toEqual({ zion: { addedAt: ISO } });
+  });
+
+  it("a collect waits for the same park's wishlist save", async () => {
+    const { store, api, wishes } = setup();
+    store.setWishlisted("zion", true, NOW);
+    store.setCollected("zion", true, NOW);
+    expect(store.getSnapshot()).toEqual(data({ zion: { collectedAt: ISO } }));
+    expect(api.put).not.toHaveBeenCalled();
+    wishes[0].resolve();
+    await flush();
+    expect(api.put).toHaveBeenCalledWith("zion", ISO);
+  });
+
+  it("ignores collected parks, unknown parks and no-op changes", () => {
+    const { store, api } = setup(data({ zion: { collectedAt: OLD } }));
+    store.setWishlisted("zion", true, NOW);
+    store.setWishlisted("atlantis", true, NOW);
+    store.setWishlisted("arches", false, NOW);
+    expect(store.getSnapshot()).toEqual(data({ zion: { collectedAt: OLD } }));
+    expect(api.putWishlist).not.toHaveBeenCalled();
+    expect(api.removeWishlist).not.toHaveBeenCalled();
+  });
+
+  it("a refresh that changes only the wishlist notifies listeners", async () => {
+    const { store, loads } = setup();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const done = store.refresh();
+    loads[0].resolve(listed());
+    await done;
+    expect(store.getSnapshot()).toEqual(listed());
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("an entry saved during a refresh survives that refresh's older result", async () => {
+    const { store, loads, wishes } = setup();
+    store.setWishlisted("zion", true, NOW);
+    const done = store.refresh();
+    wishes[0].resolve();
+    await flush();
+    loads[0].resolve(data({}));
+    await done;
+    expect(wish(store)).toEqual({ zion: { addedAt: ISO } });
+  });
+
+  it("does nothing once disposed", () => {
+    const { store, api } = setup();
+    store.dispose();
+    store.setWishlisted("zion", true, NOW);
+    expect(api.putWishlist).not.toHaveBeenCalled();
   });
 });

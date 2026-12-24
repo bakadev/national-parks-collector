@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
-import type { CollectionData } from "@/lib/collection/types";
+import { withWishlist, type CollectionData } from "@/lib/collection/types";
 import { getDb } from "./db/client";
 import { collectedPark, signupMerge, wishlistedPark } from "./db/schema";
 import { knownSlug, normalizeCollectedAt } from "./validate";
@@ -30,7 +30,7 @@ async function readAccount(db: Db, userId: string): Promise<CollectionData> {
     // Two devices can save at once and leave a row for a collected park: collected wins.
     if (knownSlug(row.slug) && !(row.slug in data.parks)) wishlist[row.slug] = { addedAt: row.addedAt.toISOString() };
   }
-  return Object.keys(wishlist).length > 0 ? { ...data, wishlist } : data;
+  return withWishlist(data.parks, wishlist);
 }
 
 /** Collected parks only. Shared pages read this, so it must never include the wishlist. */

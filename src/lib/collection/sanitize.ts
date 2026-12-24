@@ -1,8 +1,12 @@
 import { getPark } from "@/lib/parks";
-import { EMPTY_COLLECTION, type CollectionData } from "./types";
+import { EMPTY_COLLECTION, withWishlist, type CollectionData } from "./types";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The stored date, or the epoch when it isn't one. */
+const validDate = (at: unknown): string =>
+  typeof at === "string" && !Number.isNaN(new Date(at).getTime()) ? at : new Date(0).toISOString();
 
 /** Coerce untrusted input into valid CollectionData. Never throws. */
 export function sanitizeCollection(raw: unknown): { data: CollectionData; dropped: string[] } {
@@ -16,9 +20,12 @@ export function sanitizeCollection(raw: unknown): { data: CollectionData; droppe
       dropped.push(slug);
       continue;
     }
-    const at = entry.collectedAt;
-    const valid = typeof at === "string" && !Number.isNaN(new Date(at).getTime());
-    parks[slug] = { collectedAt: valid ? at : new Date(0).toISOString() };
+    parks[slug] = { collectedAt: validDate(entry.collectedAt) };
   }
-  return { data: { version: 1, parks }, dropped };
+  const wishlist: NonNullable<CollectionData["wishlist"]> = {};
+  for (const [slug, entry] of Object.entries(isRecord(raw.wishlist) ? raw.wishlist : {})) {
+    // A collected park is never also on the list.
+    if (getPark(slug) && isRecord(entry) && !(slug in parks)) wishlist[slug] = { addedAt: validDate(entry.addedAt) };
+  }
+  return { data: withWishlist(parks, wishlist), dropped };
 }

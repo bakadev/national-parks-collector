@@ -116,4 +116,29 @@ describe("CollectionProvider", () => {
     expect(() => render(<Probe />)).toThrow(/CollectionProvider/);
     spy.mockRestore();
   });
+
+  it("exposes the wishlisted slugs, empty when there is no list", () => {
+    function Wishes() {
+      return <span data-testid="w">{[...useCollection().wishlisted].join(",")}</span>;
+    }
+    const fixed = (data: CollectionData): CollectionStore => ({
+      getSnapshot: () => data,
+      subscribe: () => () => {},
+      setCollected: () => {},
+    });
+    const parks = {};
+    const { unmount } = render(
+      <CollectionProvider store={fixed({ version: 1, parks, wishlist: { zion: { addedAt: "2026-01-01T00:00:00.000Z" } } })}>
+        <Wishes />
+      </CollectionProvider>,
+    );
+    expect(screen.getByTestId("w").textContent).toBe("zion");
+    unmount();
+    render(
+      <CollectionProvider store={seeded()}>
+        <Wishes />
+      </CollectionProvider>,
+    );
+    expect(screen.getByTestId("w").textContent).toBe("");
+  });
 });

@@ -16,6 +16,8 @@ import { EMPTY_COLLECTION, type CollectionData, type CollectionStore } from "./t
 type CollectionValue = {
   data: CollectionData;
   collected: ReadonlySet<string>;
+  /** Parks the account wants to visit. Always empty for guests and shared collections. */
+  wishlisted: ReadonlySet<string>;
   hydrated: boolean;
   store: CollectionStore;
 };
@@ -50,7 +52,11 @@ export function CollectionProvider({
   }, []);
 
   const collected = useMemo<ReadonlySet<string>>(() => new Set(Object.keys(data.parks)), [data]);
-  const value = useMemo(() => ({ data, collected, hydrated, store }), [data, collected, hydrated, store]);
+  const wishlisted = useMemo<ReadonlySet<string>>(() => new Set(Object.keys(data.wishlist ?? {})), [data]);
+  const value = useMemo(
+    () => ({ data, collected, wishlisted, hydrated, store }),
+    [data, collected, wishlisted, hydrated, store],
+  );
 
   return <CollectionContext.Provider value={value}>{children}</CollectionContext.Provider>;
 }

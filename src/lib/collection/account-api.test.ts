@@ -85,4 +85,15 @@ describe("accountApi", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 502 })));
     await expect(accountApi.load()).rejects.toMatchObject({ status: 502, code: undefined });
   });
+
+  it("putWishlist() and removeWishlist() use the encoded wishlist path", async () => {
+    const fetch = mockFetch(204);
+    await accountApi.putWishlist("a/b", OLD);
+    await accountApi.removeWishlist("zion");
+    expect(fetch.mock.calls[0][0]).toBe("/api/me/wishlist/a%2Fb");
+    expect(fetch.mock.calls[0][1]).toMatchObject({ method: "PUT", credentials: "same-origin" });
+    expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({ addedAt: OLD });
+    expect(fetch.mock.calls[1][0]).toBe("/api/me/wishlist/zion");
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+  });
 });

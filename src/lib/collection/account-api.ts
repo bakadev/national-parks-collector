@@ -5,6 +5,8 @@ export type AccountApi = {
   load(): Promise<CollectionData>;
   put(slug: string, collectedAt: string): Promise<void>;
   remove(slug: string): Promise<void>;
+  putWishlist(slug: string, addedAt: string): Promise<void>;
+  removeWishlist(slug: string): Promise<void>;
   merge(parks: CollectionData["parks"]): Promise<CollectionData>;
 };
 
@@ -47,11 +49,14 @@ async function request(path: string, method: string, body?: unknown): Promise<Re
 }
 
 const slugPath = (slug: string) => `${BASE}/${encodeURIComponent(slug)}`;
+const wishlistPath = (slug: string) => `/api/me/wishlist/${encodeURIComponent(slug)}`;
 const asCollection = async (res: Response) => sanitizeCollection(await res.json()).data;
 
 export const accountApi: AccountApi = {
   load: async () => asCollection(await request(BASE, "GET")),
   put: async (slug, collectedAt) => void (await request(slugPath(slug), "PUT", { collectedAt })),
   remove: async (slug) => void (await request(slugPath(slug), "DELETE")),
+  putWishlist: async (slug, addedAt) => void (await request(wishlistPath(slug), "PUT", { addedAt })),
+  removeWishlist: async (slug) => void (await request(wishlistPath(slug), "DELETE")),
   merge: async (parks) => asCollection(await request(`${BASE}/merge`, "POST", { parks })),
 };

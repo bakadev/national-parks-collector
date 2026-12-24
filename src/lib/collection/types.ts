@@ -13,6 +13,14 @@ export const EMPTY_COLLECTION: CollectionData = Object.freeze({
   parks: Object.freeze({}) as Record<string, { collectedAt: string }>,
 }) as CollectionData;
 
+/** Collection data with the wishlist left out when it's empty. */
+export function withWishlist(
+  parks: CollectionData["parks"],
+  wishlist: NonNullable<CollectionData["wishlist"]>,
+): CollectionData {
+  return Object.keys(wishlist).length > 0 ? { version: 1, parks, wishlist } : { version: 1, parks };
+}
+
 /** The seam a database-backed store replaces later. */
 export interface CollectionStore {
   /** Must return the same reference until the data changes. */
@@ -21,4 +29,6 @@ export interface CollectionStore {
   getServerSnapshot?(): CollectionData;
   subscribe(listener: () => void): () => void;
   setCollected(slug: string, collected: boolean, now?: Date): void;
+  /** Accounts only: guests and shared collections have no wishlist. */
+  setWishlisted?(slug: string, on: boolean, now?: Date): void;
 }

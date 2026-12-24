@@ -1,9 +1,11 @@
 import { getPark } from "@/lib/parks";
 import type { AccountApi } from "./account-api";
 import { sanitizeCollection } from "./sanitize";
-import { EMPTY_COLLECTION, type CollectionData, type CollectionStore } from "./types";
+import { EMPTY_COLLECTION, withWishlist, type CollectionData, type CollectionStore } from "./types";
 
-type Op = { slug: string; collected: boolean; collectedAt: string };
+type Op =
+  | { kind: "collect"; slug: string; collected: boolean; collectedAt: string }
+  | { kind: "wishlist"; slug: string; on: boolean; addedAt: string };
 
 type Options = {
   storage?: Storage | null;
@@ -21,17 +23,31 @@ function defaultStorage(): Storage | null {
 function apply(data: CollectionData, ops: readonly Op[]): CollectionData {
   if (ops.length === 0) return data;
   const parks = { ...data.parks };
+  const wishlist = { ...data.wishlist };
   for (const op of ops) {
-    if (op.collected) parks[op.slug] = { collectedAt: op.collectedAt };
-    else delete parks[op.slug];
+    if (op.kind === "wishlist") {
+      if (!op.on) delete wishlist[op.slug];
+      else if (!(op.slug in parks)) wishlist[op.slug] = { addedAt: op.addedAt };
+    } else if (op.collected) {
+      parks[op.slug] = { collectedAt: op.collectedAt };
+      delete wishlist[op.slug]; // collecting takes it off the list, as the server does
+    } else {
+      delete parks[op.slug];
+    }
   }
-  return { version: 1, parks };
+  return withWishlist(parks, wishlist);
 }
 
-function sameParks(a: CollectionData, b: CollectionData): boolean {
-  const keys = Object.keys(a.parks);
-  if (keys.length !== Object.keys(b.parks).length) return false;
-  return keys.every((k) => b.parks[k]?.collectedAt === a.parks[k].collectedAt);
+function sameEntries<T>(a: Record<string, T>, b: Record<string, T>, date: (entry: T) => string): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && date(a[k]) === date(b[k]));
+}
+
+function sameData(a: CollectionData, b: CollectionData): boolean {
+  return (
+    sameEntries(a.parks, b.parks, (e) => e.collectedAt) &&
+    sameEntries(a.wishlist ?? {}, b.wishlist ?? {}, (e) => e.addedAt)
+  );
 }
 
 /**
@@ -102,7 +118,19 @@ export class AccountStore implements CollectionStore {
   setCollected(slug: string, collected: boolean, now: Date = new Date()): void {
     if (this.disposed || !getPark(slug)) return;
     if (collected === slug in this.snapshot.parks) return;
-    const op: Op = { slug, collected, collectedAt: now.toISOString() };
+    this.enqueue({ kind: "collect", slug, collected, collectedAt: now.toISOString() });
+  }
+
+  setWishlisted(slug: string, on: boolean, now: Date = new Date()): void {
+    if (this.disposed || !getPark(slug)) return;
+    if (on && slug in this.snapshot.parks) return;
+    if (on === slug in (this.snapshot.wishlist ?? {})) return;
+    this.enqueue({ kind: "wishlist", slug, on, addedAt: now.toISOString() });
+  }
+
+  /** Shows a change at once and saves it, after any earlier save for the same park (of either kind). */
+  private enqueue(op: Op): void {
+    const { slug } = op;
     this.pending.push(op);
     this.recompute();
     // Start at once when the park is idle; otherwise wait for its previous save.
@@ -136,8 +164,7 @@ export class AccountStore implements CollectionStore {
 
   private async save(op: Op): Promise<void> {
     try {
-      if (op.collected) await this.api.put(op.slug, op.collectedAt);
-      else await this.api.remove(op.slug);
+      await this.send(op);
     } catch {
       this.drop(op);
       // A later change to the same park supersedes this one: nothing to report.
@@ -153,6 +180,13 @@ export class AccountStore implements CollectionStore {
     this.recompute();
   }
 
+  private send(op: Op): Promise<void> {
+    if (op.kind === "wishlist") {
+      return op.on ? this.api.putWishlist(op.slug, op.addedAt) : this.api.removeWishlist(op.slug);
+    }
+    return op.collected ? this.api.put(op.slug, op.collectedAt) : this.api.remove(op.slug);
+  }
+
   private drop(op: Op): void {
     this.pending = this.pending.filter((p) => p !== op);
   }
@@ -160,7 +194,7 @@ export class AccountStore implements CollectionStore {
   private recompute(): void {
     if (this.disposed) return;
     const next = apply(this.server, this.pending);
-    if (sameParks(next, this.snapshot)) return;
+    if (sameData(next, this.snapshot)) return;
     this.snapshot = next;
     this.writeCache();
     this.listeners.forEach((l) => l());

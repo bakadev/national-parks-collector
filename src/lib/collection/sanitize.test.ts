@@ -54,4 +54,30 @@ describe("sanitizeCollection", () => {
     });
     expect(data).toEqual({ version: 1, parks: { zion: { collectedAt: at } } });
   });
+
+  describe("wishlist", () => {
+    const at = "2026-11-14T12:00:00.000Z";
+    const wishlist = (w: unknown, parks = {}) => sanitizeCollection({ version: 1, parks, wishlist: w }).data;
+
+    it("keeps valid entries and drops unknown parks and malformed ones", () => {
+      expect(wishlist({ zion: { addedAt: at, note: "x" }, narnia: { addedAt: at }, acadia: "yes" })).toEqual({
+        version: 1,
+        parks: {},
+        wishlist: { zion: { addedAt: at } },
+      });
+    });
+
+    it("drops a park that is also collected", () => {
+      const parks = { zion: { collectedAt: at } };
+      expect(wishlist({ zion: { addedAt: at } }, parks)).toEqual({ version: 1, parks });
+    });
+
+    it("replaces an invalid date with the epoch", () => {
+      expect(wishlist({ zion: { addedAt: "nope" } }).wishlist).toEqual({ zion: { addedAt: new Date(0).toISOString() } });
+    });
+
+    it.each([undefined, null, [], "x", {}, { narnia: { addedAt: at } }])("leaves the key out for %j", (raw) => {
+      expect("wishlist" in wishlist(raw)).toBe(false);
+    });
+  });
 });
