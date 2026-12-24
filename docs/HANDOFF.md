@@ -1,6 +1,6 @@
 # Handoff: National Parks Collector
 
-The site is **built and live** at `https://nationalparkscollector.com`. The **accounts release** (Google sign-in, collections in Postgres, live share links, `/account`, `/privacy`, the footer) was built on branch `feat/accounts`, reviewed task by task, and covered by unit, database and end-to-end tests; it is **live**, as is the richer park page. The wishlist is built on `feat/wishlist` and not pushed. This page says where things are, what was decided, and how to work on it.
+The site is **built and live** at `https://nationalparkscollector.com`. The **accounts release** (Google sign-in, collections in Postgres, live share links, `/account`, `/privacy`, the footer) was built on branch `feat/accounts`, reviewed task by task, and covered by unit, database and end-to-end tests; it is **live**, as is the richer park page. The wishlist is live too (2026-12-24). This page says where things are, what was decided, and how to work on it.
 
 ## Status (2026-12-24)
 
@@ -14,8 +14,8 @@ The site is **built and live** at `https://nationalparkscollector.com`. The **ac
 | Tests | Vitest unit tests and a `db` project against Postgres, plus Playwright e2e against the production standalone build in three projects (desktop Chrome, Pixel 7, iPhone 14 WebKit), including a signed-in flow via a test-only sign-in route |
 | Art | Complete: logo, badges, placeholder, home header, map texture and all 63 park patches (the last 60 generated 2026-11-14). Prompts are in `design/art-prompts.md`. Missing art would still fall back to the placeholder |
 | Richer park page | Spec `docs/superpowers/specs/2026-12-13-richer-park-page-design.md`; all 8 tasks and the final fix wave done, live: park outline, two-column live sections (About over When to go, Plan your visit beside; Videos full width below), playable NPS videos with captions, sticky full-width jump bar, collapsed alerts, photo viewer |
-| Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; built on `feat/wishlist`, not pushed: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
-| Git | `main` pushed; `feat/wishlist` local only |
+| Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; live since 2026-12-24: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
+| Git | `main` pushed; `feat/share-page` local only |
 | Deploy | `main` is live. Server notes are in `docs/deployment.md` (local-only, gitignored) |
 
 ## Read in this order
@@ -145,7 +145,7 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **Minors.** The WebVTT BOM is written as `\uFEFF`. The jump bar drops its `scrollend` listener and timer on unmount. The page sets `scroll-padding-top` to the bar's height while the bar is present (`html:has([data-slot="park-jump-bar"])` in `globals.css`), so focused links aren't hidden under it. New tests cover the photo viewer's focus return and its single image.
 - **2026-12-13, site icon and share card (owner).** Link previews showed Next's default "N": `src/app/favicon.ico` was never replaced. It is now rendered from our badge (`src/app/icon.svg`) by `npm run gen:icons` (`scripts/build-icons.ts`: 16/32/48px PNGs in one ICO, plus a 180px `src/app/apple-icon.png` on the cream page colour). No page set `og:image` before, so Messages scraped the home header art and share links had no image. Every page now uses one 1200×630 card, `public/brand/share-card.jpg`: the home header art with a forest-green "NATIONAL PARKS COLLECTOR / Collect all 63 U.S. National Parks" banner, generated with Higgsfield (GPT Image 2.6, owner's go-ahead, variant A of 2; masters in the gitignored `design/generated/og/`). `src/lib/site.ts` holds `SITE_URL` (the root layout's `metadataBase`) and `socialMeta(title, description)`, which `/share` and `/c/[code]` use so their own title and summary sit over the same card with `summary_large_image`.
 - **2026-12-24, wishlist approved (owner; reverses "No want to go list").** An open, unranked list labelled "Want to go" (the label is one constant, so it can change). Private: never on `/c/{code}` or `/share`. Signed-in only; guests see the button and section as a sign-up teaser. The home page gets a section. Map dots: collected is orange inside and out, want to go is an orange border with a white middle, not yet is unchanged. Design: `docs/superpowers/specs/2026-12-24-wishlist-design.md`; background: `wishlist-scoping.md`.
-- **2026-12-24, wishlist built (`feat/wishlist`, not pushed).** Plan: `docs/superpowers/plans/2026-12-24-wishlist.md`.
+- **2026-12-24, wishlist built (live).** Plan: `docs/superpowers/plans/2026-12-24-wishlist.md`.
   - **Data.** Table `wishlisted_park` (migration `drizzle/0003_young_living_tribunal.sql`, applied at startup) and `PUT`/`DELETE /api/me/wishlist/[slug]`. `getAccountCollection` returns parks plus wishlist for the signed-in person; `getCollection` stays parks-only and is what shared pages use. Collecting a park deletes its wishlist row in the same transaction.
   - **Label.** `WISHLIST_LABEL` in `src/lib/wishlist.ts` renames it everywhere, including the pin's spoken label and the privacy page. The e2e and unit tests spell the label out, so they need updating with it.
   - **Guests.** The tapped park is kept in `sessionStorage` (`parks-collector:wishlist-intent`, 30 minutes) only when they continue to Google, and saved once after sign-in.
