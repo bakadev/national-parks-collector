@@ -42,15 +42,16 @@ export function getAccountCollection(userId: string): Promise<CollectionData> {
   return readAccount(getDb(), userId);
 }
 
-/** Collects a park (keeping an existing date, and taking it off the wishlist) or, with null, removes it. */
+/** Collects a park (keeping an existing date) or, with null, removes it. Either way it leaves the wishlist. */
 export async function setCollected(userId: string, slug: string, collectedAt: Date | null): Promise<void> {
-  const db = getDb();
-  if (collectedAt === null) {
-    await db.delete(collectedPark).where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
-    return;
-  }
-  await db.transaction(async (tx) => {
-    await tx.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
+  await getDb().transaction(async (tx) => {
+    if (collectedAt === null) {
+      await tx.delete(collectedPark).where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
+    } else {
+      await tx.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
+    }
+    // Both ways: a wishlist save from another device can land beside a collect, and
+    // un-collecting must not bring that entry back.
     await tx
       .delete(wishlistedPark)
       .where(and(eq(wishlistedPark.userId, userId), eq(wishlistedPark.parkSlug, slug)));

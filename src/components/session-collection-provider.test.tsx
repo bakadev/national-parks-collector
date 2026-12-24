@@ -650,6 +650,17 @@ describe("SessionCollectionProvider", () => {
       expect(parksText()).toBe("acadia");
     });
 
+    it("a guest stays a guest while a later check is in flight (Better Auth rechecks when the tab comes back)", () => {
+      const log: Seen[] = [];
+      renderProvider(log);
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+      log.length = 0;
+      act(() => auth.set({ data: null, isPending: true }));
+      act(() => auth.set({ data: null, isPending: false }));
+      expect(log.map((s) => s.status)).not.toContain("loading");
+      expect(screen.getByTestId("status").textContent).toBe("guest");
+    });
+
     it("a 401 from the session check is a confirmed guest", () => {
       localStorage.setItem(LAST_USER, ALICE.id);
       localStorage.setItem(AccountStore.cacheKey(ALICE.id), JSON.stringify(data({ zion: { collectedAt: OLD } })));

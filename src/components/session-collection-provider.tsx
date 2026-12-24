@@ -162,11 +162,12 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   const userId = sessionUser?.id ?? null;
   // Signed out only on an answer that says so. A first session check that failed (offline,
   // 5xx) proves nothing, so the device stays "loading", clearing nothing, until one succeeds;
-  // once a check has answered, a later failed one changes nothing either.
+  // once a check has answered, a later one that fails or is still in flight (Better Auth rechecks
+  // when the tab comes back, and calls a signed-out recheck pending) changes nothing either.
   const [answered, setAnswered] = useState(false);
   const answeredNow = !isPending && (!!session || !sessionError || sessionError.status === 401);
   if (answeredNow && !answered) setAnswered(true);
-  const confirmedGuest = !userId && !isPending && (answered || answeredNow);
+  const confirmedGuest = !userId && (answered || answeredNow);
   const status: AccountValue["status"] = userId ? "signed-in" : confirmedGuest ? "guest" : "loading";
 
   // Safe during SSR: storage falls back to memory, and the hint reads as absent.

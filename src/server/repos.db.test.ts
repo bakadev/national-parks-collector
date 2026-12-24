@@ -182,6 +182,15 @@ describe("wishlist", () => {
     expect((await getAccountCollection(id)).wishlist).toEqual({ arches: { addedAt: T } });
   });
 
+  it("un-collecting also clears a row left beside the collected park by two devices racing", async () => {
+    const u = await newUser();
+    await setCollected(u.id, "zion", new Date("2026-01-01"));
+    // What a wishlist save that checked just before the collect landed leaves behind.
+    await testDb().insert(wishlistedPark).values({ userId: u.id, parkSlug: "zion", addedAt: new Date("2026-01-01") });
+    await setCollected(u.id, "zion", null);
+    expect(await getAccountCollection(u.id)).toEqual({ version: 1, parks: {} });
+  });
+
   it("the signup merge clears entries for the parks it adds and returns the rest", async () => {
     const { id } = await newUser();
     await setWishlisted(id, "zion", new Date(T));
