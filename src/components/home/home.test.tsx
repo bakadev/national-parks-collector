@@ -8,17 +8,21 @@ import { PARKS } from "@/data/parks";
 import { HomeHero } from "@/components/home/home-hero";
 import { pickNextMilestone } from "@/components/home/next-milestone";
 import { RecentlyCollected } from "@/components/home/recently-collected";
+import { WishlistSection } from "@/components/home/wishlist-section";
+import Home from "@/app/page";
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { MILESTONES } from "@/lib/milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
+import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 
 const account = vi.hoisted(() => ({ status: "guest" as string }));
 vi.mock("@/components/session-collection-provider", () => ({
   useAccount: () => ({ status: account.status, user: null, signOut: vi.fn(), refreshUser: vi.fn() }),
 }));
-vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: vi.fn() }));
+const signInWithGoogle = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle }));
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -253,6 +257,73 @@ describe("RecentlyCollected", () => {
   });
 });
 
+describe("WishlistSection", () => {
+  const nine = ["acadia", "arches", "badlands", "big-bend", "denali", "glacier", "katmai", "olympic", "zion"];
+  const EMPTY = "Tap the bookmark on any park to save it here.";
+  const TEASER = "Keep a list of the parks you want to visit next.";
+
+  function renderSection(status: string, data?: CollectionData) {
+    account.status = status;
+    render(
+      <CollectionProvider store={wishlistStore(data).store}>
+        <WishlistSection />
+      </CollectionProvider>,
+    );
+    return screen.getByRole("region", { name: "Want to go" });
+  }
+  beforeEach(() => signInWithGoogle.mockClear());
+  afterEach(() => {
+    account.status = "guest";
+  });
+
+  it("signed in: shows the newest 8 as uncollected patches linking to their parks", () => {
+    const section = renderSection("signed-in", wishlistData(nine));
+    const links = within(within(section).getByRole("list")).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(nine.slice(1).reverse().map((s) => `/parks/${s}`));
+    expect(section.querySelectorAll('[aria-label$="patch, not yet collected"]')).toHaveLength(8);
+    expect(within(section).getByRole("link", { name: "See all →" })).toHaveAttribute("href", "/collection?show=wishlist");
+  });
+
+  it("signed in with nothing listed: says how to add a park", () => {
+    const section = renderSection("signed-in");
+    expect(within(section).getByText(EMPTY)).toBeInTheDocument();
+    expect(within(section).queryByRole("button")).toBeNull();
+    expect(within(section).queryByRole("link", { name: "See all →" })).toBeNull();
+  });
+
+  it("guest: invites them to sign up", async () => {
+    const section = renderSection("guest");
+    expect(within(section).getByText(TEASER)).toBeInTheDocument();
+    expect(within(section).queryByRole("link")).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: "Sign up free" }));
+    expect(signInWithGoogle).toHaveBeenCalledOnce();
+  });
+
+  it("while the session loads: holds the space without guessing a message", () => {
+    const section = renderSection("loading");
+    expect(within(section).queryByText(EMPTY)).toBeNull();
+    expect(within(section).queryByText(TEASER)).toBeNull();
+    expect(within(section).queryByRole("button")).toBeNull();
+    expect(section.querySelector(".min-h-\\[172px\\]")).not.toBeNull();
+  });
+
+  it("comes after Recently collected on the home page", () => {
+    setViewport(true);
+    render(
+      <CollectionProvider store={seeded([])}>
+        <WishlistProvider>
+          <CelebrationProvider>
+            <Home />
+          </CelebrationProvider>
+        </WishlistProvider>
+      </CollectionProvider>,
+    );
+    const recent = screen.getByRole("region", { name: "Recently collected" });
+    const wishlist = screen.getByRole("region", { name: "Want to go" });
+    expect(recent.compareDocumentPosition(wishlist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("HomeMap", () => {
   beforeEach(() => {
     setViewport(true);
@@ -270,9 +341,9 @@ describe("HomeMap", () => {
     render(
       <CollectionProvider store={seeded([])}>
         <WishlistProvider>
-        <CelebrationProvider>
-          <HomeMap />
-        </CelebrationProvider>
+          <CelebrationProvider>
+            <HomeMap />
+          </CelebrationProvider>
         </WishlistProvider>
       </CollectionProvider>,
     );
@@ -292,10 +363,10 @@ describe("home skip link", () => {
     const { container } = render(
       <CollectionProvider store={new LocalStorageStore(null)}>
         <WishlistProvider>
-        <CelebrationProvider>
-          <HomeMap />
-          <RecentlyCollected />
-        </CelebrationProvider>
+          <CelebrationProvider>
+            <HomeMap />
+            <RecentlyCollected />
+          </CelebrationProvider>
         </WishlistProvider>
       </CollectionProvider>,
     );

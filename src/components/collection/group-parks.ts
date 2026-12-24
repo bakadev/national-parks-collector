@@ -3,17 +3,19 @@ import type { CollectionData } from "@/lib/collection/types";
 import { parksByRegion } from "@/lib/parks";
 
 export type GroupBy = "az" | "region" | "recent";
-export type Show = "all" | "collected" | "not";
+export type Show = "all" | "collected" | "not" | "wishlist";
 
 export type ParkSection = { title: string | null; progress: string | null; parks: Park[] };
 
 const GROUP_BYS: readonly GroupBy[] = ["az", "region", "recent"];
-const SHOWS: readonly Show[] = ["all", "collected", "not"];
+const SHOWS: readonly Show[] = ["all", "collected", "not", "wishlist"];
 
 /** Query values outside the known set fall back to the defaults (az / all). */
 export const parseGroupBy = (value: string | null): GroupBy =>
   GROUP_BYS.includes(value as GroupBy) ? (value as GroupBy) : "az";
-export const parseShow = (value: string | null): Show => (SHOWS.includes(value as Show) ? (value as Show) : "all");
+/** Only a signed-in person has a wishlist, so for anyone else that filter is All too. */
+export const parseShow = (value: string | null, signedIn: boolean): Show =>
+  SHOWS.includes(value as Show) && (value !== "wishlist" || signedIn) ? (value as Show) : "all";
 
 const byName = (a: Park, b: Park) => a.name.localeCompare(b.name, "en");
 const plural = (n: number) => `${n} ${n === 1 ? "park" : "parks"}`;
@@ -24,7 +26,11 @@ const plural = (n: number) => `${n} ${n === 1 ? "park" : "parks"}`;
  */
 export function groupParks(data: CollectionData, groupBy: GroupBy, show: Show): ParkSection[] {
   const has = (p: Park) => p.slug in data.parks;
-  const keep = (p: Park) => show === "all" || (show === "collected" ? has(p) : !has(p));
+  const keep = (p: Park) => {
+    if (show === "all") return true;
+    if (show === "wishlist") return p.slug in (data.wishlist ?? {});
+    return has(p) === (show === "collected");
+  };
 
   let sections: ParkSection[];
   if (groupBy === "region") {

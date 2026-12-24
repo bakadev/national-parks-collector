@@ -7,6 +7,7 @@ import { groupParks, parseGroupBy, parseShow } from "@/components/collection/gro
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
+import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -15,7 +16,9 @@ vi.mock("canvas-confetti", () => {
 });
 
 // The page's sign-up strip reads the account; these tests are about the collection.
-vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: "loading" }) }));
+const account = vi.hoisted(() => ({ status: "loading" as "loading" | "guest" | "signed-in" }));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: vi.fn() }));
 
 const { replace, query } = vi.hoisted(() => ({ replace: vi.fn(), query: { current: "" } }));
 
@@ -132,17 +135,29 @@ describe("groupParks edge cases", () => {
   });
 });
 
+describe("groupParks: the wishlist", () => {
+  const data = wishlistData(["zion", "arches", "denali"], ["acadia"]);
+  const slugs = (by: "az" | "region" | "recent") => groupParks(data, by, "wishlist").flatMap((s) => s.parks.map((p) => p.slug));
+
+  it("keeps only listed parks in every grouping", () => {
+    expect(slugs("az")).toEqual(["arches", "denali", "zion"]);
+    expect(slugs("region").sort()).toEqual(["arches", "denali", "zion"]);
+    expect(slugs("recent")).toEqual(["arches", "denali", "zion"]);
+  });
+});
+
 describe("parseGroupBy / parseShow", () => {
   it("accepts the valid values", () => {
     expect(["az", "region", "recent"].map(parseGroupBy)).toEqual(["az", "region", "recent"]);
-    expect(["all", "collected", "not"].map(parseShow)).toEqual(["all", "collected", "not"]);
+    expect(["all", "collected", "not", "wishlist"].map((v) => parseShow(v, true))).toEqual(["all", "collected", "not", "wishlist"]);
   });
 
   it("falls back to the defaults for invalid or missing values", () => {
     expect(parseGroupBy("bogus")).toBe("az");
     expect(parseGroupBy(null)).toBe("az");
-    expect(parseShow("nope")).toBe("all");
-    expect(parseShow(null)).toBe("all");
+    expect(parseShow("nope", true)).toBe("all");
+    expect(parseShow(null, true)).toBe("all");
+    expect(parseShow("wishlist", false)).toBe("all");
   });
 });
 
@@ -283,5 +298,68 @@ describe("collection page", () => {
       await user.click(within(detail).getByRole("button", { name: "Close" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mighty 5" })).toBeNull());
     });
+  });
+});
+
+describe("the Want to go filter", () => {
+  const LISTED = wishlistData(["zion", "arches"]);
+  const EMPTY = "Nothing here yet. Tap the bookmark on any park to save it.";
+  const page = (store: ReturnType<typeof wishlistStore>["store"]) => (
+    <CollectionProvider store={store}>
+      <CelebrationProvider>
+        <CollectionPage />
+      </CelebrationProvider>
+    </CollectionProvider>
+  );
+  const show = () => within(screen.getByRole("group", { name: "Show" }));
+  const patches = () => within(screen.getByRole("region", { name: "Patches" })).queryAllByRole("link");
+
+  beforeEach(() => {
+    setViewport(true);
+    replace.mockClear();
+    query.current = "";
+  });
+  afterEach(() => {
+    cleanup();
+    account.status = "loading";
+    query.current = "";
+  });
+
+  it("is offered only when signed in", async () => {
+    account.status = "guest";
+    const { store } = wishlistStore(LISTED);
+    const { rerender } = render(page(store));
+    expect(show().queryByRole("button", { name: "Want to go" })).toBeNull();
+    account.status = "signed-in";
+    rerender(page(store));
+    await userEvent.click(show().getByRole("button", { name: "Want to go" }));
+    expect(replace).toHaveBeenCalledWith("/collection?show=wishlist", { scroll: false });
+  });
+
+  it("signed in: shows only listed parks", () => {
+    account.status = "signed-in";
+    query.current = "show=wishlist";
+    render(page(wishlistStore(LISTED).store));
+    expect(show().getByRole("button", { name: "Want to go" })).toHaveAttribute("aria-pressed", "true");
+    expect(patches().map((a) => a.getAttribute("href"))).toEqual(["/parks/arches", "/parks/zion"]);
+  });
+
+  it("falls back to All for a guest, and for someone who signs out while there", () => {
+    account.status = "signed-in";
+    query.current = "show=wishlist";
+    const { store } = wishlistStore();
+    const { rerender } = render(page(store));
+    expect(screen.getByText(EMPTY)).toBeInTheDocument();
+    account.status = "guest";
+    rerender(page(store));
+    expect(patches()).toHaveLength(63);
+    expect(show().getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("holds the space while the session loads", () => {
+    query.current = "show=wishlist";
+    render(page(wishlistStore().store));
+    expect(patches()).toHaveLength(0);
+    expect(screen.queryByText(EMPTY)).toBeNull();
   });
 });

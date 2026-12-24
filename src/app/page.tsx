@@ -1,6 +1,7 @@
 import { HomeHero } from "@/components/home/home-hero";
 import { HomeMap } from "@/components/home/home-map";
 import { RecentlyCollected } from "@/components/home/recently-collected";
+import { WishlistSection } from "@/components/home/wishlist-section";
 
 export default function Home() {
   return (
@@ -8,6 +9,7 @@ export default function Home() {
       <HomeHero />
       <HomeMap />
       <RecentlyCollected />
+      <WishlistSection />
     </div>
   );
 }

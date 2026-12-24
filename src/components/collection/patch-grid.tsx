@@ -12,6 +12,7 @@ import { groupParks, type GroupBy, type Show } from "./group-parks";
 const EMPTY_MESSAGE: Record<Show, string> = {
   all: "No parks to show.",
   collected: "No patches yet. Collect your first park from the map, or right here.",
+  wishlist: "Nothing here yet. Tap the bookmark on any park to save it.",
   not: `Every patch collected. That's all ${PARKS.length}!`,
 };
 
@@ -42,17 +43,22 @@ function PatchCell({ park, collected, viewOnly }: { park: Park; collected: boole
   );
 }
 
-type PatchGridProps = { group: GroupBy; show: Show };
+type PatchGridProps = {
+  group: GroupBy;
+  show: Show;
+  /** Holds the space instead of saying it's empty. */
+  pending?: boolean;
+};
 
 /** All 63 patches in sections (A–Z, by region, or by recency), filtered by `show`. No Collect toggles on a shared collection. */
-export function PatchGrid({ group, show }: PatchGridProps) {
+export function PatchGrid({ group, show, pending = false }: PatchGridProps) {
   const { data, collected, hydrated } = useCollection();
   const viewOnly = useViewOnly();
   const sections = useMemo(() => groupParks(data, group, show), [data, group, show]);
 
   if (sections.length === 0) {
     // Before the stored collection loads, an empty filter result means nothing yet: hold the space quietly.
-    if (!hydrated) return <div className="min-h-[220px]" />;
+    if (!hydrated || pending) return <div className="min-h-[220px]" />;
     return (
       <p className="flex min-h-[172px] items-center justify-center rounded-[18px] border border-dashed border-(--map-search-border) px-6 text-center text-[15px] text-muted-foreground">
         {EMPTY_MESSAGE[show]}
