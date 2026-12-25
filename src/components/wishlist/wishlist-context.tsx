@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useAccount } from "@/components/session-collection-provider";
 import { useCollection } from "@/lib/collection/context";
 import type { CollectionStore } from "@/lib/collection/types";
@@ -11,6 +12,10 @@ type WishlistValue = {
   toggle(slug: string): void;
   isWishlisted(slug: string): boolean;
 };
+
+/** Shown when a tap is still waiting to learn who this is (offline, or the server is down). */
+export const WAITING_MESSAGE = "Can’t connect right now. We’ll finish this once we can.";
+const WAITING_MS = 3500;
 
 const WishlistContext = createContext<WishlistValue | null>(null);
 
@@ -27,6 +32,8 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
 
   // Parks tapped before the session was known. A second tap on one cancels the first.
   const waiting = useRef(new Set<string>());
+  const notice = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(notice.current), [status]);
   useEffect(() => {
     if (status === "loading" || waiting.current.size === 0) return;
     const slugs = [...waiting.current];
@@ -39,7 +46,13 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     (slug: string) => {
       if (status === "signed-in") flip(store, slug);
       else if (status === "guest") setPrompt({ slug, open: true });
-      else if (!waiting.current.delete(slug)) waiting.current.add(slug);
+      else {
+        if (!waiting.current.delete(slug)) waiting.current.add(slug);
+        clearTimeout(notice.current);
+        if (waiting.current.size > 0) {
+          notice.current = setTimeout(() => toast.message(WAITING_MESSAGE, { id: "wishlist-waiting" }), WAITING_MS);
+        }
+      }
     },
     [status, store],
   );

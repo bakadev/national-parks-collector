@@ -15,8 +15,9 @@ The site is **built and live** at `https://nationalparkscollector.com`. The **ac
 | Art | Complete: logo, badges, placeholder, home header, map texture and all 63 park patches (the last 60 generated 2026-11-14). Prompts are in `design/art-prompts.md`. Missing art would still fall back to the placeholder |
 | Richer park page | Spec `docs/superpowers/specs/2026-12-13-richer-park-page-design.md`; all 8 tasks and the final fix wave done, live: park outline, two-column live sections (About over When to go, Plan your visit beside; Videos full width below), playable NPS videos with captions, sticky full-width jump bar, collapsed alerts, photo viewer |
 | Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; live since 2026-12-24: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
-| Share page | Spec `docs/superpowers/specs/2026-12-24-share-page-and-visits-design.md`, plan `docs/superpowers/plans/2026-12-24-share-page.md`; **release 1 built on `feat/share-page`, not merged or deployed**. `/share` is where people choose, preview and send. **Next:** release 2 (visits and private notes), then release 3 (visits on the shared page), each with its own plan |
-| Git | `main` pushed; `feat/share-page` local only |
+| Share page | Spec `docs/superpowers/specs/2026-12-24-share-page-and-visits-design.md`, plan `docs/superpowers/plans/2026-12-24-share-page.md`; **release 1 live** since 2026-12-24. `/share` is where people choose, preview and send |
+| Visits and notes | Release 2 of the same spec, plan `docs/superpowers/plans/2026-12-24-visits.md`; **built on `feat/visits`, not merged or deployed**. **Next:** release 3 (visits on the shared page), its own plan |
+| Git | `main` pushed; `feat/visits` local only |
 | Deploy | `main` is live. Server notes are in `docs/deployment.md` (local-only, gitignored) |
 
 ## Read in this order
@@ -182,18 +183,25 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **The window.** `ParkDialog` opens from a collected patch at `/collection?park=zion`, set with the History API so it opens at once. A visit being written keeps it open even if the session ends. Edit, Delete and the bottom links hide while writing. Guests get an invitation and no "Share this park", because a guest link can't feature one park.
   - **Account.** "12 visits, most recently October 2024", and the CSV gains a visits section. Notes starting with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them.
 
+- **2026-12-24, wishlist small fixes.** The Collection's Recent grouping has its own "Want to go, newest first" section under that filter. A park a guest tapped is forgotten if they come back from Google still signed out, so the next person to sign in there isn't given it. A tap made while the first session check can't get through says so after 3.5 seconds. The icon-only bookmark has a tooltip.
+
 ## Backlog (owner's ideas, not scheduled)
 
-- **Share page leftovers (final review, 2026-12-24).** The guest picture addresses (`/share/image`, `POST /api/share/preview`) need no sign-in and have no rate limit, so a script could keep the picture queue full and leave other people's cards blank; limit them per address at the proxy or in the app. Small ones: the show switches don't refresh after a change in another tab; Copy during "Turn off" can leave the page saying on; a blocked copy selects the link but says nothing; a style thumbnail that fails is a blank box; a failed draw downloads the site's own card; the "still saving" check compares only the number of parks.
-- **Wishlist leftovers (final review, 2026-12-24).** With the "Want to go" filter, Recent grouping still says "Not yet collected · N parks" and sorts A–Z. A park remembered for a guest who cancels at Google is saved for whoever signs in next in that tab within 30 minutes. A tap while the first session check is failing (offline) waits with no feedback. The icon-only bookmark has no tooltip.
+Reviewed with the owner and checked against the code on 2026-12-24.
+
+**Features**
+
 - **Country image reveal (2026-11-14).** A long-term replacement for per-state fills: one custom illustration of the whole country in the patch style. Completing a state reveals that state's piece of the image. Collecting the last of the 63 parks fills in the entire country, including states with no national park, to show the full picture. This avoids choosing between several parks' art in one state, leaves no gaps for states without parks, and removes the problems of neighbouring images not matching and of states too small to show art. It needs one commissioned or generated country-wide image (owner's approval required before generating any art) and would build on the state-fill work in Task 16.
-- **Live NPS sections per request.** Render them per request with a small server-side TTL cache, so alerts are never stale on first view (today they come from a static page that regenerates every 5 minutes).
-- **Halve home-page HTML.** Draw state paths once (`<defs>` + `<use>`) instead of repeating them.
-- **Merge replay:** saves confirmed while a merge is in flight aren't replayed onto its result, so the screen can lag until the next refresh.
-- **Settle before sign-out:** a queued same-park save can be dropped at sign-out; add `AccountStore.settle()` and await it first.
-- **`/api/me` limits:** rate limiting and a Content-Length cap.
-- **`trustedProxies`** for Better Auth behind Nginx Proxy Manager (client IPs in sessions, rate limits).
-- **e2e in CI:** the Playwright suite (and its Postgres) isn't run by GitHub Actions yet.
-- **Auth timestamps:** Better Auth's tables use `timestamp` without time zone and rely on UTC containers; move to `timestamptz`.
-- **Encrypt stored OAuth tokens** (Better Auth's `account` table keeps Google's tokens in plain text).
-- **Park topics, webcams and audio (dropped from the richer park page, 2026-12-13).** The owner dropped all three. Webcams: most NPS webcams have no image, and those that do are fixed thumbnails, not live frames (the endpoint also returns malformed URLs such as `https://www.nps.govhttps://…`). Topics and audio: dropped in the same call; no further reason recorded.
+
+**Safety and upkeep**
+
+- **Request limits.** Do this first. The guest picture addresses (`/share/image`, `POST /api/share/preview`) need no sign-in, so a script could keep the picture queue full and leave other people's cards blank. `/api/me` has no limit either, and no cap on body size (`readJson` in `src/app/api/me/_lib.ts`). Limit per address, at the proxy or in the app. Goes with **`trustedProxies`** for Better Auth behind Nginx Proxy Manager, so the address is the visitor's and not the proxy's.
+- **Encrypt stored OAuth tokens.** Better Auth's `account` table keeps Google's tokens in plain text.
+- **Browser tests in CI.** GitHub Actions runs the unit and database tests but not Playwright, so a push to `main` can deploy with a broken browser flow.
+- **Auth timestamps.** Better Auth's tables use `timestamp` without time zone and rely on UTC containers; move to `timestamptz`.
+- **Halve home-page HTML.** State outlines are drawn twice (104 long paths, 52 different ones: 316 KB of 429 KB before compression). Draw them once with `<defs>` + `<use>`.
+
+**Dropped by the owner**
+
+- **2026-12-24:** fresher park alerts (NPS sections rendered per request; they stay up to 5 minutes old). Share page small fixes: the show switches not refreshing after a change in another tab, Copy during "Turn off" leaving the page saying on, a blocked copy saying nothing, a blank box for a failed style thumbnail, a failed draw downloading the site's own card, and "still saving" comparing only the number of parks. Saving: saves confirmed during a guest merge not being replayed onto its result, and a queued second save for one park being lost at sign-out.
+- **2026-12-13:** park topics, webcams and audio on the park page. Most NPS webcams have no image, and those that do are fixed thumbnails, not live frames.

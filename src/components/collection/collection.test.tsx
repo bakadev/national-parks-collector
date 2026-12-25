@@ -106,6 +106,16 @@ function renderPage(slugs: string[] = MOCK14) {
 }
 
 describe("groupParks", () => {
+  it("recent: Want to go is its own section, newest first", () => {
+    const at = (day: number) => ({ addedAt: new Date(Date.UTC(2026, 0, day)).toISOString() });
+    const data = { ...mockData(["zion"]), wishlist: { acadia: at(1), yosemite: at(3), arches: at(2) } };
+    const sections = groupParks(data, "recent", "wishlist");
+    expect(sections.map((s) => [s.title, s.progress, s.parks.map((p) => p.slug)])).toEqual([
+      ["Want to go, newest first", "3 parks", ["yosemite", "arches", "acadia"]],
+    ]);
+    expect(groupParks(mockData(["zion"]), "recent", "wishlist")).toEqual([]);
+  });
+
   it("region/all: 8 sections with Southwest 5 of 12 and Pacific West 5 of 14", () => {
     const sections = groupParks(mockData(MOCK14), "region", "all");
     expect(sections).toHaveLength(8);
@@ -161,7 +171,7 @@ describe("groupParks: the wishlist", () => {
   it("keeps only listed parks in every grouping", () => {
     expect(slugs("az")).toEqual(["arches", "denali", "zion"]);
     expect(slugs("region").sort()).toEqual(["arches", "denali", "zion"]);
-    expect(slugs("recent")).toEqual(["arches", "denali", "zion"]);
+    expect(slugs("recent").sort()).toEqual(["arches", "denali", "zion"]);
   });
 });
 

@@ -3,6 +3,7 @@
 import { Bookmark } from "lucide-react";
 import { useCollectAction } from "@/components/celebration/celebration-context";
 import { useAccount } from "@/components/session-collection-provider";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useViewOnly } from "@/lib/collection/view-only";
 import { cn } from "@/lib/utils";
 import { WISHLIST_LABEL } from "@/lib/wishlist";
@@ -37,7 +38,7 @@ export function WishlistToggle({ slug, name, variant, className, onBeforePrompt 
   if (viewOnly || isCollected(slug)) return null;
   const on = isWishlisted(slug);
 
-  return (
+  const button = (
     <button
       type="button"
       aria-pressed={on}
@@ -54,5 +55,13 @@ export function WishlistToggle({ slug, name, variant, className, onBeforePrompt 
       <Bookmark aria-hidden className={cn("size-5", on && "text-sunset")} fill={on ? "currentColor" : "none"} />
       <span className={cn(variant === "icon" && "sr-only")}>{WISHLIST_LABEL}</span> <span className="sr-only">{name}</span>
     </button>
+  );
+  if (variant === "pill") return button;
+  // The icon alone doesn't say what it does. Screen readers already have the button's name.
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={300} render={button} />
+      <TooltipContent className="font-medium">{WISHLIST_LABEL}</TooltipContent>
+    </Tooltip>
   );
 }

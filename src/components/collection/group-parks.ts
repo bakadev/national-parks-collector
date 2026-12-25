@@ -1,6 +1,7 @@
 import { PARKS, type Park } from "@/data/parks";
 import type { CollectionData } from "@/lib/collection/types";
 import { parksByRegion } from "@/lib/parks";
+import { WISHLIST_LABEL } from "@/lib/wishlist";
 
 export type GroupBy = "az" | "region" | "recent";
 export type Show = "all" | "collected" | "not" | "wishlist";
@@ -39,6 +40,10 @@ export function groupParks(data: CollectionData, groupBy: GroupBy, show: Show): 
       progress: `${parks.filter(has).length} of ${parks.length}`,
       parks: parks.filter(keep),
     }));
+  } else if (groupBy === "recent" && show === "wishlist") {
+    const time = (p: Park) => Date.parse(data.wishlist?.[p.slug]?.addedAt ?? "");
+    const listed = PARKS.filter(keep).sort((a, b) => time(b) - time(a) || byName(a, b));
+    sections = [{ title: `${WISHLIST_LABEL}, newest first`, progress: plural(listed.length), parks: listed }];
   } else if (groupBy === "recent") {
     const time = (p: Park) => Date.parse(data.parks[p.slug].collectedAt);
     const collected = PARKS.filter(has).sort((a, b) => time(b) - time(a) || byName(a, b));

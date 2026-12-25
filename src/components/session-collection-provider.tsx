@@ -238,6 +238,8 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
       if (gone) AccountStore.clearCache(gone);
       confirmedId.current = null;
       removeItem(LAST_USER_KEY);
+      // A guest on arrival didn't finish signing in: the next person to sign in here isn't given their park.
+      clearIntent();
     }
   }, [userId, confirmedGuest]);
 

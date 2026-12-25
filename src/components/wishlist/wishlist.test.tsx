@@ -7,6 +7,8 @@ const account = vi.hoisted(() => ({ status: "guest" as "loading" | "guest" | "si
 const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => ({ status: account.status }) }));
+const toast = vi.hoisted(() => ({ message: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
@@ -171,6 +173,38 @@ describe("WishlistProvider", () => {
   });
 });
 
+describe("a tap while we can't tell who this is", () => {
+  const TEXT = "Can’t connect right now. We’ll finish this once we can.";
+  beforeEach(() => {
+    toast.message.mockReset();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => void vi.useRealTimers());
+  const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+
+  it("says so after a few seconds, once", async () => {
+    setup("loading");
+    await tap();
+    await wait(2000);
+    expect(toast.message).not.toHaveBeenCalled();
+    await wait(2000);
+    expect(toast.message.mock.calls).toEqual([[TEXT, { id: "wishlist-waiting" }]]);
+    await wait(10_000);
+    expect(toast.message).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when the answer comes quickly, or the tap is undone", async () => {
+    const { become } = setup("loading");
+    await tap();
+    await tap();
+    await wait(5000);
+    await tap("arches");
+    await become("signed-in");
+    await wait(5000);
+    expect(toast.message).not.toHaveBeenCalled();
+  });
+});
+
 describe("WishlistToggle", () => {
   function renderToggle(variant: "pill" | "icon", data?: CollectionData, viewOnly = false) {
     account.status = "signed-in";
@@ -195,6 +229,15 @@ describe("WishlistToggle", () => {
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button).toHaveAccessibleName("Want to go Zion");
+  });
+
+  it("icon: says what it is on hover; the pill already does", async () => {
+    renderToggle("icon");
+    await userEvent.hover(screen.getByRole("button", { name: "Want to go Zion" }));
+    await waitFor(() => expect(document.querySelector("[data-slot=tooltip-content]")).toHaveTextContent("Want to go"));
+    cleanup();
+    renderToggle("pill");
+    expect(document.querySelector("[data-slot=tooltip-trigger]")).toBeNull();
   });
 
   it("isn't shown for a collected park", () => {

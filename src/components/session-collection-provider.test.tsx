@@ -768,11 +768,25 @@ describe("SessionCollectionProvider", () => {
       expect(takeIntent()).toBeNull();
     });
 
-    it("isn't saved for a guest, and is kept for when they do sign in", async () => {
+    it("is forgotten when they come back from Google still signed out, so nobody else gets it", async () => {
       rememberIntent("zion");
+      auth.set({ data: null, isPending: true });
       renderProvider();
-      await settle();
+      act(() => auth.set({ data: null, isPending: false }));
+      expect(screen.getByTestId("status")).toHaveTextContent("guest");
+      expect(takeIntent()).toBeNull();
       expect(api.putWishlist).not.toHaveBeenCalled();
+      // One tapped from here on, on the way to Google, is kept.
+      rememberIntent("arches");
+      act(() => auth.set({ data: null, isPending: true }));
+      act(() => auth.set({ data: null, isPending: false }));
+      expect(takeIntent()).toBe("arches");
+    });
+
+    it("survives a session check that fails", async () => {
+      rememberIntent("zion");
+      auth.set({ data: null, isPending: false, error: { status: 0 } });
+      renderProvider();
       expect(takeIntent()).toBe("zion");
     });
 
