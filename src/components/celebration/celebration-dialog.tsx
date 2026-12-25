@@ -1,13 +1,14 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Check, Share2, XIcon } from "lucide-react";
+import { Check, NotebookPen, Share2, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { MilestoneBadge } from "@/components/milestone-badge";
 import { Patch } from "@/components/patch";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { useVisits } from "@/components/visits/visits-context";
 import { PARKS } from "@/data/parks";
 import { STATE_NAMES } from "@/data/states";
 import { useCollection } from "@/lib/collection/context";
@@ -60,7 +61,7 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose,
             data-slot="dialog-content"
             initialFocus={primaryRef}
             className={cn(
-              "fixed top-1/2 left-1/2 z-50 flex w-[440px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[18px] overflow-hidden",
+              "fixed top-1/2 left-1/2 z-50 flex w-[440px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[18px] overflow-x-hidden overflow-y-auto max-h-[calc(100dvh-1.5rem)]",
               "rounded-[24px] bg-popover px-7 pt-9 pb-7 text-center text-popover-foreground outline-none sm:px-9",
               "shadow-[0_24px_64px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/8",
               "duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95",
@@ -138,6 +139,7 @@ const RISE = "animate-[celebrate-rise_420ms_cubic-bezier(0.22,1,0.36,1)_both] mo
 
 function StepBody({ step }: { step: CelebrationStep }) {
   const { data } = useCollection();
+  const { state: visits } = useVisits();
 
   if (step.kind === "park") {
     const park = getPark(step.slug);
@@ -154,6 +156,12 @@ function StepBody({ step }: { step: CelebrationStep }) {
             Collected · {formatCollectedDate(step.collectedAt)} · park {step.count} of {PARKS.length}
           </DialogDescription>
         </div>
+        {visits !== "off" && (
+          <p className="m-0 flex w-full items-center gap-3 rounded-xl border border-state-complete/70 bg-state-complete/30 px-3.5 py-3 text-left text-sm leading-snug font-medium dark:border-state-complete/60 dark:bg-state-complete/25">
+            <NotebookPen aria-hidden className="size-5 shrink-0 text-accent-text" />
+            <span className="text-balance">Add visits and personal notes anytime from your Collection page.</span>
+          </p>
+        )}
       </>
     );
   }

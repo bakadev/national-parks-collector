@@ -67,7 +67,11 @@ function show(start: Visit[] = [GOLD, RAIN, FIRST], slug = "zion") {
   return { ...view, onClose, store, user: userEvent.setup() };
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const choose = (user: ReturnType<typeof userEvent.setup>, label: string, value: string) => user.selectOptions(screen.getByLabelText(label), value);
+async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+}
 
 describe("opening", () => {
   it.each([true, false])("shows the park and its visits, newest first (desktop: %s)", (wide) => {
@@ -135,9 +139,11 @@ describe("adding a visit", () => {
     expect(screen.getByRole("radio", { name: "Exact day" })).toBeChecked();
     // The button just pressed is gone, so focus moves into the form.
     expect(screen.getByRole("heading", { name: "New visit" })).toHaveFocus();
-    expect(["Month", "Day", "Year"].map((l) => (screen.getByLabelText(l) as HTMLSelectElement).value)).toEqual(["12", "24", "2026"]);
+    for (const [label, value] of [["Month", "December"], ["Day", "24"], ["Year", "2026"]]) {
+      expect(screen.getByRole("combobox", { name: label })).toHaveTextContent(value);
+    }
     await choose(user, "Year", "2022");
-    await choose(user, "Month", "10");
+    await choose(user, "Month", "October");
     await choose(user, "Day", "14");
     await user.type(screen.getByLabelText("Note (optional)"), "Gold{enter}leaves");
     await user.click(button("Save visit"));
@@ -152,7 +158,7 @@ describe("adding a visit", () => {
     expect(screen.queryByLabelText("Month")).toBeNull();
     await user.click(screen.getByRole("radio", { name: "Month" }));
     expect(screen.queryByLabelText("Day")).toBeNull();
-    expect(screen.getByLabelText("Month")).toHaveValue("12");
+    expect(screen.getByRole("combobox", { name: "Month" })).toHaveTextContent("December");
     await user.click(button("Save visit"));
     expect(visits.add).toHaveBeenCalledWith("zion", { year: 2026, month: 12, day: null, note: "" });
   });
@@ -162,9 +168,11 @@ describe("adding a visit", () => {
     await user.click(button("Add a visit"));
     await choose(user, "Day", "31");
     await choose(user, "Year", "2023");
-    await choose(user, "Month", "2");
-    expect(screen.getByLabelText("Day")).toHaveValue("28");
-    expect(within(screen.getByLabelText("Day")).getAllByRole("option")).toHaveLength(28);
+    await choose(user, "Month", "February");
+    const day = screen.getByRole("combobox", { name: "Day" });
+    expect(day).toHaveTextContent("28");
+    await user.click(day);
+    expect(await screen.findAllByRole("option")).toHaveLength(28);
   });
 
   it("won't send a date that hasn't happened", async () => {
@@ -273,7 +281,7 @@ describe("changing visits", () => {
     expect(screen.getByRole("radio", { name: "Month" })).toBeChecked();
     // It is in the form, so not in the list as well.
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByLabelText("Month")).toHaveValue("4");
+    expect(screen.getByRole("combobox", { name: "Month" })).toHaveTextContent("April");
     await user.type(screen.getByLabelText("Note (optional)"), "Rain");
     await user.click(button("Save visit"));
     expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain" });

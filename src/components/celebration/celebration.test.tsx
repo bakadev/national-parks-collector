@@ -6,6 +6,7 @@ import { CelebrationProvider, useCollectAction, type CelebrationStep } from "@/c
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionStore } from "@/lib/collection/types";
+import * as visitsContext from "@/components/visits/visits-context";
 
 const { confettiFire } = vi.hoisted(() => ({ confettiFire: Object.assign(vi.fn(), { reset: vi.fn() }) }));
 
@@ -323,5 +324,32 @@ describe("collect celebration", () => {
       await act(() => vi.dynamicImportSettled());
       expect(confettiFire).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("where to add visits", () => {
+  const WHERE = "Add visits and personal notes anytime from your Collection page.";
+  const visits = (state: "ready" | "off") =>
+    vi.spyOn(visitsContext, "useVisits").mockReturnValue({
+      state, visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: async () => {},
+    });
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("is said with the park, not with what it unlocked", async () => {
+    visits("ready");
+    const { user } = setup(seeded([]));
+    await user.click(screen.getByRole("button", { name: "toggle zion" }));
+    expect(await screen.findByText(WHERE)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Milestone unlocked")).toBeInTheDocument();
+    expect(screen.queryByText(WHERE)).toBeNull();
+  });
+
+  it("isn't said to a guest, who can't yet", async () => {
+    visits("off");
+    const { user } = setup(seeded([]));
+    await user.click(screen.getByRole("button", { name: "toggle zion" }));
+    await screen.findByRole("dialog");
+    expect(screen.queryByText(WHERE)).toBeNull();
   });
 });

@@ -1,8 +1,10 @@
 "use client";
 
+import { NotebookPen } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { useAccount } from "@/components/session-collection-provider";
+import { useCollection } from "@/lib/collection/context";
 import { CollectionControls } from "./collection-controls";
 import { parseGroupBy, parseShow, type GroupBy, type Show } from "./group-parks";
 import { ParkDialog } from "./park-dialog";
@@ -38,8 +40,26 @@ function PatchesView({ group, show, showWishlist = false, pending, parkWindow, o
           className="max-md:w-full"
         />
       </div>
+      {(show === "all" || show === "collected") && <HowToAddVisits />}
       <PatchGrid group={group} show={show} pending={pending} parkWindow={parkWindow} />
     </section>
+  );
+}
+
+/** Nothing on a patch says it opens, so this does, once there is one to open. */
+function HowToAddVisits() {
+  const { status } = useAccount();
+  const { collected } = useCollection();
+  if (collected.size === 0) return null;
+  return (
+    <p className="m-0 flex items-start gap-2 text-sm leading-snug text-muted-foreground md:-mt-1 md:text-[15px]">
+      <NotebookPen aria-hidden className="mt-px size-[18px] shrink-0 text-accent-text" />
+      <span>
+        {status === "guest"
+          ? "With a free account, open any collected patch to add your visits and private notes."
+          : "Open any collected patch to add your visits and private notes."}
+      </span>
+    </p>
   );
 }
 

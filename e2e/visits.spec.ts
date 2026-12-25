@@ -22,6 +22,12 @@ async function open(page: Page, path: string) {
   await waitForHydration(page);
   await loaded;
 }
+async function choose(page: Page, label: string, option: string) {
+  const menu = page.getByRole("combobox", { name: label });
+  await menu.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(menu).toContainText(option);
+}
 const add = (page: Page, data: object) => page.request.post("/api/me/visits", { data: { park: "zion", ...data } });
 
 test("add, edit and delete a visit", { tag: "@webkit" }, async ({ page }) => {
@@ -31,9 +37,9 @@ test("add, edit and delete a visit", { tag: "@webkit" }, async ({ page }) => {
   await expect(park(page).getByText("No visits recorded")).toBeVisible();
 
   await button(page, "Add a visit").click();
-  await page.getByRole("combobox", { name: "Year" }).selectOption("2022");
-  await page.getByRole("combobox", { name: "Month" }).selectOption("10");
-  await page.getByRole("combobox", { name: "Day" }).selectOption("14");
+  await choose(page, "Year", "2022");
+  await choose(page, "Month", "October");
+  await choose(page, "Day", "14");
   await page.getByLabel("Note (optional)").fill("Gold cottonwoods");
   await button(page, "Save visit").click();
   await expect(park(page).getByText("1 visit, in 2022")).toBeVisible();
@@ -72,7 +78,20 @@ test("works from the keyboard alone", async ({ page, isMobile }) => {
   await expect(page.getByRole("radio", { name: "Exact day" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Month" })).toBeChecked();
-  await page.keyboard.press("Tab"); // Month
+  await page.keyboard.press("Tab"); // Month: opens, takes typing, and Escape closes only the menu
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(park(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "December" })).toBeFocused();
+  await page.keyboard.type("jan");
+  await expect(page.getByRole("option", { name: "January" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Month" })).toContainText("January");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Month" })).toBeFocused();
   await page.keyboard.press("Tab"); // Year
   await page.keyboard.press("Tab"); // Note
   await page.keyboard.type("Typed");

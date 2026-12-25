@@ -522,3 +522,44 @@ describe("visit counts on patches", () => {
     spy.mockRestore();
   });
 });
+
+describe("the note on how to add visits", () => {
+  const HOW = "Open any collected patch to add your visits and private notes.";
+  const GUEST = "With a free account, open any collected patch to add your visits and private notes.";
+  beforeEach(() => {
+    account.status = "signed-in";
+    query.current = "";
+  });
+  afterEach(cleanup);
+  const page = (slugs: string[]) => {
+    const store = new LocalStorageStore(null);
+    slugs.forEach((slug) => store.setCollected(slug, true));
+    render(
+      <CollectionProvider store={store}>
+        <CelebrationProvider>
+          <CollectionPage />
+        </CelebrationProvider>
+      </CollectionProvider>,
+    );
+  };
+
+  it("shows once there is a patch to open", () => {
+    page([]);
+    expect(screen.queryByText(HOW)).toBeNull();
+    cleanup();
+    page(["zion"]);
+    expect(screen.getByText(HOW)).toBeInTheDocument();
+  });
+
+  it("tells a guest it takes an account", () => {
+    account.status = "guest";
+    page(["zion"]);
+    expect(screen.getByText(GUEST)).toBeInTheDocument();
+  });
+
+  it.each([["not", 0], ["wishlist", 0], ["collected", 1]])("goes with the patches shown (%s)", (show, shown) => {
+    query.current = `show=${show}`;
+    page(["zion"]);
+    expect(screen.queryAllByText(HOW)).toHaveLength(shown);
+  });
+});

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Segmented } from "@/components/share/setup/segmented";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AccountApiError } from "@/lib/collection/account-api";
 import {
@@ -16,6 +17,7 @@ import {
   VISITS_PER_PARK,
   type VisitInput,
 } from "@/lib/visits";
+import { cn } from "@/lib/utils";
 import { changeDraft, draftInput, type Draft, type Precision } from "./visit-draft";
 
 const COUNT_FROM = 400;
@@ -78,22 +80,41 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
 
   const range = (from: number, to: number) => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => from + Math.sign(to - from) * i);
   const part = (key: "month" | "day" | "year", label: string, options: [number, string][]) => (
-    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 flex-col gap-1.5",
+        // Room for "September"; on the narrowest phones it takes a row to itself.
+        key === "month" && "flex-[1.55] max-[350px]:basis-full",
+        key === "day" && "flex-[0.85]",
+      )}
+    >
       <label htmlFor={`${id}-${key}`} className="text-sm font-semibold">
         {label}
       </label>
-      <select
-        id={`${id}-${key}`}
+      <Select
+        items={options.map(([value, text]) => ({ value, label: text }))}
         value={draft[key]}
-        onChange={(e) => change({ [key]: Number(e.target.value) })}
-        className="h-11 w-full min-w-0 rounded-xl border border-input bg-card px-2.5 text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        onValueChange={(value, { reason }) => {
+          // "none" is the menu resetting itself when its choice goes (the 31st, in February). The draft picks the day.
+          if (value !== null && reason !== "none") change({ [key]: value });
+        }}
+        disabled={saving}
       >
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger
+          id={`${id}-${key}`}
+          className="w-full min-w-0 rounded-xl bg-card pr-2 pl-2.5 text-base max-[380px]:text-sm data-[size=default]:h-11 dark:bg-card"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        {/* Below the field, not over it, and short enough to show there is more to scroll. */}
+        <SelectContent alignItemWithTrigger={false} align="start" className="max-h-[min(var(--available-height),19rem)] min-w-(--anchor-width) w-auto rounded-xl p-1">
+          {options.map(([value, text]) => (
+            <SelectItem key={value} value={value} className="min-h-11 rounded-lg pl-2.5 text-base md:min-h-9 md:text-sm">
+              {text}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
   const numbers = (values: number[]) => values.map((n): [number, string] => [n, String(n)]);
@@ -110,7 +131,7 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
           onChange={(precision) => change({ precision })}
           segments={PRECISIONS}
         />
-        <div className="flex gap-2.5">
+        <div className="flex gap-2.5 max-[350px]:flex-wrap">
           {draft.precision !== "year" && part("month", "Month", MONTHS.map((name, i) => [i + 1, name]))}
           {draft.precision === "day" && part("day", "Day", numbers(range(1, daysInMonth(draft.year, draft.month))))}
           {part("year", "Year", numbers(range(today.year, VISIT_FIRST_YEAR)))}
