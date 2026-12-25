@@ -16,8 +16,8 @@ The site is **built and live** at `https://nationalparkscollector.com`. The **ac
 | Richer park page | Spec `docs/superpowers/specs/2026-12-13-richer-park-page-design.md`; all 8 tasks and the final fix wave done, live: park outline, two-column live sections (About over When to go, Plan your visit beside; Videos full width below), playable NPS videos with captions, sticky full-width jump bar, collapsed alerts, photo viewer |
 | Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; live since 2026-12-24: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
 | Share page | Spec `docs/superpowers/specs/2026-12-24-share-page-and-visits-design.md`, plan `docs/superpowers/plans/2026-12-24-share-page.md`; **release 1 live** since 2026-12-24. `/share` is where people choose, preview and send |
-| Visits and notes | Release 2 of the same spec, plan `docs/superpowers/plans/2026-12-24-visits.md`; **built on `feat/visits`, not merged or deployed**. **Next:** release 3 (visits on the shared page), its own plan |
-| Git | `main` pushed; `feat/visits` local only |
+| Visits and notes | Release 2 of the same spec, plan `docs/superpowers/plans/2026-12-24-visits.md`; **release 2 live** since 2026-12-24. **Next:** release 3 (visits on the shared page), its own plan |
+| Git | `main` pushed |
 | Deploy | `main` is live. Server notes are in `docs/deployment.md` (local-only, gitignored) |
 
 ## Read in this order
