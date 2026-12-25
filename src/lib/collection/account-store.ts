@@ -1,10 +1,10 @@
 import { getPark } from "@/lib/parks";
-import type { AccountApi } from "./account-api";
+import { AccountApiError, type AccountApi } from "./account-api";
 import { sanitizeCollection } from "./sanitize";
 import { EMPTY_COLLECTION, withWishlist, type CollectionData, type CollectionStore } from "./types";
 
 type Op =
-  | { kind: "collect"; slug: string; collected: boolean; collectedAt: string }
+  | { kind: "collect"; slug: string; collected: boolean; collectedAt: string; visitsSeen: number }
   | { kind: "wishlist"; slug: string; on: boolean; addedAt: string };
 
 type Options = {
@@ -75,6 +75,7 @@ export class AccountStore implements CollectionStore {
   private readonly storage: Storage | null;
   private readonly onSaveError?: (slug: string) => void;
   private readonly listeners = new Set<() => void>();
+  private readonly visitListeners = new Set<(slug: string, visits: number) => void>();
   private readonly chains = new Map<string, Promise<void>>();
   private pending: Op[] = [];
   private server: CollectionData;
@@ -113,12 +114,22 @@ export class AccountStore implements CollectionStore {
   dispose(): void {
     this.disposed = true;
     this.listeners.clear();
+    this.visitListeners.clear();
   }
 
-  setCollected(slug: string, collected: boolean, now: Date = new Date()): void {
+  settled(slug: string): Promise<void> {
+    return this.chains.get(slug) ?? Promise.resolve();
+  }
+
+  onHasVisits(listener: (slug: string, visits: number) => void): () => void {
+    this.visitListeners.add(listener);
+    return () => void this.visitListeners.delete(listener);
+  }
+
+  setCollected(slug: string, collected: boolean, now: Date = new Date(), visitsSeen = 0): void {
     if (this.disposed || !getPark(slug)) return;
     if (collected === slug in this.snapshot.parks) return;
-    this.enqueue({ kind: "collect", slug, collected, collectedAt: now.toISOString() });
+    this.enqueue({ kind: "collect", slug, collected, collectedAt: now.toISOString(), visitsSeen });
   }
 
   setWishlisted(slug: string, on: boolean, now: Date = new Date()): void {
@@ -165,13 +176,15 @@ export class AccountStore implements CollectionStore {
   private async save(op: Op): Promise<void> {
     try {
       await this.send(op);
-    } catch {
+    } catch (error) {
       this.drop(op);
+      this.recompute();
       // A later change to the same park supersedes this one: nothing to report.
       if (!this.disposed && !this.pending.some((p) => p.slug === op.slug)) {
-        this.onSaveError?.(op.slug);
+        const visits = error instanceof AccountApiError && error.code === "has-visits" ? error.visits : undefined;
+        if (visits !== undefined && this.visitListeners.size > 0) this.visitListeners.forEach((l) => l(op.slug, visits));
+        else this.onSaveError?.(op.slug);
       }
-      this.recompute();
       return;
     }
     this.drop(op);
@@ -184,7 +197,7 @@ export class AccountStore implements CollectionStore {
     if (op.kind === "wishlist") {
       return op.on ? this.api.putWishlist(op.slug, op.addedAt) : this.api.removeWishlist(op.slug);
     }
-    return op.collected ? this.api.put(op.slug, op.collectedAt) : this.api.remove(op.slug);
+    return op.collected ? this.api.put(op.slug, op.collectedAt) : this.api.remove(op.slug, op.visitsSeen);
   }
 
   private drop(op: Op): void {

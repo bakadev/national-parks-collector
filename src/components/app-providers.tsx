@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { SignUpNudges } from "@/components/nudge/sign-up-sheet";
 import { SessionCollectionProvider } from "@/components/session-collection-provider";
+import { VisitsProvider } from "@/components/visits/visits-context";
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -16,9 +17,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <>
       <SessionCollectionProvider>
-        <WishlistProvider>
-          <SignUpNudges>{children}</SignUpNudges>
-        </WishlistProvider>
+        <VisitsProvider>
+          <WishlistProvider>
+            <SignUpNudges>{children}</SignUpNudges>
+          </WishlistProvider>
+        </VisitsProvider>
       </SessionCollectionProvider>
       <Toaster offset={{ bottom: ABOVE_TAB_BAR }} mobileOffset={{ bottom: ABOVE_TAB_BAR }} />
     </>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AccountApi } from "./account-api";
+import { AccountApiError, type AccountApi } from "./account-api";
 import { AccountStore } from "./account-store";
 import { EMPTY_COLLECTION, type CollectionData } from "./types";
 
@@ -197,7 +197,7 @@ describe("AccountStore", () => {
     const store = new AccountStore(USER, api, { storage });
     store.setCollected("zion", false);
     expect(has(store, "zion")).toBe(false);
-    expect(api.remove).toHaveBeenCalledWith("zion");
+    expect(api.remove).toHaveBeenCalledWith("zion", 0);
     removes[0].resolve();
     await flush();
     expect(has(store, "zion")).toBe(false);
@@ -480,5 +480,53 @@ describe("AccountStore wishlist", () => {
     store.dispose();
     store.setWishlisted("zion", true, NOW);
     expect(api.putWishlist).not.toHaveBeenCalled();
+  });
+});
+
+describe("settled", () => {
+  it("resolves once that park's queued saves are done, however they went", async () => {
+    const { api, puts } = fakeApi();
+    const store = new AccountStore(USER, api, { storage: null });
+    await store.settled("zion");
+    store.setCollected("zion", true);
+    let done = false;
+    const wait = store.settled("zion").then(() => (done = true));
+    await store.settled("acadia");
+    expect(done).toBe(false);
+    puts[0].reject(new Error("offline"));
+    await wait;
+    expect(done).toBe(true);
+  });
+});
+
+describe("a park with visits", () => {
+  it("tells the server how many visits the person agreed to delete", () => {
+    const { api } = fakeApi();
+    const store = new AccountStore(USER, api, { storage: null });
+    store.replace({ version: 1, parks: { zion: { collectedAt: OLD }, acadia: { collectedAt: OLD } } });
+    store.setCollected("zion", false, NOW, 3);
+    store.setCollected("acadia", false);
+    expect(api.remove.mock.calls).toEqual([["zion", 3], ["acadia", 0]]);
+  });
+
+  it("comes back when the server refuses, and asks instead of reporting a failure", async () => {
+    const { api, removes } = fakeApi();
+    const onSaveError = vi.fn();
+    const store = new AccountStore(USER, api, { storage: null, onSaveError });
+    store.replace({ version: 1, parks: { zion: { collectedAt: OLD } } });
+    const asked = vi.fn();
+    const stop = store.onHasVisits(asked);
+    store.setCollected("zion", false);
+    removes[0].reject(new AccountApiError(409, "has-visits", 4));
+    await store.settled("zion");
+    expect(asked).toHaveBeenCalledWith("zion", 4);
+    expect(onSaveError).not.toHaveBeenCalled();
+    expect(store.getSnapshot().parks).toHaveProperty("zion");
+    // With nobody to ask, it is an ordinary failure.
+    stop();
+    store.setCollected("zion", false);
+    removes[1].reject(new AccountApiError(409, "has-visits", 4));
+    await store.settled("zion");
+    expect(onSaveError).toHaveBeenCalledWith("zion");
   });
 });

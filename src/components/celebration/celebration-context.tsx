@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { RemoveParkDialog, type RemovePark } from "@/components/visits/remove-park-dialog";
+import { useVisits } from "@/components/visits/visits-context";
 import { STATE_NAMES } from "@/data/states";
 import { useCollection } from "@/lib/collection/context";
 import type { CollectionData } from "@/lib/collection/types";
@@ -29,6 +31,8 @@ type CelebrationValue = {
   enqueue(from: string, steps: CelebrationStep[]): void;
   /** Drops the pending steps a collect of `slug` queued (it was un-collected). */
   drop(slug: string): void;
+  /** Asks before removing a park, since its visits would go too. */
+  askToRemove(park: RemovePark): void;
 };
 
 const CelebrationContext = createContext<CelebrationValue | null>(null);
@@ -111,7 +115,22 @@ export function CelebrationProvider({
     close();
   };
 
-  const value = useMemo(() => ({ enqueue, drop }), [enqueue, drop]);
+  const [removing, setRemoving] = useState<{ park: RemovePark | null; open: boolean }>({ park: null, open: false });
+  const askToRemove = useCallback((park: RemovePark) => setRemoving({ park, open: true }), []);
+  const doneAsking = () => setRemoving((r) => ({ ...r, open: false }));
+
+  // The server knows of visits this tab hadn't loaded: ask again, with the right number.
+  const { reload } = useVisits();
+  useEffect(
+    () =>
+      store.onHasVisits?.((slug, visits) => {
+        void reload();
+        askToRemove({ slug, visits });
+      }),
+    [store, reload, askToRemove],
+  );
+
+  const value = useMemo(() => ({ enqueue, drop, askToRemove }), [enqueue, drop, askToRemove]);
   const visible = [...shown, ...pending].map((q) => q.step);
 
   return (
@@ -125,6 +144,15 @@ export function CelebrationProvider({
         onClose={close}
         onShare={share}
       />
+      <RemoveParkDialog
+        {...removing}
+        onKeep={doneAsking}
+        onRemove={({ slug, visits }) => {
+          doneAsking();
+          drop(slug);
+          store.setCollected(slug, false, undefined, visits);
+        }}
+      />
     </CelebrationContext.Provider>
   );
 }
@@ -135,14 +163,15 @@ const byStateName = (a: string, b: string) =>
   (STATE_NAMES[a] ?? a).localeCompare(STATE_NAMES[b] ?? b);
 
 /**
- * Collect or un-collect a park. Only collecting through `toggle` celebrates:
+ * Collect or un-collect a park, asking first when it has visits. Only collecting through `toggle` celebrates:
  * changes from another tab or direct store writes never open the dialog.
  */
 export function useCollectAction(): { toggle(slug: string): void; isCollected(slug: string): boolean } {
   const ctx = useContext(CelebrationContext);
   if (!ctx) throw new Error("useCollectAction must be used within a CelebrationProvider");
-  const { enqueue, drop } = ctx;
+  const { enqueue, drop, askToRemove } = ctx;
   const { store, collected } = useCollection();
+  const { visitsFor } = useVisits();
 
   const toggle = useCallback(
     (slug: string) => {
@@ -150,6 +179,11 @@ export function useCollectAction(): { toggle(slug: string): void; isCollected(sl
       // Read the store synchronously around the write, so rapid clicks each see fresh data.
       const before = store.getSnapshot();
       const wasCollected = slug in before.parks;
+      const visits = visitsFor(slug).length;
+      if (wasCollected && visits > 0) {
+        askToRemove({ slug, visits });
+        return;
+      }
       store.setCollected(slug, !wasCollected);
       if (wasCollected) {
         // Un-collecting never celebrates: drop anything this park's collect still has queued.
@@ -172,7 +206,7 @@ export function useCollectAction(): { toggle(slug: string): void; isCollected(sl
         ...states.map((code) => ({ kind: "state" as const, code })),
       ]);
     },
-    [store, enqueue, drop],
+    [store, enqueue, drop, askToRemove, visitsFor],
   );
 
   const isCollected = useCallback((slug: string) => collected.has(slug), [collected]);

@@ -52,6 +52,12 @@ describe("accountApi", () => {
     expect(fetch.mock.calls[0][1]).toMatchObject({ method: "DELETE" });
   });
 
+  it("remove() names the visits that may go, and reads how many there are when refused", async () => {
+    const fetch = mockFetch(409, { error: "has-visits", visits: 4 });
+    await expect(accountApi.remove("zion", 3)).rejects.toMatchObject({ status: 409, code: "has-visits", visits: 4 });
+    expect(fetch.mock.calls[0][0]).toBe("/api/me/collection/zion?visits=3");
+  });
+
   it("merge() POSTs the parks and returns the sanitized result", async () => {
     const fetch = mockFetch(200, {
       version: 1,

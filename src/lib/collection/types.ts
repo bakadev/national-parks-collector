@@ -28,7 +28,12 @@ export interface CollectionStore {
   /** What the server (and the hydrating render) shows. Omitted: an empty collection. */
   getServerSnapshot?(): CollectionData;
   subscribe(listener: () => void): () => void;
-  setCollected(slug: string, collected: boolean, now?: Date): void;
+  /** `visitsSeen`: when removing a park, how many of its visits the person agreed to delete with it. */
+  setCollected(slug: string, collected: boolean, now?: Date, visitsSeen?: number): void;
   /** Accounts only: guests and shared collections have no wishlist. */
   setWishlisted?(slug: string, on: boolean, now?: Date): void;
+  /** Accounts only: resolves once this park's queued saves are done, whether or not they worked. */
+  settled?(slug: string): Promise<void>;
+  /** Accounts only: called when the server won't remove a park because it has visits nobody mentioned. */
+  onHasVisits?(listener: (slug: string, visits: number) => void): () => void;
 }
