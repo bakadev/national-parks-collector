@@ -172,7 +172,7 @@ _(Append entries as you go: date, task, what changed, why.)_
 - **2026-12-24, polish round (owner's requests).**
   - **Sharing lives only on `/share`.** The account page's Sharing card is gone. The name friends see is edited beside its switch under "On your page" (`name-row.tsx`, still `PATCH /api/me/profile`); it is also the name in the account menu.
   - **Preview button** between Copy link and Share (`full-preview.tsx`): the real shared page at full size, view-only, drawn in the browser. It works before sharing is on, never turns it on, and guests have it too. While sharing is off, "Turn on sharing" still replaces all three buttons.
-  - **Account page**: who is signed in, the collection at a glance (parks, states, badges), delete account.
+  - **Account page**: who is signed in, the collection at a glance (parks, states, badges), a CSV download of parks and wishlist (made in the browser, `src/lib/collection/export.ts`), delete account. "Collecting since" is the day the account was made. A visits summary (total, most recent) joins this page in the visits release.
   - **One desktop width.** Every page's column is `pageWidthClass` (1320px, `src/components/page-width.ts`), tested in `e2e/layout.spec.ts`. Privacy puts headings beside the text so lines stay readable. Centred messages (404, errors, nothing to share) are unchanged. "Plan your visit" lost its 420px cap.
   - The jump bar's brand mark is always visible; the header's theme menu uses a sun and moon icon and is named "Appearance"; the "Show off" heading is for screen readers only, so the two toggles line up; the phone tab bar marks the current tab with a pill.
 

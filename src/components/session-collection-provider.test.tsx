@@ -6,7 +6,7 @@ import { AccountStore } from "@/lib/collection/account-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
 
-type User = { id: string; name: string; email: string; image?: string | null };
+type User = { id: string; name: string; email: string; image?: string | null; createdAt?: Date };
 type SessionState = { data: { user: User } | null; isPending: boolean; error?: { status: number } | null };
 
 const auth = vi.hoisted(() => {
@@ -716,13 +716,14 @@ describe("SessionCollectionProvider", () => {
   });
 
   it("useAccount exposes the session user with image defaulting to null", () => {
-    auth.set(signedIn({ id: "user-c", name: "Cara", email: "c@example.com" }));
+    auth.set(signedIn({ id: "user-c", name: "Cara", email: "c@example.com", createdAt: new Date(OLD) }));
     renderProvider();
     expect(JSON.parse(screen.getByTestId("user").textContent as string)).toEqual({
       id: "user-c",
       name: "Cara",
       image: null,
       email: "c@example.com",
+      createdAt: OLD,
     });
   });
 

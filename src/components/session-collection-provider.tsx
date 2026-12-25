@@ -41,7 +41,14 @@ export class AuthError extends Error {
   }
 }
 
-export type AccountUser = { id: string; name: string; image: string | null; email: string };
+export type AccountUser = {
+  id: string;
+  name: string;
+  image: string | null;
+  email: string;
+  /** When the account was made (ISO), when known. */
+  createdAt?: string | null;
+};
 
 export type AccountValue = {
   status: "loading" | "guest" | "signed-in";
@@ -292,9 +299,12 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
   const name = sessionUser?.name;
   const email = sessionUser?.email;
   const image = sessionUser?.image ?? null;
+  // A Date from Better Auth, made a string so the user object below stays the same between checks.
+  const joined = new Date(sessionUser?.createdAt ?? NaN);
+  const createdAt = Number.isNaN(joined.getTime()) ? null : joined.toISOString();
   const user = useMemo<AccountUser | null>(
-    () => (userId ? { id: userId, name: name ?? "", image, email: email ?? "" } : null),
-    [userId, name, image, email],
+    () => (userId ? { id: userId, name: name ?? "", image, email: email ?? "", createdAt } : null),
+    [userId, name, image, email, createdAt],
   );
 
   const ready = userId !== null && loadedFor === userId;

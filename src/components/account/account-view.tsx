@@ -1,5 +1,6 @@
 "use client";
 
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -12,12 +13,16 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PARKS } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
+import { collectionCsv } from "@/lib/collection/export";
 import { milestoneProgress, MILESTONES } from "@/lib/milestones";
 import { statesWithParks } from "@/lib/parks";
 import { completedStates } from "@/lib/states";
 import { cn } from "@/lib/utils";
+import { WISHLIST_LABEL } from "@/lib/wishlist";
 
 const cardClass = "flex flex-col gap-3.5 rounded-2xl border border-border bg-(--park-surface) p-5";
+/** Words on the left and a button on the right, once there is room. */
+const rowCardClass = "md:flex-row md:items-center md:justify-between md:gap-6";
 const titleClass = "font-display text-xl leading-tight font-semibold md:text-[26px]";
 const linkClass =
   "rounded-sm font-semibold text-accent-text underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -74,6 +79,12 @@ function PersonCard({ user }: { user: AccountUser }) {
           </h2>
           <p className="text-[15px] break-all">{user.email}</p>
           <p className={noteClass}>Signed in with Google</p>
+          {user.createdAt && (
+            <p className={noteClass}>
+              Collecting since{" "}
+              {new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+            </p>
+          )}
         </div>
       </div>
       {/* With no parks yet, the Share page has no name to change. */}
@@ -138,6 +149,47 @@ function CollectionCard() {
   );
 }
 
+const FILE_NAME = "my-national-parks.csv";
+
+function DataCard() {
+  const { ready } = useAccount();
+  const { data, collected, wishlisted } = useCollection();
+  const empty = collected.size + wishlisted.size === 0;
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([collectionCsv(data)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = FILE_NAME;
+    link.click();
+    // Safari reads the file a moment after the click.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  return (
+    <section className={cn(cardClass, rowCardClass)}>
+      <div className="flex flex-col gap-1">
+        <h2 className={titleClass}>Your data</h2>
+        <p className={noteClass}>
+          {ready && empty
+            ? "Collect a park first, then you can download your list."
+            : `Your parks and “${WISHLIST_LABEL}” list, with the dates you added them. Opens in any spreadsheet app.`}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!ready || empty}
+        onClick={download}
+        className={cn(buttonClass, "self-start md:self-center")}
+      >
+        <Download aria-hidden />
+        Download my data
+      </Button>
+    </section>
+  );
+}
+
 function DangerCard({ onDeleted }: { onDeleted: () => void }) {
   const router = useRouter();
   const { deleteAccount } = useAccount();
@@ -166,7 +218,7 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
   };
 
   return (
-    <section className={cn(cardClass, "border-destructive/35 md:flex-row md:items-center md:justify-between md:gap-6")}>
+    <section className={cn(cardClass, rowCardClass, "border-destructive/35")}>
       <div className="flex flex-col gap-1">
         <h2 className={cn(titleClass, "text-destructive")}>Delete account</h2>
         <p className={noteClass}>This removes your saved parks and your share link for good.</p>
@@ -175,7 +227,7 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
         type="button"
         variant="outline"
         onClick={() => setOpen(true)}
-        className={cn(buttonClass, "self-start border-destructive/40 text-destructive hover:bg-destructive/10")}
+        className={cn(buttonClass, "self-start md:self-center border-destructive/40 text-destructive hover:bg-destructive/10")}
       >
         Delete account
       </Button>
@@ -234,7 +286,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The account page: who is signed in, their collection at a glance, and deletion. Sharing lives on /share. */
+/** The account page: who is signed in, their collection at a glance, a download of it, and deletion. Sharing lives on /share. */
 export function AccountView() {
   const { status, user } = useAccount();
   // Set once the account is deleted, so the guest page never shows on the way Home.
@@ -272,6 +324,7 @@ export function AccountView() {
         <PersonCard user={user} />
         <CollectionCard />
       </div>
+      <DataCard />
       <DangerCard onDeleted={() => setDeleted(true)} />
       <Link
         href="/privacy"

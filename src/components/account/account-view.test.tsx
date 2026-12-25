@@ -19,10 +19,10 @@ import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-s
 const signOut = vi.fn(async () => {});
 const deleteAccount = vi.fn(async () => {});
 const refreshUser = vi.fn(async () => {});
-const ada = { id: "u1", name: "Ada Lovelace", image: null, email: "ada@example.com" };
+const ada = { id: "u1", name: "Ada Lovelace", image: null, email: "ada@example.com", createdAt: "2026-03-14T12:00:00.000Z" };
 
 const set = (status: string, user: unknown = null) => {
-  account.value = { status, user, signOut, deleteAccount, refreshUser };
+  account.value = { status, user, ready: status === "signed-in", signOut, deleteAccount, refreshUser };
 };
 
 const fetchMock = vi.fn();
@@ -78,6 +78,7 @@ describe("account page", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Ada Lovelace",
       "Your collection",
+      "Your data",
       "Delete account",
     ]);
     expect(screen.queryByRole("switch")).toBeNull();
@@ -119,6 +120,16 @@ describe("who is signed in", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
   });
 
+  test("says when they joined", () => {
+    set("signed-in", ada);
+    show();
+    expect(screen.getByText("Collecting since March 2026")).toBeInTheDocument();
+    cleanup();
+    set("signed-in", { ...ada, createdAt: null });
+    show();
+    expect(screen.queryByText(/Collecting since/)).toBeNull();
+  });
+
   test("a failed sign-out shows a toast and stays on the page", async () => {
     signOut.mockRejectedValueOnce(new Error("refused"));
     set("signed-in", ada);
@@ -126,6 +137,36 @@ describe("who is signed in", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t sign out. Try again.", expect.anything()));
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("your data", () => {
+  test("downloads the parks as a spreadsheet file", async () => {
+    set("signed-in", ada);
+    let file: Blob | undefined;
+    let name = "";
+    URL.createObjectURL = vi.fn((blob: Blob) => ((file = blob), "blob:data"));
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      name = this.download;
+    });
+    show(["zion"]);
+    await userEvent.click(screen.getByRole("button", { name: "Download my data" }));
+    expect(name).toBe("my-national-parks.csv");
+    expect(await file!.text()).toMatch(/Zion National Park,UT,Collected,\d{4}-\d\d-\d\d/);
+    click.mockRestore();
+  });
+
+  test("waits for the account's parks, and for something to download", () => {
+    set("signed-in", ada);
+    show();
+    expect(screen.getByRole("button", { name: "Download my data" })).toBeDisabled();
+    expect(screen.getByText("Collect a park first, then you can download your list.")).toBeInTheDocument();
+    cleanup();
+    set("signed-in", ada);
+    account.value.ready = false;
+    show(["zion"]);
+    expect(screen.getByRole("button", { name: "Download my data" })).toBeDisabled();
   });
 });
 

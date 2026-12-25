@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { closeFirstParkCelebration, NAME, signIn, STORAGE_KEY, uniqueEmail, waitForHydration } from "./helpers";
 
@@ -94,9 +95,19 @@ test.describe("accounts", { tag: "@webkit" }, () => {
     await page.goto(sharePath);
     await expect(page.getByRole("heading", { level: 1, name: "This collection isn’t shared" })).toBeVisible();
 
-    // Signing out leaves this browser with an empty guest collection.
+    // The account page downloads both parks.
     await page.goto("/account");
     await waitForHydration(page);
+    await expect(page.getByText(/^Collecting since [A-Z][a-z]+ \d{4}$/)).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my data" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("my-national-parks.csv");
+    const csv = await readFile(await file.path(), "utf8");
+    expect(csv).toContain("Zion National Park,UT,Collected,");
+    expect(csv).toContain("Arches National Park,UT,Collected,");
+
+    // Signing out leaves this browser with an empty guest collection.
     await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL((url) => url.pathname === "/");
     await page.goto("/collection");
