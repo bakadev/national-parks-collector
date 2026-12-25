@@ -146,7 +146,7 @@ describe("SignUpSheet", () => {
   it("stays away when the person goes to share instead, without counting", async () => {
     renderHost();
     await userEvent.click(screen.getByRole("button", { name: "collect zion" }));
-    await userEvent.click(await screen.findByRole("link", { name: "Share" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Share this park" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(localStorage.getItem(SHEET_KEY)).toBeNull();
   });
