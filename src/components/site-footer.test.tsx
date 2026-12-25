@@ -11,9 +11,6 @@ vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle })
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/components/share/share-dialog", () => ({
-  ShareDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Share dialog" /> : null),
-}));
 
 import { SiteFooter } from "@/components/site-footer";
 
@@ -87,10 +84,9 @@ describe("site footer", () => {
     expect(screen.getByText("Not affiliated with the National Park Service.")).toBeInTheDocument();
   });
 
-  test("Share your collection opens the share dialog", async () => {
+  test("Share your collection goes to the share page, once", () => {
     render(<SiteFooter />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Share your collection" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Share your collection" })).toHaveAttribute("href", "/share");
+    expect(screen.queryByRole("link", { name: "Share" })).toBeNull();
   });
 });

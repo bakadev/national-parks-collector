@@ -7,11 +7,12 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
 import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount, type AccountUser } from "@/components/session-collection-provider";
+import { LinkControls } from "@/components/share/setup/link-controls";
+import { LinkField } from "@/components/share/setup/send-buttons";
 import { liveSharePath, useCopyLink, useLiveShare } from "@/components/share/use-live-share";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { SHARE_NAME_MAX } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
@@ -148,16 +149,31 @@ function ConfirmDialog({
 }
 
 function SharingCard() {
-  const { share, failed, busy, retry, setEnabled, reset } = useLiveShare();
-  const [confirming, setConfirming] = useState(false);
+  const live = useLiveShare();
+  const { share, failed, retry } = live;
   const linkId = useId();
-  const switchId = useId();
   const url = share ? `${window.location.origin}${liveSharePath(share.code)}` : "";
   const { copied, copy } = useCopyLink(url, linkId);
 
   return (
     <Card title="Sharing">
-      {failed ? (
+      {share ? (
+        <>
+          <LinkControls live={live} />
+          {share.state === "on" && <LinkField id={linkId} url={url} />}
+          <div className="flex flex-wrap gap-2">
+            {share.state === "on" && (
+              <Button type="button" variant="outline" onClick={() => void copy()} className={buttonClass}>
+                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
+              </Button>
+            )}
+            <Link href="/share" className={cn(buttonVariants(), buttonClass)}>
+              Choose what to share
+            </Link>
+          </div>
+        </>
+      ) : failed ? (
         <>
           <p role="alert" className="text-sm text-destructive">
             Couldn’t load your link.
@@ -166,77 +182,9 @@ function SharingCard() {
             Try again
           </Button>
         </>
-      ) : !share ? (
-        <p className={noteClass}>Loading your link…</p>
       ) : (
-        <>
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <label htmlFor={switchId} className="text-[15px] font-semibold">
-              Share my collection
-            </label>
-            <Switch
-              id={switchId}
-              checked={share.state === "on"}
-              disabled={busy}
-              onCheckedChange={setEnabled}
-              className="after:-inset-y-3.5"
-            />
-          </div>
-          {share.state === "on" && (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor={linkId} className="text-[13px] font-semibold">
-                  Link
-                </label>
-                <Input
-                  id={linkId}
-                  readOnly
-                  value={url}
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="h-11 text-muted-foreground"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={copy} className={buttonClass}>
-                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                  <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setConfirming(true)} className={buttonClass}>
-                  Reset link
-                </Button>
-              </div>
-            </>
-          )}
-          <p className={noteClass}>Anyone with the link can see your parks.</p>
-        </>
+        <p className={noteClass}>Loading your link…</p>
       )}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="Reset link?"
-        description="Your old link will stop working. Anyone who has it won’t be able to see your parks, and you’ll get a new link to share."
-      >
-        <div className="flex flex-col gap-2 sm:flex-row-reverse">
-          <Button
-            type="button"
-            onClick={() => {
-              setConfirming(false);
-              reset();
-            }}
-            className={cn(buttonClass, "sm:flex-1")}
-          >
-            Reset link
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setConfirming(false)}
-            className={cn(buttonClass, "sm:flex-1")}
-          >
-            Cancel
-          </Button>
-        </div>
-      </ConfirmDialog>
     </Card>
   );
 }

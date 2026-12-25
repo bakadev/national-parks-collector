@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { NAV_ITEMS, isCurrent, type NavItem } from "@/components/nav-items";
+import { CurrentNav } from "@/components/current-nav";
+import { NAV_ITEMS, type NavItem } from "@/components/nav-items";
 import { cn } from "@/lib/utils";
 
-// Icon paths from the approved phone board (MobileHome.dc.html).
+// Map and Collection from the approved phone board (MobileHome.dc.html), Share from the share page mockup.
 const ICONS: Record<NavItem["href"], React.ReactNode> = {
   "/": (
     <>
@@ -19,44 +19,48 @@ const ICONS: Record<NavItem["href"], React.ReactNode> = {
       <path d="M8 15l3-4 2 2 3-4" />
     </>
   ),
+  "/share": <path d="M12 3v13M7 8l5-5 5 5M5 13v7h14v-7" />,
 };
 
 export function MobileTabBar() {
-  const pathname = usePathname();
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 box-content grid h-[66px] grid-cols-2 border-t border-border bg-card pb-[max(18px,env(safe-area-inset-bottom))] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 box-content grid h-[66px] grid-cols-3 border-t border-border bg-card pb-[max(18px,env(safe-area-inset-bottom))] md:hidden"
     >
-      {NAV_ITEMS.map(({ href, label }) => {
-        const current = isCurrent(href, pathname);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={current ? "page" : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
-              current ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            <svg
-              aria-hidden
-              width={24}
-              height={24}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {ICONS[href]}
-            </svg>
-            {label}
-          </Link>
-        );
-      })}
+      <CurrentNav>
+        {(isCurrent) =>
+          NAV_ITEMS.map(({ href, label }) => {
+            const current = isCurrent(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  current ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                <svg
+                  aria-hidden
+                  width={24}
+                  height={24}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {ICONS[href]}
+                </svg>
+                {label}
+              </Link>
+            );
+          })
+        }
+      </CurrentNav>
     </nav>
   );
 }

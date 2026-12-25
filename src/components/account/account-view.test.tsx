@@ -76,7 +76,7 @@ describe("account page", () => {
     render(<AccountView />);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Profile", "Sharing", "Signed in with Google", "Danger zone"]);
-    await screen.findByRole("switch", { name: "Share my collection" });
+    await screen.findByRole("switch", { name: "Sharing" });
   });
 });
 
@@ -150,29 +150,50 @@ describe("sharing card", () => {
 
   test("the switch reflects enabled and the link is shown", async () => {
     render(<AccountView />);
-    const toggle = await screen.findByRole("switch", { name: "Share my collection" });
+    const toggle = await screen.findByRole("switch", { name: "Sharing" });
     expect(toggle).toBeChecked();
     expect(screen.getByLabelText("Link")).toHaveValue(`${window.location.origin}/c/abc123`);
   });
 
-  test("when sharing is off the switch is off and there is no link", async () => {
-    routes({ "GET /api/me/share": { json: { code: "abc123", state: "off" } } });
+  test.each([
+    ["on", true, "Anyone with the link can see your page"],
+    ["new", false, "Turns on when you copy or share"],
+    ["off", false, "Nobody can open your link"],
+  ])("a link that is %s says so, as the share page does", async (state, on, note) => {
+    routes({ "GET /api/me/share": { json: { code: "abc123", state } } });
     render(<AccountView />);
-    const toggle = await screen.findByRole("switch", { name: "Share my collection" });
-    expect(toggle).not.toBeChecked();
-    expect(screen.queryByLabelText("Link")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Reset link" })).toBeNull();
+    const toggle = await screen.findByRole("switch", { name: "Sharing" });
+    expect(toggle).toHaveAttribute("aria-checked", String(on));
+    expect(toggle).toHaveAccessibleDescription(note);
+    expect(screen.queryAllByLabelText("Link")).toHaveLength(on ? 1 : 0);
+    expect(screen.queryAllByRole("button", { name: "Copy link" })).toHaveLength(on ? 1 : 0);
+    expect(screen.queryAllByRole("button", { name: "Reset link" })).toHaveLength(state === "new" ? 0 : 1);
+    expect(screen.getByRole("link", { name: "Choose what to share" })).toHaveAttribute("href", "/share");
   });
 
-  test("turning the switch off saves enabled false", async () => {
+  test("turning the switch off asks first, then saves enabled false", async () => {
     routes({
       "GET /api/me/share": { json: { code: "abc123", state: "on" } },
       "PATCH /api/me/share": { json: { code: "abc123", state: "off" } },
     });
     render(<AccountView />);
-    await userEvent.click(await screen.findByRole("switch", { name: "Share my collection" }));
+    await userEvent.click(await screen.findByRole("switch", { name: "Sharing" }));
+    const dialog = screen.getByRole("dialog", { name: "Turn off sharing?" });
+    expect(calls("PATCH /api/me/share")).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
     expect(JSON.parse(calls("PATCH /api/me/share")[0][1].body)).toEqual({ enabled: false });
+  });
+
+  test("a change that fails keeps the card and says so", async () => {
+    routes({
+      "GET /api/me/share": { json: { code: "abc123", state: "off" } },
+      "PATCH /api/me/share": { ok: false },
+    });
+    render(<AccountView />);
+    await userEvent.click(await screen.findByRole("switch", { name: "Sharing" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save that change. Try again.");
+    expect(screen.getByRole("switch", { name: "Sharing" })).not.toBeChecked();
   });
 
   test("Reset link asks first, then shows the new link", async () => {
@@ -182,8 +203,8 @@ describe("sharing card", () => {
     });
     render(<AccountView />);
     await userEvent.click(await screen.findByRole("button", { name: "Reset link" }));
-    const dialog = screen.getByRole("dialog", { name: "Reset link?" });
-    expect(within(dialog).getByText(/old link will stop working/i)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Reset your link?" });
+    expect(dialog).toHaveTextContent("Every link you’ve sent stops working for good.");
     expect(calls("POST /api/me/share/reset")).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Reset link" }));
     await waitFor(() =>

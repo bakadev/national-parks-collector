@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
 import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount } from "@/components/session-collection-provider";
-import { ShareDialog } from "@/components/share/share-dialog";
 import { footerLink } from "@/components/site-footer-styles";
 import { cn } from "@/lib/utils";
 
@@ -38,17 +36,5 @@ export function FooterAccountLinks() {
     <li>
       <SignInButton variant="link" className={cn(footerLink, "w-full font-normal text-inherit")} />
     </li>
-  );
-}
-
-export function FooterShareButton() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className={cn(footerLink, "w-full text-left")}>
-        Share your collection
-      </button>
-      <ShareDialog open={open} onOpenChange={setOpen} />
-    </>
   );
 }

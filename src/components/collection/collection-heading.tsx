@@ -1,9 +1,12 @@
 "use client";
 
-import { ShareButton } from "@/components/share/share-dialog";
+import { Share2 } from "lucide-react";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { PARKS } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
 import { getPark } from "@/lib/parks";
+import { cn } from "@/lib/utils";
 
 /** "{n} of 63 patches". The server (and first client) render shows 0 until the stored collection loads. */
 export function CollectionHeading() {
@@ -18,7 +21,13 @@ export function CollectionHeading() {
           {count} of {PARKS.length} patches
         </h1>
       </div>
-      <ShareButton />
+      <Link
+        href="/share"
+        className={cn(buttonVariants({ variant: "outline" }), "h-11 shrink-0 rounded-full px-4 font-semibold")}
+      >
+        <Share2 aria-hidden />
+        Share
+      </Link>
     </section>
   );
 }

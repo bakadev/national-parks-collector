@@ -1,11 +1,12 @@
-export type NavItem = { href: "/" | "/collection"; label: "Map" | "Collection" };
+export type NavItem = { href: "/" | "/collection" | "/share"; label: "Map" | "Collection" | "Share" };
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Map" },
   { href: "/collection", label: "Collection" },
+  { href: "/share", label: "Share" },
 ];
 
-/** Map is current only on `/`; Collection on `/collection` and anything under it. */
+/** Map is current only on `/`; the others on their page and anything under it. */
 export function isCurrent(href: NavItem["href"], pathname: string | null): boolean {
   if (!pathname) return false;
   if (href === "/") return pathname === "/";

@@ -116,6 +116,32 @@ describe("collect celebration", () => {
     await waitFor(() => expect(dialog()).toBeNull());
   });
 
+  it("each step can be shared, with Enter still advancing", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
+    const share = () => screen.getByRole("link", { name: "Share" });
+    expect(share()).toHaveAttribute("href", "/share?f=park-capitol-reef");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(share()).toHaveAttribute("href", "/share?f=badge-m5");
+    await user.keyboard("{Enter}");
+    expect(share()).toHaveAttribute("href", "/share?f=state-ut");
+  });
+
+  it("Share closes the whole celebration, and it does not count as finished", async () => {
+    const onFinished = vi.fn();
+    const { user } = setup(seeded(), onFinished);
+    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
+    await user.click(screen.getByRole("link", { name: "Share" }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(onFinished).not.toHaveBeenCalled();
+
+    // The next celebration is reported as usual.
+    await user.click(screen.getByRole("button", { name: "toggle yosemite" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+  });
+
   it("onFinished reports every step shown, once, when the last one is done", async () => {
     const onFinished = vi.fn();
     const { user } = setup(seeded(), onFinished);

@@ -1,20 +1,19 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { SharedCollectionView } from "@/components/share/shared-collection-view";
 import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
+import { CollectionHeading } from "@/components/collection/collection-heading";
 import { PatchGrid } from "@/components/collection/patch-grid";
 import { ParkCardContent } from "@/components/map/park-card";
-import { ShareButton } from "@/components/share/share-dialog";
 import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
 import { SharedMilestones } from "@/components/share/shared-milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
-import { SHARE_NAME_KEY, orderedCollection } from "@/lib/share";
+import { orderedCollection } from "@/lib/share";
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
@@ -151,168 +150,13 @@ describe("shared collection (view-only)", () => {
   });
 });
 
-describe("share dialog", () => {
-  it("builds the link from the collection and the name, and copies it", async () => {
-    seed(["acadia"]);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const user = userEvent.setup();
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+describe("the collection page", () => {
+  it("links to the share page", () => {
     render(
       <Shell>
-        <ShareButton />
+        <CollectionHeading />
       </Shell>,
     );
-    await user.click(screen.getByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog", { name: "Share your collection" });
-    const link = within(dialog).getByLabelText("Link") as HTMLInputElement;
-    expect(link.value).toBe(`${window.location.origin}/share?c=1AQAAAAAAAAA`);
-
-    await user.type(within(dialog).getByLabelText(/Your name/), "Travis W");
-    expect(link.value).toBe(`${window.location.origin}/share?c=1AQAAAAAAAAA&n=Travis+W`);
-    expect(localStorage.getItem(SHARE_NAME_KEY)).toBe("Travis W");
-    expect(within(dialog).getByRole("link", { name: /Preview/ })).toHaveAttribute("href", "/share?c=1AQAAAAAAAAA&n=Travis+W");
-
-    await user.click(within(dialog).getByRole("button", { name: "Copy link" }));
-    expect(writeText).toHaveBeenCalledWith(link.value);
-    expect(await within(dialog).findByText("Link copied")).toBeInTheDocument();
-  });
-
-  it("remembers the name and offers the system share sheet where there is one", async () => {
-    seed(["acadia", "zion"]);
-    localStorage.setItem(SHARE_NAME_KEY, "Sam");
-    const share = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "share", { configurable: true, value: share });
-    const user = userEvent.setup();
-    render(
-      <Shell>
-        <ShareButton />
-      </Shell>,
-    );
-    await user.click(screen.getByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText(/Your name/)).toHaveValue("Sam");
-    await user.click(within(dialog).getByRole("button", { name: "Share…" }));
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Sam’s collection", url: expect.stringContaining("&n=Sam") }),
-    );
-    // @ts-expect-error -- remove the stub
-    delete navigator.share;
-  });
-
-  it("asks for a first park when nothing is collected", async () => {
-    const user = userEvent.setup();
-    render(
-      <Shell>
-        <ShareButton />
-      </Shell>,
-    );
-    await user.click(screen.getByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Collect your first park/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Link")).not.toBeInTheDocument();
-  });
-});
-
-describe("share dialog (signed in)", () => {
-  const CODE = "abcdefghij";
-  const signedIn = () => {
-    account.value = {
-      status: "signed-in",
-      user: { id: "u1", name: "Sam", image: null, email: "s@example.com" },
-    };
-  };
-  const reply = (body: unknown, ok = true) =>
-    Promise.resolve({
-      ok,
-      status: ok ? 200 : 500,
-      json: () => Promise.resolve(body),
-    } as Response);
-
-  async function open(fetchMock: ReturnType<typeof vi.fn>) {
-    signedIn();
-    vi.stubGlobal("fetch", fetchMock);
-    const user = userEvent.setup();
-    render(
-      <Shell>
-        <ShareButton />
-      </Shell>,
-    );
-    await user.click(screen.getByRole("button", { name: "Share" }));
-    return {
-      user,
-      dialog: await screen.findByRole("dialog", {
-        name: "Share your collection",
-      }),
-    };
-  }
-
-  it("shows the live link, with Copy and a preview, and no name field", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    const fetchMock = vi.fn(() => gate.then(() => reply({ code: CODE, state: "on" })));
-    const { user, dialog } = await open(fetchMock);
-    expect(within(dialog).getByText(/Loading/)).toBeInTheDocument();
-    release();
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    const link = (await within(dialog).findByLabelText("Link")) as HTMLInputElement;
-    expect(fetchMock).toHaveBeenCalledWith("/api/me/share", expect.anything());
-    expect(link.value).toBe(`${window.location.origin}/c/${CODE}`);
-    expect(within(dialog).queryByLabelText(/Your name/)).not.toBeInTheDocument();
-    const preview = within(dialog).getByRole("link", { name: /Preview/ });
-    expect(preview).toHaveAttribute("href", `/c/${CODE}`);
-    expect(preview).toHaveAttribute("target", "_blank");
-    expect(preview).toHaveAttribute("rel", expect.stringContaining("noopener"));
-    await user.click(within(dialog).getByRole("button", { name: "Copy link" }));
-    expect(writeText).toHaveBeenCalledWith(link.value);
-    expect(await within(dialog).findByText("Link copied")).toBeInTheDocument();
-  });
-
-  it("offers to turn sharing on when it is off, then shows the link", async () => {
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
-      init?.method === "PATCH" ? reply({ code: CODE, state: "on" }) : reply({ code: CODE, state: "off" }),
-    );
-    const { user, dialog } = await open(fetchMock);
-    expect(await within(dialog).findByText("Sharing is off")).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Link")).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Turn on sharing" }));
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/me/share",
-      expect.objectContaining({
-        method: "PATCH",
-        body: JSON.stringify({ enabled: true }),
-      }),
-    );
-    expect(((await within(dialog).findByLabelText("Link")) as HTMLInputElement).value).toBe(
-      `${window.location.origin}/c/${CODE}`,
-    );
-  });
-
-  it("shows a short error with a retry when the link can't be loaded", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockImplementationOnce(() => reply({}, false))
-      .mockImplementation(() => reply({ code: CODE, state: "on" }));
-    const { user, dialog } = await open(fetchMock);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Couldn.t load/);
-    await user.click(within(dialog).getByRole("button", { name: "Try again" }));
-    expect(await within(dialog).findByLabelText("Link")).toBeInTheDocument();
-  });
-
-  it("stays the name-and-link dialog for guests", async () => {
-    seed(["acadia"]);
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    const user = userEvent.setup();
-    render(
-      <Shell>
-        <ShareButton />
-      </Shell>,
-    );
-    await user.click(screen.getByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText(/Your name/)).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Share" })).toHaveAttribute("href", "/share");
   });
 });

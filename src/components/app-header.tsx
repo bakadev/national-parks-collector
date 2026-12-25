@@ -1,23 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useState } from "react";
-import { Ellipsis, Monitor, Moon, Share2, Sun } from "lucide-react";
+import { Ellipsis, Monitor, Moon, Sun } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ShareDialog } from "@/components/share/share-dialog";
-import { NAV_ITEMS, isCurrent, navLinkClass } from "@/components/nav-items";
+import { CurrentNav } from "@/components/current-nav";
+import { NAV_ITEMS, navLinkClass } from "@/components/nav-items";
 import { AccountControl } from "@/components/account/account-menu";
 import { cn } from "@/lib/utils";
 
@@ -32,9 +28,7 @@ const focusRing =
 
 function MoreMenu() {
   const { theme, setTheme } = useTheme();
-  const [shareOpen, setShareOpen] = useState(false);
   return (
-    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="More"
@@ -63,23 +57,12 @@ function MoreMenu() {
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => setShareOpen(true)}
-          className="min-h-11 gap-2.5 rounded-lg px-2.5 text-sm font-medium md:min-h-9"
-        >
-          <Share2 aria-hidden className="text-muted-foreground" />
-          Share collection
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
-    </>
   );
 }
 
 export function AppHeader() {
-  const pathname = usePathname();
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-4 md:px-6">
@@ -97,19 +80,23 @@ export function AppHeader() {
         <div className="flex items-center gap-0.5 sm:gap-1.5">
           {/* Text links with a quiet underline for the current page; the one filled button is Sign in. */}
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map(({ href, label }) => {
-              const current = isCurrent(href, pathname);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={current ? "page" : undefined}
-                  className={navLinkClass(current)}
-                >
-                  {label}
-                </Link>
-              );
-            })}
+            <CurrentNav>
+              {(isCurrent) =>
+                NAV_ITEMS.map(({ href, label }) => {
+                  const current = isCurrent(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={current ? "page" : undefined}
+                      className={navLinkClass(current)}
+                    >
+                      {label}
+                    </Link>
+                  );
+                })
+              }
+            </CurrentNav>
           </nav>
           <MoreMenu />
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-border md:block" />

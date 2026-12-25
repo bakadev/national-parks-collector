@@ -40,7 +40,10 @@ export function CelebrationProvider({
   onFinished,
 }: {
   children: ReactNode;
-  /** Called once when a session closes, with the steps that were actually shown (not skipped ones). */
+  /**
+   * Called once when a session closes, with the steps that were actually shown (not skipped ones).
+   * Not called when the person leaves it to share: they are on their way to another page.
+   */
   onFinished?: (shown: CelebrationStep[]) => void;
 }) {
   const [session, setSession] = useState<Session>(CLOSED);
@@ -103,6 +106,11 @@ export function CelebrationProvider({
     if (seen.current.id === session.id && seen.current.steps.length > 0) onFinishedRef.current?.(seen.current.steps);
   });
 
+  const share = () => {
+    finishedId.current = session.id;
+    close();
+  };
+
   const value = useMemo(() => ({ enqueue, drop }), [enqueue, drop]);
   const visible = [...shown, ...pending].map((q) => q.step);
 
@@ -115,6 +123,7 @@ export function CelebrationProvider({
         index={shown.length}
         onAdvance={advance}
         onClose={close}
+        onShare={share}
       />
     </CelebrationContext.Provider>
   );

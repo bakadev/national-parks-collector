@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { NAV_ITEMS } from "@/components/nav-items";
-import { FooterAccountLinks, FooterShareButton } from "@/components/site-footer-client";
+import { FooterAccountLinks } from "@/components/site-footer-client";
 import { footerFocusRing, footerHeading, footerLink } from "@/components/site-footer-styles";
 import { cn } from "@/lib/utils";
 
@@ -29,13 +29,10 @@ export function SiteFooter() {
               {NAV_ITEMS.map(({ href, label }) => (
                 <li key={href}>
                   <Link href={href} className={footerLink}>
-                    {label}
+                    {href === "/share" ? "Share your collection" : label}
                   </Link>
                 </li>
               ))}
-              <li>
-                <FooterShareButton />
-              </li>
             </ul>
           </nav>
           <nav aria-labelledby="footer-account">

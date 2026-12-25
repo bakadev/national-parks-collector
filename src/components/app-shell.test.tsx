@@ -3,10 +3,14 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-const nav = vi.hoisted(() => ({ pathname: "/" }));
+const nav = vi.hoisted(() => ({ pathname: "/", search: "" }));
 const theme = vi.hoisted(() => ({ setTheme: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(nav.search),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", resolvedTheme: "light", setTheme: theme.setTheme }),
   ThemeProvider: ({ children }: { children: ReactNode }) => children,
@@ -40,6 +44,7 @@ function renderShell() {
 describe("app shell", () => {
   beforeEach(() => {
     nav.pathname = "/";
+    nav.search = "";
     theme.setTheme.mockReset();
   });
   afterEach(cleanup);
@@ -50,6 +55,34 @@ describe("app shell", () => {
     for (const scope of [header, tabs]) {
       expect(scope.getByRole("link", { name: "Collection" })).toHaveAttribute("aria-current", "page");
       expect(scope.getByRole("link", { name: "Map" })).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  test("both list Map, Collection and Share, in that order", () => {
+    const { header, tabs } = renderShell();
+    for (const scope of [header, tabs]) {
+      const links = within(scope.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+      expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+        ["Map", "/"],
+        ["Collection", "/collection"],
+        ["Share", "/share"],
+      ]);
+    }
+  });
+
+  test.each([
+    ["", ["Share"]],
+    ["f=park-zion", ["Share"]],
+    // Someone else's snapshot is not this person's share page.
+    ["c=1AQAAAAAAAAA&n=Rae", []],
+    ["c=", []],
+  ])("on /share?%s, current is %j", (search, current) => {
+    nav.pathname = "/share";
+    nav.search = search;
+    const { header, tabs } = renderShell();
+    for (const scope of [header, tabs]) {
+      const links = within(scope.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+      expect(links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(current);
     }
   });
 
@@ -100,6 +133,8 @@ describe("app shell", () => {
     await user.click(screen.getByRole("button", { name: "More" }));
     expect(await screen.findByRole("menuitemradio", { name: "Light" })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "System" })).toBeInTheDocument();
+    // Share has its own place in the nav.
+    expect(screen.queryByRole("menuitem", { name: /share/i })).toBeNull();
     await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
     expect(theme.setTheme).toHaveBeenCalledWith("dark");
   });
