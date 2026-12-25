@@ -79,6 +79,14 @@ describe("loading", () => {
     expect(api.load).not.toHaveBeenCalled();
   });
 
+  it("refuses a save once signed out, as the server would, so the form can say so", async () => {
+    signOut();
+    show();
+    const input = { year: 2020, month: null, day: null, note: "" };
+    await expect(visits.add("zion", input)).rejects.toMatchObject({ status: 401 });
+    await expect(visits.update("a", input)).rejects.toMatchObject({ status: 401 });
+  });
+
   it("says when it failed, and tries again when asked", async () => {
     signIn("u1");
     api.load.mockRejectedValueOnce(new Error("offline"));

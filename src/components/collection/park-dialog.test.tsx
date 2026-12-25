@@ -58,7 +58,7 @@ function show(start: Visit[] = [GOLD, RAIN, FIRST], slug = "zion") {
           <button type="button" data-park-link="zion">
             Zion patch
           </button>
-          <ParkDialog slug={open} onClose={() => (onClose(), setOpen(null))} />
+          <ParkDialog slug={open} onClose={() => (onClose(), setOpen(null))} onReopen={setOpen} />
         </CelebrationProvider>
       </CollectionProvider>
     );

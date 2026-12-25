@@ -110,7 +110,7 @@ function PatchesWithQuery() {
         onGroupChange={(g) => update({ group: g, show })}
         onShowChange={(s) => update({ group, show: s })}
       />
-      <ParkDialog slug={slug} onClose={close} />
+      <ParkDialog slug={slug} onClose={close} onReopen={parkWindow.open} />
     </>
   );
 }

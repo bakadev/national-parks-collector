@@ -438,6 +438,42 @@ describe("a collected patch opens its park's window", () => {
     back.mockRestore();
   });
 
+  it("Back asks before losing a visit being written, and leaves once told to", async () => {
+    vi.spyOn(visitsContext, "useVisits").mockReturnValue({
+      state: "ready", visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: vi.fn(),
+    });
+    const { user } = renderPage();
+    const goBack = () => act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    await user.click(patch("Zion"));
+    await user.click(await screen.findByRole("button", { name: "Add a visit" }));
+    // Nothing typed yet: Back just closes it.
+    await goBack();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(patch("Zion"));
+    await user.click(await screen.findByRole("button", { name: "Add a visit" }));
+    await user.type(screen.getByLabelText("Note (optional)"), "Long story");
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    for (let i = 0; i < 2; i++) {
+      await goBack();
+      expect(await screen.findByRole("dialog", { name: "Discard this visit?" })).toBeInTheDocument();
+      expect(window.location.search).toBe("?group=region&park=zion");
+      if (i === 0) await user.click(screen.getByRole("button", { name: "Keep writing" }));
+      expect(screen.getByLabelText("Note (optional)")).toHaveValue("Long story");
+    }
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("?group=region");
+    const after = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+
   it("while one not yet collected still goes to its page", () => {
     renderPage();
     expect(patch("Biscayne")).toHaveAttribute("href", "/parks/biscayne");

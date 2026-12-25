@@ -9,6 +9,16 @@ import { knownSlug } from "./validate";
 const columns = { id: visit.id, year: visit.year, month: visit.month, day: visit.day, note: visit.note };
 const own = (userId: string, id: string) => and(eq(visit.userId, userId), eq(visit.id, id));
 
+/** Database errors quote what was being saved, and errors are logged: pass on only the code. */
+async function withoutDetails<T>(save: Promise<T>): Promise<T> {
+  try {
+    return await save;
+  } catch (error) {
+    const { code, cause } = error as { code?: string; cause?: { code?: string } };
+    throw new Error(`Couldn’t save a visit (${cause?.code ?? code ?? "unknown"})`);
+  }
+}
+
 /** Every visit, by park, newest first. For the account's own eyes only. */
 export async function listVisits(userId: string): Promise<Record<string, Visit[]>> {
   const rows = await getDb()
@@ -22,7 +32,7 @@ export async function listVisits(userId: string): Promise<Record<string, Visit[]
 }
 
 export async function addVisit(userId: string, slug: string, input: VisitInput): Promise<Visit | "not-collected" | "full"> {
-  return getDb().transaction(async (tx) => {
+  return withoutDetails(getDb().transaction(async (tx) => {
     // The lock also makes two saves take turns, so together they can't pass the limit.
     if (!(await lockCollected(tx, userId, slug))) return "not-collected";
     const count = await tx.$count(visit, and(eq(visit.userId, userId), eq(visit.parkSlug, slug)));
@@ -32,16 +42,19 @@ export async function addVisit(userId: string, slug: string, input: VisitInput):
       .values({ id: randomUUID(), userId, parkSlug: slug, ...input })
       .returning(columns);
     return saved;
-  });
+  }));
 }
 
 /** The changed visit, or null when this person has no such visit. */
 export async function updateVisit(userId: string, id: string, input: VisitInput): Promise<Visit | null> {
-  const [saved] = await getDb()
-    .update(visit)
-    .set({ ...input, updatedAt: new Date() })
-    .where(own(userId, id))
-    .returning(columns);
+  const [saved] = await withoutDetails(
+    getDb()
+      .update(visit)
+      .set({ ...input, updatedAt: new Date() })
+      .where(own(userId, id))
+      .returning(columns)
+      .execute(),
+  );
   return saved ?? null;
 }
 

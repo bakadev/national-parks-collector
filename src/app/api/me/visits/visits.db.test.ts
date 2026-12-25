@@ -1,10 +1,11 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/server/auth";
 import { getCollection as collectionForSharing, setCollected } from "@/server/collection-repo";
 import { user, visit } from "@/server/db/schema";
 import { findShared, startSharing } from "@/server/share-repo";
-import { addVisit } from "@/server/visit-repo";
+import { addVisit, updateVisit } from "@/server/visit-repo";
 import type { Visit } from "@/lib/visits";
 import { createTestUser, resetDb, testDb } from "@/test/db";
 import { GET as getCollection } from "../collection/route";
@@ -53,6 +54,19 @@ describe("/api/me/visits", () => {
     expect((await DELETE(req("DELETE", h), withId(saved.id))).status).toBe(204);
     expect((await DELETE(req("DELETE", h), withId(saved.id))).status).toBe(204);
     expect(await list(h)).toEqual({});
+  });
+
+  it("a failed save says nothing of the note or date, since errors are logged", async () => {
+    const { id } = await ranger();
+    // Postgres refuses a zero byte; the API never lets one through.
+    const bad = { year: 1987, month: null, day: null, note: "SECRET\u0000" };
+    const saved = await addVisit(id, "zion", { ...bad, note: "" });
+    if (typeof saved === "string") throw new Error(saved);
+    for (const save of [() => addVisit(id, "zion", bad), () => updateVisit(id, saved.id, bad)]) {
+      const error: Error = await save().then(() => expect.unreachable(), (e) => e);
+      expect(error.message).toMatch(/^Couldn’t save a visit/);
+      expect(inspect(error, { depth: 9 })).not.toMatch(/SECRET|1987/);
+    }
   });
 
   it("lists visits newest first", async () => {

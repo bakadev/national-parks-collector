@@ -150,6 +150,26 @@ test("a note typed when the connection drops is kept, and saves later", async ({
   await expect(park(page).getByText("Long story")).toBeVisible();
 });
 
+test("Back asks before losing a note", { tag: "@webkit" }, async ({ page }) => {
+  await start(page);
+  await patch(page).click();
+  await button(page, "Add a visit").click();
+  const note = page.getByLabel("Note (optional)");
+  await note.fill("Long story");
+  const ask = page.getByRole("dialog", { name: "Discard this visit?" });
+  await page.goBack();
+  await expect(ask).toBeVisible();
+  await expect(page).toHaveURL(/\?park=zion$/);
+  await button(page, "Keep writing").click();
+  await expect(ask).toBeHidden();
+  await expect(note).toHaveValue("Long story");
+  await page.goBack();
+  await button(page, "Discard").click();
+  await expect(park(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/collection$/);
+  expect(await stored(page)).toHaveLength(0);
+});
+
 test("a guest is invited to sign up", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() =>

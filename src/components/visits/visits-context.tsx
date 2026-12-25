@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useAccount } from "@/components/session-collection-provider";
+import { AccountApiError } from "@/lib/collection/account-api";
 import { useCollection } from "@/lib/collection/context";
 import type { Visit, VisitInput } from "@/lib/visits";
 import { visitsApi } from "@/lib/visits-api";
@@ -20,7 +21,8 @@ export type VisitsValue = {
 };
 
 const NONE: readonly Visit[] = [];
-const signedOut = () => Promise.reject(new Error("Visits need an account"));
+/** The server's own answer, so a form left open after signing out can say what happened. */
+const signedOut = () => Promise.reject(new AccountApiError(401, "signed-out"));
 const OFF: VisitsValue = {
   state: "off",
   visitsFor: () => NONE,

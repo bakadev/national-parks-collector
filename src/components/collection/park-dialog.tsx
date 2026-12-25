@@ -32,27 +32,50 @@ type ParkDialogProps = {
   /** The park named in the address, if any. Opens only when it is a collected one. */
   slug: string | null;
   onClose(): void;
+  /** Puts a park back in the address, when Back took it out while a visit was being written. */
+  onReopen(slug: string): void;
 };
 
 /** A collected park, with its visits: a dialog at `md` and up, a bottom sheet on phones. */
-export function ParkDialog({ slug, onClose }: ParkDialogProps) {
+export function ParkDialog({ slug, onClose, onReopen }: ParkDialogProps) {
   const isDesktop = useIsDesktop();
   const { status, ready } = useAccount();
   const { collected, hydrated } = useCollection();
   const { toggle } = useCollectAction();
 
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [discard, setDiscard] = useState<{ open: boolean; editing: boolean; then: () => void }>({
+    open: false,
+    editing: false,
+    then: () => {},
+  });
+  // Kept while closing, so the exit animation has content.
+  const [shown, setShown] = useState<Park | null>(null);
+  const unsaved = draft !== null && isChanged(draft);
+
   const [lastSlug, setLastSlug] = useState(slug);
   if (slug !== lastSlug) {
     setLastSlug(slug);
-    setDraft(null);
+    // Closing any other way has already asked (and cleared the draft), so this is the browser's Back.
+    if (slug === null && unsaved) setDiscard({ open: true, editing: draft.id !== null, then: onClose });
+    else if (slug !== shown?.slug || !unsaved) setDraft(null);
   }
+  const reopen = slug === null && unsaved ? shown?.slug : undefined;
+  useEffect(() => {
+    if (reopen) onReopen(reopen);
+  }, [reopen, onReopen]);
 
-  const park = slug ? getPark(slug) : undefined;
+  // Reloading or closing the tab: the browser asks in its own words.
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
+
+  const park = getPark(slug ?? reopen ?? "");
   // A visit being written keeps the window open, even if the session (and so the collection) has gone.
   const open = !!park && (collected.has(park.slug) || draft !== null);
-  // Kept while closing, so the exit animation has content.
-  const [shown, setShown] = useState<Park | null>(null);
   if (open && park !== shown) setShown(park);
 
   // An address naming a park that can't be opened is tidied, or collecting it later would pop this open.
@@ -61,14 +84,9 @@ export function ParkDialog({ slug, onClose }: ParkDialogProps) {
     if (slug && !open && known) onClose();
   }, [slug, open, known, onClose]);
 
-  const [discard, setDiscard] = useState<{ open: boolean; editing: boolean; then: () => void }>({
-    open: false,
-    editing: false,
-    then: () => {},
-  });
   /** Does it now, or after asking when that would lose something typed. */
   const leave = (then: () => void) => {
-    if (draft && isChanged(draft)) setDiscard({ open: true, editing: draft.id !== null, then });
+    if (unsaved) setDiscard({ open: true, editing: draft.id !== null, then });
     else then();
   };
 
@@ -108,6 +126,7 @@ export function ParkDialog({ slug, onClose }: ParkDialogProps) {
         onKeep={() => setDiscard((d) => ({ ...d, open: false }))}
         onConfirm={() => {
           setDiscard((d) => ({ ...d, open: false }));
+          setDraft(null);
           discard.then();
         }}
       />
@@ -118,7 +137,7 @@ export function ParkDialog({ slug, onClose }: ParkDialogProps) {
     open,
     onOpenChange: (next: boolean, details: { cancel(): void }) => {
       if (next) return;
-      if (draft && isChanged(draft)) details.cancel();
+      if (unsaved) details.cancel();
       leave(onClose);
     },
     onOpenChangeComplete: onClosed,

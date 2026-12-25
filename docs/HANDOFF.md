@@ -33,7 +33,7 @@ The site is **built and live** at `https://nationalparkscollector.com`. The **ac
 
 - **Node 24 is required** (`nvm use`; Node 22 breaks Vitest).
 - `npm ci` to install.
-- `npm run dev -- -p <port>` for the dev server (webpack). Host ports 3000 to 3002 are often taken.
+- `npm run dev -- -p <port>` for the dev server (webpack). Migrations run when it starts, so **restart it after a new one appears in `drizzle/`**; until then, anything touching the new table fails. Host ports 3000 to 3002 are often taken.
 - **Dev database first:** `docker compose up -d db` (Postgres 16 on host port 5434, `NPC_DB_PORT` to change it). It creates `parks` (dev), `parks_test` (`npm test`'s db project) and `parks_e2e` (`npm run test:e2e`). A volume made before that init script existed lacks `parks_e2e`: run `docker compose exec db createdb -U parks parks_e2e`, or remove the `npc-dev-pgdata` volume and start again.
 - `npm test` runs the unit tests and the `*.db.test.ts` files, so it **needs the dev database** and `TEST_DATABASE_URL=postgres://parks:parks@localhost:5434/parks_test` in `.env.local`. `npm run lint`. `npm run typecheck` (`next typegen && tsc --noEmit`).
 - `npm run build`, then `npm start` (runs `scripts/start-standalone.mjs`; `PORT` and `HOSTNAME` come from the environment). A local build with `NPS_API_KEY` present calls NPS for every park and can take a few minutes when NPS is slow (each call may wait up to 90 seconds). CI and the Docker image build without the key, so they are fast.
@@ -180,7 +180,8 @@ _(Append entries as you go: date, task, what changed, why.)_
 - **2026-12-24, visits and notes (release 2 of 3; design in `docs/superpowers/specs/2026-12-24-share-page-and-visits-design.md`, plan in `docs/superpowers/plans/2026-12-24-visits.md`).** Signed-in people record trips to a collected park, each with a date (day, month or year) and an optional private note.
   - **Never part of the collection.** Visits have their own table (`visit`, migration 0005), API (`/api/me/visits`) and in-memory store (`src/lib/visits-store.ts`, one per person). `CollectionData`, shared pages, pictures and browser storage never hold them. Keep it that way: release 3 must build what a recipient sees as its own small type.
   - **Removing a park.** `visit` belongs to `collected_park` and cascades with it. `DELETE /api/me/collection/{slug}?visits=N` answers 409 `has-visits` when there are more than N, so a tab that is out of date can't delete visits it never mentioned; the app then asks again with the server's number. The question lives in `CelebrationProvider`, so every collect toggle gets it.
-  - **The window.** `ParkDialog` opens from a collected patch at `/collection?park=zion`, set with the History API so it opens at once. A visit being written keeps it open even if the session ends. Edit, Delete and the bottom links hide while writing. Guests get an invitation and no "Share this park", because a guest link can't feature one park.
+  - **The window.** `ParkDialog` opens from a collected patch at `/collection?park=zion`, set with the History API so it opens at once. A visit being written keeps it open even if the session ends. Edit, Delete and the bottom links hide while writing. Back puts the address back and asks before a changed note is lost, and reloading or closing the tab gets the browser's own question. Guests get an invitation and no "Share this park", because a guest link can't feature one park.
+  - **Logs.** Database errors quote the values being saved, so `visit-repo.ts` passes on only the error code. Keep new visit writes inside `withoutDetails`.
   - **Account.** "12 visits, most recently October 2024", and the CSV gains a visits section. Notes starting with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them.
 
 - **2026-12-24, wishlist small fixes.** The Collection's Recent grouping has its own "Want to go, newest first" section under that filter. A park a guest tapped is forgotten if they come back from Google still signed out, so the next person to sign in there isn't given it. A tap made while the first session check can't get through says so after 3.5 seconds. The icon-only bookmark has a tooltip.
@@ -192,6 +193,13 @@ Reviewed with the owner and checked against the code on 2026-12-24.
 **Features**
 
 - **Country image reveal (2026-11-14).** A long-term replacement for per-state fills: one custom illustration of the whole country in the patch style. Completing a state reveals that state's piece of the image. Collecting the last of the 63 parks fills in the entire country, including states with no national park, to show the full picture. This avoids choosing between several parks' art in one state, leaves no gaps for states without parks, and removes the problems of neighbouring images not matching and of states too small to show art. It needs one commissioned or generated country-wide image (owner's approval required before generating any art) and would build on the state-fill work in Task 16.
+
+**Visits, small ones (final review, 2026-12-24)**
+
+- Removing a park compares the number of visits, not which ones. If another device deletes one and adds another while this tab stays in front, the new one is deleted without being mentioned.
+- Discarding while a save is on its way still saves the visit, and turning a phone past the desktop width at that moment allows a second save.
+- Two visits with the same date can swap places after a reload.
+- Signing out in one tab leaves another tab showing that person's parks and visits until it is looked at again.
 
 **Safety and upkeep**
 
