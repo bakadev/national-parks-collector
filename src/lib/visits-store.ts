@@ -1,9 +1,9 @@
 import { sortVisits, type Visit, type VisitInput } from "./visits";
 import type { VisitsApi, VisitsByPark } from "./visits-api";
 
-export type VisitsSnapshot = { state: "loading" | "ready" | "failed"; visits: VisitsByPark };
+export type VisitsSnapshot = { state: "loading" | "ready" | "failed"; visits: VisitsByPark; shown: boolean };
 
-export const LOADING: VisitsSnapshot = { state: "loading", visits: {} };
+export const LOADING: VisitsSnapshot = { state: "loading", visits: {}, shown: false };
 
 /**
  * One person's visits, in memory only: notes are private, and a shared computer must not keep them.
@@ -30,10 +30,10 @@ export class VisitsStore {
     const changes = this.changes;
     if (this.snapshot.state === "failed") this.set(LOADING);
     try {
-      const visits = await this.api.load();
+      const { visits, shown } = await this.api.load();
       if (load !== this.loads) return; // a newer load wins
       if (changes !== this.changes) return this.load(); // read before a change landed
-      this.set({ state: "ready", visits });
+      this.set({ state: "ready", visits, shown });
     } catch {
       if (load === this.loads && this.snapshot.state !== "ready") this.set({ ...this.snapshot, state: "failed" });
     }

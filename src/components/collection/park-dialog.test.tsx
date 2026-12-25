@@ -24,7 +24,7 @@ const RAIN: Visit = { id: "b", year: 2019, month: 4, day: null, note: "", public
 const FIRST: Visit = { id: "c", year: 2014, month: null, day: null, note: "", public: false };
 
 let desktop = true;
-let visits: { state: VisitsValue["state"]; add: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> };
+let visits: { state: VisitsValue["state"]; shown: boolean; add: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> };
 let list: Visit[];
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ beforeEach(() => {
   desktop = true;
   account.value = { status: "signed-in", ready: true };
   signIn.mockReset();
-  visits = { state: "ready", add: vi.fn(async () => {}), update: vi.fn(async () => {}), remove: vi.fn(async () => {}), reload: vi.fn() };
+  visits = { state: "ready", shown: false, add: vi.fn(async () => {}), update: vi.fn(async () => {}), remove: vi.fn(async () => {}), reload: vi.fn() };
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: (media: string) => ({ matches: desktop, media, addEventListener() {}, removeEventListener() {} }),
@@ -284,7 +284,7 @@ describe("changing visits", () => {
     expect(screen.getByRole("combobox", { name: "Month" })).toHaveTextContent("April");
     await user.type(screen.getByLabelText("Note (optional)"), "Rain");
     await user.click(button("Save visit"));
-    expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain", public: "keep" });
+    expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain", public: false });
   });
 
   it("deletes one without a note at once", async () => {
@@ -307,6 +307,98 @@ describe("changing visits", () => {
     const { user } = show();
     await user.click(button("Delete 2014"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t delete that visit. Try again.");
+  });
+});
+
+describe("who can see a note", () => {
+  const toggle = (date: string) => screen.getByRole("switch", { name: `Show the note from ${date} on my shared page` });
+  const inForm = () => screen.getByRole("switch", { name: "Show on my shared page" });
+  const PUBLIC: Visit = { ...GOLD, public: true };
+
+  it("is said beside every note, and there is nothing to say without one", () => {
+    show([PUBLIC, { ...RAIN, note: "Wet" }, FIRST]);
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(toggle("October 14, 2022")).toBeChecked();
+    expect(screen.getByText("On my shared page")).toBeInTheDocument();
+    expect(toggle("April 2019")).not.toBeChecked();
+    expect(screen.getByText("Only you can see this")).toBeInTheDocument();
+  });
+
+  it("saves the note as it is shown here, so what goes public is what was read", async () => {
+    const { user } = show([GOLD]);
+    await user.click(toggle("October 14, 2022"));
+    expect(visits.update).toHaveBeenCalledWith("a", { year: 2022, month: 10, day: 14, note: GOLD.note, public: true });
+  });
+
+  it("can be taken back", async () => {
+    const { user } = show([PUBLIC]);
+    await user.click(toggle("October 14, 2022"));
+    expect(visits.update).toHaveBeenCalledWith("a", expect.objectContaining({ public: false }));
+  });
+
+  it("goes back and says so when saving fails", async () => {
+    visits.update.mockRejectedValueOnce(new Error("offline"));
+    const { user } = show([GOLD]);
+    await user.click(toggle("October 14, 2022"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save that change. Try again.");
+    expect(toggle("October 14, 2022")).not.toBeChecked();
+  });
+
+  it("starts private in a new visit, and needs a note first", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    expect(inForm()).not.toBeChecked();
+    expect(inForm()).toHaveAttribute("aria-disabled", "true");
+    const note = screen.getByLabelText("Note (optional)");
+    await user.type(note, "Gold");
+    expect(screen.getByText("Only you can see this.")).toBeInTheDocument();
+    await user.click(inForm());
+    expect(inForm()).toBeChecked();
+    expect(screen.getByText("Anyone with your link can see this.")).toBeInTheDocument();
+
+    // A cleared note takes the choice with it: what is written next is a new note.
+    await user.clear(note);
+    await user.type(note, "New");
+    expect(inForm()).not.toBeChecked();
+    await user.click(inForm());
+    await user.click(button("Save visit"));
+    expect(visits.add).toHaveBeenCalledWith("zion", expect.objectContaining({ note: "New", public: true }));
+  });
+
+  it("stays as it is when a public note is edited, unless switched off", async () => {
+    const { user } = show([PUBLIC]);
+    await user.click(button("Edit October 14, 2022"));
+    expect(inForm()).toBeChecked();
+    await user.type(screen.getByLabelText("Note (optional)"), "!");
+    await user.click(button("Save visit"));
+    expect(visits.update).toHaveBeenLastCalledWith("a", expect.objectContaining({ note: `${GOLD.note}!`, public: "keep" }));
+
+    await user.click(await screen.findByRole("button", { name: "Edit October 14, 2022" }));
+    await user.click(inForm());
+    await user.click(button("Save visit"));
+    expect(visits.update).toHaveBeenLastCalledWith("a", expect.objectContaining({ public: false }));
+  });
+
+  it("counts as a change of its own", async () => {
+    const { user } = show([PUBLIC]);
+    await user.click(button("Edit October 14, 2022"));
+    await user.click(inForm());
+    await user.click(button("Close"));
+    expect(await screen.findByRole("dialog", { name: "Discard your changes?" })).toBeInTheDocument();
+  });
+
+  it("is only for reading while a visit is being written", async () => {
+    const { user } = show([PUBLIC, RAIN]);
+    await user.click(button("Add a visit"));
+    expect(screen.getAllByRole("switch")).toEqual([inForm()]);
+    expect(screen.getByText("On my shared page")).toBeInTheDocument();
+  });
+
+  it.each([true, false])("the form says when the visit itself will show (%s)", async (shown) => {
+    visits.shown = shown;
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    expect(screen.queryAllByText("Your shared page shows your visits, with month and year at most.")).toHaveLength(shown ? 1 : 0);
   });
 });
 
@@ -342,6 +434,7 @@ describe("the rest of the window", () => {
     expect(screen.getByRole("heading", { name: "Remember every trip" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add a visit" })).toBeNull();
     expect(screen.queryByText("No visits recorded")).toBeNull();
+    expect(screen.getByText("Keep notes that stay private unless you share them")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Share this park" })).toBeNull();
     expect(screen.getByRole("link", { name: "View Zion park page" })).toBeInTheDocument();
     await user.click(button("Continue with Google"));

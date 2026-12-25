@@ -15,6 +15,8 @@ vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => a
 vi.mock("@/lib/visits-api", () => ({ visitsApi: api }));
 
 const visit = (id: string, year: number, note = ""): Visit => ({ id, year, month: null, day: null, note, public: false });
+/** The server's answer. */
+const loaded = (visits: Record<string, Visit[]>, shown = false) => ({ visits, shown });
 const signIn = (id: string, ready = true) => (account.value = { status: "signed-in", user: { id }, ready, refreshUser: vi.fn() });
 const signOut = () => (account.value = { status: "guest", user: null, ready: false });
 
@@ -50,7 +52,7 @@ const says = (text: string) => screen.findByText(text);
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
-  api.load.mockResolvedValue({ zion: [visit("a", 2020)] });
+  api.load.mockResolvedValue(loaded({ zion: [visit("a", 2020)] }));
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -66,9 +68,19 @@ describe("loading", () => {
     signIn("u1");
     rerender(tree(store));
     await says("ready: a");
-    api.load.mockResolvedValue({ zion: [visit("b", 2021), visit("a", 2020)] });
+    api.load.mockResolvedValue(loaded({ zion: [visit("b", 2021), visit("a", 2020)] }));
     act(() => void window.dispatchEvent(new Event("focus")));
     await says("ready: b,a");
+  });
+
+  it("knows whether the shared page shows visits, and asks again when told to", async () => {
+    signIn("u1");
+    show();
+    expect(visits.shown).toBe(false);
+    await says("ready: a");
+    api.load.mockResolvedValue(loaded({ zion: [visit("a", 2020)] }, true));
+    await act(() => visits.reload());
+    expect(visits.shown).toBe(true);
   });
 
   it("asks nothing for a guest", () => {
@@ -120,7 +132,7 @@ describe("loading", () => {
     const store = collection(() => removed.promise);
     show(store);
     await says("ready: a");
-    api.load.mockResolvedValue({});
+    api.load.mockResolvedValue(loaded({}));
     act(() => store.setCollected("zion", false));
     expect(api.load).toHaveBeenCalledTimes(1);
     await act(async () => removed.resolve());
@@ -171,14 +183,14 @@ describe("changing visits", () => {
     signIn("u1");
     show();
     await says("ready: a");
-    const slow = deferred<Record<string, Visit[]>>();
+    const slow = deferred<ReturnType<typeof loaded>>();
     api.load.mockReturnValueOnce(slow.promise);
     const reloading = visits.reload();
     api.add.mockResolvedValue(visit("n", 2022));
-    api.load.mockResolvedValue({ zion: [visit("n", 2022), visit("a", 2020)] });
+    api.load.mockResolvedValue(loaded({ zion: [visit("n", 2022), visit("a", 2020)] }));
     await act(() => visits.add("zion", input));
     await act(async () => {
-      slow.resolve({ zion: [visit("a", 2020)] });
+      slow.resolve(loaded({ zion: [visit("a", 2020)] }));
       await reloading;
     });
     expect(screen.getByText("ready: n,a")).toBeInTheDocument();
@@ -188,8 +200,8 @@ describe("changing visits", () => {
 describe("privacy on a shared computer", () => {
   it("forgets one person's visits before showing the next, and ignores their late answers", async () => {
     signIn("u1");
-    const late = deferred<Record<string, Visit[]>>();
-    api.load.mockResolvedValueOnce({ zion: [visit("mine", 2020)] }).mockReturnValueOnce(late.promise);
+    const late = deferred<ReturnType<typeof loaded>>();
+    api.load.mockResolvedValueOnce(loaded({ zion: [visit("mine", 2020)] })).mockReturnValueOnce(late.promise);
     const store = collection();
     const { rerender } = show(store);
     await says("ready: mine");
@@ -198,7 +210,7 @@ describe("privacy on a shared computer", () => {
     signIn("u2");
     rerender(tree(store));
     expect(screen.getByText("loading:")).toBeInTheDocument();
-    await act(async () => late.resolve({ zion: [visit("mine", 2020)] }));
+    await act(async () => late.resolve(loaded({ zion: [visit("mine", 2020)] })));
     expect(screen.getByText("loading:")).toBeInTheDocument();
     signOut();
     rerender(tree(store));
@@ -207,7 +219,7 @@ describe("privacy on a shared computer", () => {
 
   it("never writes a visit to the browser", async () => {
     signIn("u1");
-    api.load.mockResolvedValue({ zion: [visit("a", 1987, "SECRET")] });
+    api.load.mockResolvedValue(loaded({ zion: [visit("a", 1987, "SECRET")] }));
     show();
     await says("ready: aSECRET");
     const kept = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);

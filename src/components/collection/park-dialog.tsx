@@ -187,7 +187,7 @@ function ParkDialogContent({
   Description: Text;
   Close: ComponentType<{ className?: string; children?: ReactNode }>;
 }) {
-  const { state, visitsFor, add, update, remove, reload } = useVisits();
+  const { state, shown, visitsFor, add, update, remove, reload } = useVisits();
   const visits = visitsFor(park.slug);
   const addButton = useRef<HTMLButtonElement>(null);
   const focusAdd = useCallback(() => addButton.current?.focus(), []);
@@ -229,6 +229,7 @@ function ParkDialogContent({
         <VisitForm
           key={draft.id ?? "new"}
           draft={draft}
+          shown={shown}
           onChange={setDraft}
           onSave={async (input) => {
             await (draft.id === null ? add(park.slug, input) : update(draft.id, input));
@@ -258,6 +259,8 @@ function ParkDialogContent({
           readOnly={writing}
           onEdit={(visit) => setDraft(editDraft(visit))}
           onDelete={(visit) => remove(visit.id)}
+          // The whole visit as it is listed here, so what goes public is what was read.
+          onShow={({ id, year, month, day, note }, on) => update(id, { year, month, day, note, public: on })}
           focusFallback={focusAdd}
         />
       )}

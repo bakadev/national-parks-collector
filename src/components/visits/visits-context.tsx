@@ -11,6 +11,8 @@ import { LOADING, VisitsStore, type VisitsSnapshot } from "@/lib/visits-store";
 export type VisitsValue = {
   /** "off" for a guest, who can't have visits. */
   state: "off" | VisitsSnapshot["state"];
+  /** The shared page shows visit counts and dates. False until loaded. */
+  shown: boolean;
   /** Newest first; none for a park that isn't collected. */
   visitsFor(slug: string): readonly Visit[];
   /** These three reject when the server didn't save the change, leaving the list as it was. */
@@ -25,6 +27,7 @@ const NONE: readonly Visit[] = [];
 const signedOut = () => Promise.reject(new AccountApiError(401, "signed-out"));
 const OFF: VisitsValue = {
   state: "off",
+  shown: false,
   visitsFor: () => NONE,
   add: signedOut,
   update: signedOut,
@@ -43,7 +46,7 @@ export function VisitsProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? null;
   const store = useMemo(() => (userId ? new VisitsStore(visitsApi) : null), [userId]);
   const { subscribe, getSnapshot } = store ?? noStore;
-  const { state, visits } = useSyncExternalStore(subscribe, getSnapshot, () => LOADING);
+  const { state, visits, shown } = useSyncExternalStore(subscribe, getSnapshot, () => LOADING);
 
   useEffect(() => {
     if (!store || !ready) return;
@@ -74,6 +77,7 @@ export function VisitsProvider({ children }: { children: ReactNode }) {
         ? OFF
         : {
             state,
+            shown,
             visitsFor,
             add: async (slug, input) => {
               // A park collected a moment ago must reach the server first.
@@ -84,7 +88,7 @@ export function VisitsProvider({ children }: { children: ReactNode }) {
             remove: (id) => (store ? store.remove(id) : signedOut()),
             reload,
           },
-    [status, state, visitsFor, parks, store, reload],
+    [status, state, shown, visitsFor, parks, store, reload],
   );
 
   return <VisitsContext.Provider value={value}>{children}</VisitsContext.Provider>;

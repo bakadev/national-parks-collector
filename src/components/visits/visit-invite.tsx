@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { SignInButton } from "@/components/account/sign-in-button";
 
-const POINTS = ["Record each visit, even if you only remember the year", "Keep notes that only you can see"];
+const POINTS = ["Record each visit, even if you only remember the year", "Keep notes that stay private unless you share them"];
 
 /** What a guest sees in place of visits. */
 export function VisitInvite() {

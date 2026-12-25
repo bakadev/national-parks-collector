@@ -440,7 +440,7 @@ describe("a collected patch opens its park's window", () => {
 
   it("Back asks before losing a visit being written, and leaves once told to", async () => {
     vi.spyOn(visitsContext, "useVisits").mockReturnValue({
-      state: "ready", visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: vi.fn(),
+      state: "ready", shown: false, visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: vi.fn(),
     });
     const { user } = renderPage();
     const goBack = () => act(async () => {
@@ -500,6 +500,7 @@ describe("visit counts on patches", () => {
     update: vi.fn(),
     remove: vi.fn(),
     reload: vi.fn(),
+    shown: false,
   });
 
   it.each([[3, "Zion 3 visits"], [1, "Zion 1 visit"], [0, "Zion"]])("%i", (count, name) => {

@@ -18,6 +18,7 @@ import {
   type VisitInput,
 } from "@/lib/visits";
 import { cn } from "@/lib/utils";
+import { NoteSwitch } from "./note-switch";
 import { changeDraft, draftInput, type Draft, type Precision } from "./visit-draft";
 
 const COUNT_FROM = 400;
@@ -38,6 +39,8 @@ function problem(error: unknown): string {
 
 type VisitFormProps = {
   draft: Draft;
+  /** The shared page shows visit counts and dates. */
+  shown: boolean;
   onChange(draft: Draft): void;
   /** Saves and closes the form. Rejects, leaving it open, when the server didn't save. */
   onSave(input: VisitInput): Promise<void>;
@@ -45,7 +48,7 @@ type VisitFormProps = {
 };
 
 /** Writes one visit. The draft lives with the caller, so turning a phone sideways doesn't lose it. */
-export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps) {
+export function VisitForm({ draft, shown, onChange, onSave, onCancel }: VisitFormProps) {
   const id = useId();
   const today = localToday();
   const [saving, setSaving] = useState(false);
@@ -149,11 +152,17 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
             className="max-h-56 min-h-24 rounded-xl bg-card px-3 py-2.5 md:text-base"
           />
           <div className="flex justify-between gap-3 text-[13px] text-muted-foreground">
-            <p id={`${id}-private`}>Only you can see this.</p>
+            <p id={`${id}-private`}>{draft.public ? "Anyone with your link can see this." : "Only you can see this."}</p>
             {length >= COUNT_FROM && (
               <p className={length > VISIT_NOTE_MAX ? "font-semibold text-destructive" : undefined}>{`${length} / ${VISIT_NOTE_MAX}`}</p>
             )}
           </div>
+          <NoteSwitch on={draft.public} disabled={saving || draft.note.trim() === ""} onChange={(on) => change({ public: on })}>
+            Show on my shared page
+          </NoteSwitch>
+          {shown && (
+            <p className="text-[13px] text-muted-foreground">Your shared page shows your visits, with month and year at most.</p>
+          )}
         </div>
         {error && (
           <p role="alert" className="text-sm font-medium text-destructive">

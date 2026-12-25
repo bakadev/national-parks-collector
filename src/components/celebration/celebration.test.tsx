@@ -305,7 +305,7 @@ describe("where to add visits", () => {
   const WHERE = "Add visits and personal notes anytime from your Collection page.";
   const visits = (state: "ready" | "off") =>
     vi.spyOn(visitsContext, "useVisits").mockReturnValue({
-      state, visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: async () => {},
+      state, shown: false, visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: async () => {},
     });
   afterEach(() => {
     cleanup();

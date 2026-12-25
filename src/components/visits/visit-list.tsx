@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { visitDateLabel, type Visit } from "@/lib/visits";
 import { cn } from "@/lib/utils";
+import { NoteSwitch } from "./note-switch";
 
 const action =
   "min-h-11 rounded-full px-2.5 text-sm font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
@@ -14,21 +15,25 @@ type VisitListProps = {
   readOnly: boolean;
   onEdit(visit: Visit): void;
   onDelete(visit: Visit): Promise<void>;
+  /** Puts the visit's note on the shared page, or takes it off. */
+  onShow(visit: Visit, on: boolean): Promise<void>;
   /** Takes focus when the last visit is deleted. */
   focusFallback(): void;
 };
 
 /** Every visit with its note, newest first. */
-export function VisitList({ visits, readOnly, onEdit, onDelete, focusFallback }: VisitListProps) {
+export function VisitList({ visits, readOnly, onEdit, onDelete, onShow, focusFallback }: VisitListProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const [asking, setAsking] = useState<{ visit: Visit | null; open: boolean }>({ visit: null, open: false });
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"delete" | "show" | null>(null);
+  // Where a note's switch is headed. The words beside it change only once that is saved.
+  const [showing, setShowing] = useState<Record<string, boolean>>({});
 
   const remove = async (visit: Visit) => {
     const at = visits.indexOf(visit);
     const next = visits[at + 1] ?? visits[at - 1];
-    setFailed(false);
+    setFailed(null);
     setBusy(visit.id);
     try {
       await onDelete(visit);
@@ -38,9 +43,22 @@ export function VisitList({ visits, readOnly, onEdit, onDelete, focusFallback }:
         else focusFallback();
       });
     } catch {
-      setFailed(true);
+      setFailed("delete");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const show = async (visit: Visit, on: boolean) => {
+    if (visit.id in showing) return;
+    setFailed(null);
+    setShowing((all) => ({ ...all, [visit.id]: on }));
+    try {
+      await onShow(visit, on);
+    } catch {
+      setFailed("show");
+    } finally {
+      setShowing((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== visit.id)));
     }
   };
 
@@ -48,7 +66,7 @@ export function VisitList({ visits, readOnly, onEdit, onDelete, focusFallback }:
     <>
       {failed && (
         <p role="alert" className="text-sm font-medium text-destructive">
-          Couldn’t delete that visit. Try again.
+          {failed === "delete" ? "Couldn’t delete that visit. Try again." : "Couldn’t save that change. Try again."}
         </p>
       )}
       {visits.length > 0 && (
@@ -77,6 +95,16 @@ export function VisitList({ visits, readOnly, onEdit, onDelete, focusFallback }:
                   )}
                 </div>
                 {visit.note && <p className="pb-1.5 text-[15px] leading-normal wrap-anywhere whitespace-pre-line">{visit.note}</p>}
+                {visit.note && (
+                  <NoteSwitch
+                    on={visit.public}
+                    checked={showing[visit.id]}
+                    label={`Show the note from ${date} on my shared page`}
+                    onChange={readOnly ? undefined : (on) => void show(visit, on)}
+                  >
+                    {visit.public ? "On my shared page" : "Only you can see this"}
+                  </NoteSwitch>
+                )}
               </li>
             );
           })}
