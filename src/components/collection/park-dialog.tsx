@@ -264,11 +264,11 @@ function ParkDialogContent({
 
       {!writing && (
         // The phone park bar's row: the action on the left, round outlined icons on the right.
-        <div className="flex items-center gap-2.5 border-t border-border pt-4">
+        <div className="flex items-center justify-end gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             onClick={onRemove}
-            className="mr-auto -ml-2.5 inline-flex min-h-11 items-center rounded-full px-2.5 text-sm font-semibold text-destructive outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-destructive/50 px-3 text-sm leading-tight font-semibold text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-3 focus-visible:ring-destructive/30 md:min-h-11"
           >
             Remove from collection
           </button>
