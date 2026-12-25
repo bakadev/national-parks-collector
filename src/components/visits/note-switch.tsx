@@ -10,7 +10,7 @@ type NoteSwitchProps = {
   on: boolean;
   /** The words beside the icon. */
   children: string;
-  /** What the switch is called, when the words alone don't say which note it is for. */
+  /** What the switch is called, when the words are a status and not its name. */
   label?: string;
   /** Where the switch stands while a change is on its way; `on` until then. */
   checked?: boolean;
@@ -34,13 +34,18 @@ export function NoteSwitch({ on, children, label, checked = on, disabled, onChan
   if (!onChange) return <p className={cn(wordsClass, "min-h-8")}>{words}</p>;
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
-      <label htmlFor={id} id={`${id}-words`} className={cn(wordsClass, "self-stretch", disabled && "opacity-60")}>
-        {words}
-      </label>
-      {label && (
-        <span id={`${id}-name`} hidden>
-          {label}
-        </span>
+      {label ? (
+        // These words say who can see the note, not what a tap does, so only the switch can publish it.
+        <>
+          <p className={wordsClass}>{words}</p>
+          <span id={`${id}-name`} hidden>
+            {label}
+          </span>
+        </>
+      ) : (
+        <label htmlFor={id} id={`${id}-words`} className={cn(wordsClass, "self-stretch", disabled && "opacity-60")}>
+          {words}
+        </label>
       )}
       <Switch
         id={id}

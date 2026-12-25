@@ -330,6 +330,12 @@ describe("who can see a note", () => {
     expect(visits.update).toHaveBeenCalledWith("a", { year: 2022, month: 10, day: 14, note: GOLD.note, public: true });
   });
 
+  it("can't be published by tapping the words that say it is private", async () => {
+    const { user } = show([GOLD]);
+    await user.click(screen.getByText("Only you can see this"));
+    expect(visits.update).not.toHaveBeenCalled();
+  });
+
   it("can be taken back", async () => {
     const { user } = show([PUBLIC]);
     await user.click(toggle("October 14, 2022"));

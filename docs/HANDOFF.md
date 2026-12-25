@@ -17,7 +17,7 @@ The site is **built and live** at `https://nationalparkscollector.com`. The **ac
 | Wishlist | Spec `docs/superpowers/specs/2026-12-24-wishlist-design.md`; live since 2026-12-24: a private "Want to go" list with a bookmark button, orange-ringed map dots, a home section and a Collection filter |
 | Share page | Spec `docs/superpowers/specs/2026-12-24-share-page-and-visits-design.md`, plan `docs/superpowers/plans/2026-12-24-share-page.md`; **release 1 live** since 2026-12-24. `/share` is where people choose, preview and send |
 | Visits and notes | Release 2 of the same spec, plan `docs/superpowers/plans/2026-12-24-visits.md`; **release 2 live** since 2026-12-24 |
-| Visits on the shared page | Release 3 of the same spec, plan `docs/superpowers/plans/2026-12-24-shared-visits.md`; **built on `feat/shared-visits`, not merged or pushed**. Has migration 0006: restart a running dev server before using visits or sharing |
+| Visits on the shared page | Release 3 of the same spec, plan `docs/superpowers/plans/2026-12-24-shared-visits.md`; **release 3 live** since 2026-12-24. Has migration 0006: restart a running dev server before using visits or sharing |
 | Git | `main` pushed |
 | Deploy | `main` is live. Server notes are in `docs/deployment.md` (local-only, gitignored) |
 
@@ -190,7 +190,7 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **One place decides what others get.** `sharedVisits` (`src/lib/shared-visits.ts`) turns visits into the only type a recipient ever receives: words, never dates as numbers, ids or private notes. The live page and the owner's previews both use it, so a preview can't differ. Anything new about visits that others may see goes through it.
   - **Where it shows.** A Visits section between the milestones and the patches, a card for each park. Never in the link's card, picture, title or description.
   - **An out-of-date tab can't publish a note again.** Editing a note that was public sends `public: "keep"`, which leaves the server's choice alone. A save without `public` (a tab older than this release) makes the note private.
-  - **Calls made here.** Cards go A–Z, because any other order would hint at dates that are switched off. Clearing a note makes it private, so what is written next starts private. The switch in the list saves the whole visit as it is shown there, so what goes public is what was read. While that is saving, the switch moves at once but the words beside it wait for the server. The Share page lists public notes with links to their parks but has no switch for them there, since there is no "share all notes".
+  - **Calls made here.** Cards go A–Z, because any other order would hint at dates that are switched off. Clearing a note makes it private, so what is written next starts private. The switch in the list saves the whole visit as it is shown there, so what goes public is what was read. While that is saving, the switch moves at once but the words beside it wait for the server. The Share page lists public notes with links to their parks but has no switch for them there, since there is no "share all notes". In the list only the switch itself changes who sees a note; tapping "Only you can see this" does nothing.
 
 - **2026-12-24, wishlist small fixes.** The Collection's Recent grouping has its own "Want to go, newest first" section under that filter. A park a guest tapped is forgotten if they come back from Google still signed out, so the next person to sign in there isn't given it. A tap made while the first session check can't get through says so after 3.5 seconds. The icon-only bookmark has a tooltip.
 
@@ -201,6 +201,14 @@ Reviewed with the owner and checked against the code on 2026-12-24.
 **Features**
 
 - **Country image reveal (2026-11-14).** A long-term replacement for per-state fills: one custom illustration of the whole country in the patch style. Completing a state reveals that state's piece of the image. Collecting the last of the 63 parks fills in the entire country, including states with no national park, to show the full picture. This avoids choosing between several parks' art in one state, leaves no gaps for states without parks, and removes the problems of neighbouring images not matching and of states too small to show art. It needs one commissioned or generated country-wide image (owner's approval required before generating any art) and would build on the state-fill work in Task 16.
+
+**Visits on the shared page, small ones (final review, 2026-12-24)**
+
+- Public notes in a card are newest first even while dates are off, so a park with two of them shows which trip came later.
+- If the reload after changing "Visit counts and dates" fails, the visit form doesn't mention the change until the tab is looked at again.
+- Opening a link reads all of that person's visits up to three times (title, page, picture); the picture needs none.
+- Two noted visits to a park on the same date get switches and links with the same name.
+- The browser test for "add a visit after changing the switch" reloads the page between the two; only unit tests cover doing it without a reload.
 
 **Visits, small ones (final review, 2026-12-24)**
 
