@@ -197,18 +197,37 @@ describe("removing a park with visits", () => {
   });
 });
 
-describe("a visit stays private", () => {
-  it("is in neither the collection nor anything a recipient gets", async () => {
+describe("what a recipient gets", () => {
+  it("has nothing of a visit until its owner chooses, and never an exact day, a private note or an id", async () => {
     const { id, headers: h } = await ranger();
-    await add(h, { year: 1987, month: 6, day: 5, note: "PRIVATE-NOTE-7Q" });
-    const share = await startSharing(id);
-    const seen = JSON.stringify([
-      await (await getCollection(req("GET", h))).json(),
-      await collectionForSharing(id),
-      await findShared(share.code),
-    ]);
-    expect(seen).toContain("zion");
-    expect(seen).not.toContain("PRIVATE-NOTE-7Q");
-    expect(seen).not.toContain("1987");
+    const plant = async (body: object): Promise<Visit> => (await add(h, body)).json();
+    const secret = await plant({ year: 1991, month: 3, day: 17, note: "PRIVATE-NOTE-7Q" });
+    const note = { year: 1987, month: 6, day: 5, note: "PUBLIC-NOTE-3K" };
+    const chosen = await plant(note);
+    const { code } = await startSharing(id);
+    const read = async () => {
+      const seen = JSON.stringify(await findShared(code));
+      for (const never of ["PRIVATE-NOTE-7Q", "June 5", "March", "1991", '"day"', '"public"', secret.id, chosen.id]) {
+        expect(seen).not.toContain(never);
+      }
+      return seen;
+    };
+
+    expect((await findShared(code))?.visits).toEqual([]);
+
+    await PUT(req("PUT", h, { ...note, public: true }), withId(chosen.id));
+    const noteOnly = await read();
+    expect(noteOnly).toContain("PUBLIC-NOTE-3K");
+    expect(noteOnly).not.toMatch(/1987|June/);
+
+    await setShareShow(id, { visits: true });
+    const both = await read();
+    expect(both).toContain("2 visits, first in 1987");
+    expect(both).toContain("June 1987");
+
+    // The collection itself, which pictures and the browser's saved copy are made from, never has any of it.
+    const collection = JSON.stringify([await (await getCollection(req("GET", h))).json(), await collectionForSharing(id)]);
+    expect(collection).toContain("zion");
+    expect(collection).not.toMatch(/NOTE|1987|1991/);
   });
 });

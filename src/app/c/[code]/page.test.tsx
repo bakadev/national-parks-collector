@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { patchSrc } from "@/lib/art";
 import { lookUpShared, type SharedView } from "@/server/share-repo";
@@ -21,6 +21,7 @@ const UTAH: SharedView = {
   name: "Sam",
   parks: ["zion", "bryce-canyon", "arches", "canyonlands", "capitol-reef"],
   show: SHOW,
+  visits: [],
 };
 
 beforeEach(() => {
@@ -79,6 +80,40 @@ describe("/c/[code]", () => {
     expect(screen.queryByRole("region", { name: "Milestones earned" })).toBeNull();
     expect(screen.getByRole("region", { name: "Patches" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Zion/ })).toBeInTheDocument();
+  });
+
+  it("shows visits between the milestones and the patches, with notes as plain text", async () => {
+    find.mockResolvedValue({
+      ...UTAH,
+      visits: [
+        { slug: "arches", summary: "1 visit, in 2021", notes: [] },
+        {
+          slug: "zion",
+          summary: "3 visits, first in 2014",
+          notes: [{ text: "<b>hi</b> https://example.com", date: "October 2022" }, { text: "שלום", date: "2014" }],
+        },
+      ],
+    });
+    render(await SharedCodePage(params("abcdefghij")));
+    const names = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label") ?? document.getElementById(r.getAttribute("aria-labelledby")!)?.textContent);
+    expect(names).toEqual(["Map", "Milestones earned", "Visits", "Patches"]);
+
+    const visits = within(screen.getByRole("region", { name: "Visits" }));
+    expect(visits.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Arches", "Zion"]);
+    expect(visits.getByText("3 visits, first in 2014")).toBeInTheDocument();
+    const note = visits.getByText("<b>hi</b> https://example.com");
+    expect(note.closest("[dir=auto]")).not.toBeNull();
+    expect(visits.getByText("October 2022")).toBeInTheDocument();
+    expect(visits.queryByRole("link")).toBeNull();
+  });
+
+  it("has no Visits section without any, and never mentions them in the preview", async () => {
+    find.mockResolvedValue(UTAH);
+    render(await SharedCodePage(params("abcdefghij")));
+    expect(screen.queryByRole("region", { name: "Visits" })).toBeNull();
+    const without = await generateMetadata(params("abcdefghij"));
+    find.mockResolvedValue({ ...UTAH, visits: [{ slug: "zion", summary: "3 visits, first in 2014", notes: [{ text: "Gold", date: null }] }] });
+    expect(await generateMetadata(params("abcdefghij"))).toEqual(without);
   });
 
   it("is not indexable, and previews with its own words and picture", async () => {

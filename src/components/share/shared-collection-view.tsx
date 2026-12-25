@@ -5,9 +5,11 @@ import { MapLegend } from "@/components/map/map-legend";
 import { USMap } from "@/components/map/us-map";
 import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
 import { SharedMilestones } from "@/components/share/shared-milestones";
+import { SharedVisits } from "@/components/share/shared-visits";
 import { PARKS } from "@/data/parks";
 import { statesWithParks } from "@/lib/parks";
 import { orderedCollection } from "@/lib/share";
+import type { SharedParkVisits } from "@/lib/shared-visits";
 import { completedStates } from "@/lib/states";
 import { pageWidthClass } from "@/components/page-width";
 import { cn } from "@/lib/utils";
@@ -16,17 +18,20 @@ export const linkClass =
   "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-primary-foreground";
 
 /**
- * A shared collection: heading, counts, map, milestones and patches. Used by /share and /c/[code].
- * `parks` runs collected first to last; no dates come with it.
+ * A shared collection: heading, counts, map, milestones, visits and patches. Used by /share and /c/[code].
+ * `parks` runs collected first to last; no collected dates come with it.
  */
 export function SharedCollectionView({
   title,
   parks,
   show = { map: true, milestones: true },
+  visits = [],
 }: {
   title: string;
   parks: readonly string[];
   show?: { map: boolean; milestones: boolean };
+  /** Already only what may be shown. A guest's link never has any. */
+  visits?: readonly SharedParkVisits[];
 }) {
   const patchesId = useId();
   const states = completedStates(new Set(parks)).length;
@@ -68,6 +73,8 @@ export function SharedCollectionView({
         )}
 
         {show.milestones && <SharedMilestones data={orderedCollection(parks)} />}
+
+        <SharedVisits visits={visits} />
 
         <section aria-labelledby={patchesId} className="flex flex-col gap-3 md:gap-[18px]">
           <h2

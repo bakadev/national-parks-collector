@@ -273,6 +273,7 @@ describe("share", () => {
       name: "Rae Ranger",
       parks: ["zion", "acadia", "arches"],
       show: { map: true, milestones: true },
+      visits: [],
     });
     expect(JSON.stringify(shared)).not.toMatch(/2019|2024|rae@example|yosemite/);
   });
@@ -281,7 +282,7 @@ describe("share", () => {
     const { id } = await createTestUser({ name: "Rae Ranger" });
     const { code } = await startSharing(id);
     await setShareShow(id, { name: false, map: false });
-    expect(await findShared(code)).toEqual({ name: null, parks: [], show: { map: false, milestones: true } });
+    expect(await findShared(code)).toEqual({ name: null, parks: [], show: { map: false, milestones: true }, visits: [] });
   });
 });
 

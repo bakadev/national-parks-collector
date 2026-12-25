@@ -17,7 +17,7 @@ const get = (query = "", code = "abcdefghij") =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  find.mockResolvedValue({ name: "Sam", parks: ["zion", "arches"], show: { map: false, milestones: true } });
+  find.mockResolvedValue({ name: "Sam", parks: ["zion", "arches"], show: { map: false, milestones: true }, visits: [] });
 });
 
 describe("GET /c/[code]/image", () => {
@@ -39,7 +39,7 @@ describe("GET /c/[code]/image", () => {
   });
 
   it("never sees a hidden name", async () => {
-    find.mockResolvedValue({ name: null, parks: ["zion"], show: { map: true, milestones: true } });
+    find.mockResolvedValue({ name: null, parks: ["zion"], show: { map: true, milestones: true }, visits: [] });
     await get();
     expect(draw.mock.calls[0][0].name).toBeNull();
   });
@@ -51,7 +51,7 @@ describe("GET /c/[code]/image", () => {
   });
 
   it("gives the site card for a link with nothing collected", async () => {
-    find.mockResolvedValue({ name: "Sam", parks: [], show: { map: true, milestones: true } });
+    find.mockResolvedValue({ name: "Sam", parks: [], show: { map: true, milestones: true }, visits: [] });
     const res = await get();
     expect(res.status).toBe(200);
     expect(draw).not.toHaveBeenCalled();

@@ -58,5 +58,5 @@ export default async function SharedCodePage({ params }: Props) {
     );
   }
 
-  return <SharedCollectionView title={shareTitle(shared.name ?? "")} parks={shared.parks} show={shared.show} />;
+  return <SharedCollectionView title={shareTitle(shared.name ?? "")} parks={shared.parks} show={shared.show} visits={shared.visits} />;
 }

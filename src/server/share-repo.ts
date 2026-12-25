@@ -1,16 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { cleanShareName, parksInOrder, type Share, type ShareShow } from "@/lib/share";
+import { sharedVisits, type SharedParkVisits } from "@/lib/shared-visits";
 import { getCollection } from "./collection-repo";
 import { getDb } from "./db/client";
 import { shareLink, user } from "./db/schema";
+import { listVisits } from "./visit-repo";
 
-/** All a recipient ever receives: no collected times, wishlist, or name its owner has hidden. */
+/** All a recipient ever receives: no collected times, wishlist, private notes, exact visit days, or name its owner has hidden. */
 export type SharedView = {
   name: string | null;
   /** Collected first to last. */
   parks: string[];
   show: { map: boolean; milestones: boolean };
+  /** Only what the owner chose to show; none by default. */
+  visits: SharedParkVisits[];
 };
 
 const CODE_FORMAT = /^[A-Za-z0-9_-]{10}$/;
@@ -112,16 +116,19 @@ export async function findShared(code: string): Promise<SharedView | null> {
       showName: shareLink.showName,
       map: shareLink.showMap,
       milestones: shareLink.showMilestones,
+      showVisits: shareLink.showVisits,
     })
     .from(shareLink)
     .innerJoin(user, eq(user.id, shareLink.userId))
     .where(and(eq(shareLink.code, code), eq(shareLink.enabled, true)))
     .limit(1);
   if (!row) return null;
+  const [collection, visits] = await Promise.all([getCollection(row.userId), listVisits(row.userId)]);
   return {
     name: (row.showName && cleanShareName(row.name)) || null,
-    parks: parksInOrder(await getCollection(row.userId)),
+    parks: parksInOrder(collection),
     show: { map: row.map, milestones: row.milestones },
+    visits: sharedVisits(visits, row.showVisits),
   };
 }
 
