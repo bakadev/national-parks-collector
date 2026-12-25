@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { NAME, seedCollection, signIn, storedSlugs, uniqueEmail, waitForHydration } from "./helpers";
+import { expectPatchShapes, NAME, seedCollection, signIn, storedSlugs, uniqueEmail, waitForHydration } from "./helpers";
 
 const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
 // encodeShare(UTAH): see src/lib/share.ts.
@@ -8,18 +8,6 @@ const UTAH_LINK = "/share?c=1hAMAAAAAAEA&n=Travis";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const link = (page: Page) => page.getByRole("textbox", { name: "Link" });
 const sharedHeading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
-
-/** Every patch keeps its shape, 100 wide to 120 tall, however it is scaled. */
-async function expectPatchShapes(page: Page) {
-  const ratios = await page.getByRole("main").evaluate((main) =>
-    [...main.querySelectorAll('[role="img"][aria-label$=" patch"]')].flatMap((el) => {
-      const { width, height } = el.getBoundingClientRect();
-      return height > 0 ? [width / height] : [];
-    }),
-  );
-  expect(ratios.length).toBeGreaterThan(0);
-  for (const ratio of ratios) expect(Math.abs(ratio / (100 / 120) - 1)).toBeLessThan(0.01);
-}
 
 test.describe("sharing", { tag: "@webkit" }, () => {
   test("a guest names, copies and sends a snapshot from the Share tab", async ({ page, browser, baseURL }) => {

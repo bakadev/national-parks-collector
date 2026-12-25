@@ -44,3 +44,15 @@ export async function closeFirstParkCelebration(page: Page, park: string) {
   await page.getByRole("dialog", { name: `${park} National Park` }).getByRole("button", { name: "Continue" }).click();
   await page.getByRole("dialog", { name: "First park" }).getByRole("button", { name: "Done" }).click();
 }
+
+/** Every patch keeps its shape, 100 wide to 120 tall, however it is scaled. */
+export async function expectPatchShapes(page: Page) {
+  const ratios = await page.getByRole("main").evaluate((main) =>
+    [...main.querySelectorAll('[role="img"][aria-label$=" patch"]')].flatMap((el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return height > 0 ? [width / height] : [];
+    }),
+  );
+  expect(ratios.length).toBeGreaterThan(0);
+  for (const ratio of ratios) expect(Math.abs(ratio / (100 / 120) - 1)).toBeLessThan(0.01);
+}

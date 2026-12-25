@@ -117,14 +117,25 @@ describe("Privacy page", () => {
     const { container } = render(<PrivacyPage />);
     const text = container.textContent;
     expect(text).toContain("The parks you want to visit, and when you added them.");
-    expect(text).toContain("Your visits, your notes and your “Want to go” list are never shown on your shared page.");
+    expect(text).toContain("Your “Want to go” list is never shown.");
     expect(text).toContain("If you try to save a park before signing up, your browser remembers that one park for up to 30 minutes.");
     expect(text).toContain("collected parks, visits and notes, “Want to go” list and share link");
   });
 
   it("covers visits: what is stored, and that they go with the park", () => {
     const { container } = render(<PrivacyPage />);
-    expect(container.textContent).toContain("The visits you add: their dates and any notes you write.");
+    expect(container.textContent).toContain("The visits you add: their dates and any notes you write, and which notes you show.");
     expect(container.textContent).toContain("Removing a park from your collection deletes its visits and notes too.");
+  });
+
+  it("says what showing visits and notes reveals", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain(
+      "Your visits and notes stay private unless you choose to show them. One switch shows how many times you visited each park and the year of your first visit, with the month and year on any note you share. Each note has its own switch. Nobody sees the exact day, or a note you haven’t switched on. Your “Want to go” list is never shown.",
+    );
+    expect(text).toContain("The apps you send a link in may read the page to make its card, including any notes on it.");
+    expect(text).toContain("any notes you write, and which notes you show");
+    expect(text).not.toMatch(/your notes and your .* never shown/);
   });
 });

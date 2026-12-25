@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { signIn, uniqueEmail, waitForHydration } from "./helpers";
+import { expectPatchShapes, signIn, uniqueEmail, waitForHydration } from "./helpers";
 
 // Needs the webServer's E2E_AUTH=1 (playwright.config.ts). Google is never called.
 
@@ -101,6 +101,8 @@ test("works from the keyboard alone", async ({ page, isMobile }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Note (optional)")).toHaveValue("Typed");
   await page.getByLabel("Note (optional)").focus();
+  await page.keyboard.press("Tab"); // Show on my shared page
+  await expect(page.getByRole("switch", { name: "Show on my shared page" })).toBeFocused();
   await page.keyboard.press("Tab"); // Cancel
   await page.keyboard.press("Tab"); // Save
   await page.keyboard.press("Enter");
@@ -224,4 +226,120 @@ test("nobody else can see a visit", async ({ page, browser, baseURL }) => {
     expect(seen).not.toMatch(/PRIVATE-NOTE-7Q|1987/);
     expect(await visitor.locator("main").innerText()).not.toMatch(/\d visits?/);
   });
+});
+
+const eye = (page: Page, date: string) => page.getByRole("switch", { name: `Show the note from ${date} on my shared page` });
+
+test("nothing about a visit is public until its owner says so", async ({ page, playwright, baseURL }) => {
+  test.slow();
+  await start(page);
+  await add(page, { year: 1991, month: 3, day: 17, note: "PRIVATE-NOTE-7Q" });
+  const { id } = await (await add(page, { year: 1987, month: 6, day: 5, note: "PUBLIC-NOTE-3K" })).json();
+  const { code } = await (await page.request.patch("/api/me/share", { data: { use: true } })).json();
+  // Someone with no session of their own.
+  const visitor = await playwright.request.newContext({ baseURL });
+  try {
+    const read = async () => {
+      const html = await (await visitor.get(`/c/${code}`)).text();
+      expect(html).toContain('href="/parks/zion"');
+      // Nowhere in the page, nor in the data behind it.
+      for (const never of ["PRIVATE-NOTE-7Q", "June 5", "March", "1991", id]) expect(html).not.toContain(never);
+      return html;
+    };
+    /** What a message app makes its card from. */
+    const card = async (html: string) => [
+      /<title>.*?<\/title>/.exec(html)![0],
+      ...(html.match(/<meta (?:name|property)="(?:description|og:|twitter:)[^>]*>/g) ?? []),
+      (await (await visitor.get(`/c/${code}/image`)).body()).toString("base64"),
+    ];
+    const both = /PUBLIC-NOTE-3K|1987|June/;
+
+    // 1. Sharing is on and nothing is chosen.
+    const before = await read();
+    expect(before).not.toMatch(both);
+    const cardBefore = await card(before);
+    expect(cardBefore.length).toBeGreaterThan(3);
+
+    // 2. One note, still without a date.
+    await open(page, "/collection?park=zion");
+    await eye(page, "June 5, 1987").click();
+    await expect(park(page).getByText("On my shared page", { exact: true })).toBeVisible();
+    const noteOnly = await read();
+    expect(noteOnly).toContain("PUBLIC-NOTE-3K");
+    expect(noteOnly).not.toMatch(/1987|June/);
+
+    // 3. Counts and dates.
+    await open(page, "/share");
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/me/share") && r.request().method() === "PATCH" && r.ok());
+    await page.getByRole("switch", { name: "Visit counts and dates" }).click();
+    await saved;
+    const dated = await read();
+    expect(dated).toContain("2 visits, first in 1987");
+    expect(dated).toContain("June 1987");
+    expect(await card(dated)).toEqual(cardBefore);
+
+    // 4. A new visit counts, and its note stays private.
+    await open(page, "/collection?park=zion");
+    await button(page, "Add a visit").click();
+    await expect(park(page).getByText("Your shared page shows your visits, with month and year at most.")).toBeVisible();
+    await page.getByLabel("Note (optional)").fill("ANOTHER-PRIVATE-9X");
+    await button(page, "Save visit").click();
+    await expect(park(page).getByText("3 visits, first in 1987")).toBeVisible();
+    const added = await read();
+    expect(added).toContain("3 visits, first in 1987");
+    expect(added).not.toContain("ANOTHER-PRIVATE-9X");
+
+    // 5. Taken back: gone at once.
+    await eye(page, "June 5, 1987").click();
+    await expect(park(page).getByText("On my shared page", { exact: true })).toBeHidden();
+    expect(await read()).not.toContain("PUBLIC-NOTE-3K");
+  } finally {
+    await visitor.dispose();
+  }
+});
+
+test("a note is put on the shared page by touch, in the list and in the form", { tag: "@webkit" }, async ({ page, browser, baseURL, hasTouch }) => {
+  await start(page);
+  await add(page, { year: 2022, note: "Gold" });
+  await open(page, "/collection?park=zion");
+  const press = (name: string) => {
+    const target = page.getByRole("switch", { name });
+    return hasTouch ? target.tap() : target.click();
+  };
+  await press("Show the note from 2022 on my shared page");
+  await expect(park(page).getByText("On my shared page", { exact: true })).toBeVisible();
+  expect(await stored(page)).toMatchObject([{ note: "Gold", public: true }]);
+  await page.request.patch("/api/me/share", { data: { show: { visits: true } } });
+  const { code } = await (await page.request.patch("/api/me/share", { data: { use: true } })).json();
+  await onAnotherDevice(browser, baseURL, async (visitor) => {
+    await visitor.goto(`/c/${code}`);
+    const visits = visitor.getByRole("region", { name: "Visits" });
+    await expect(visits).toContainText("1 visit, in 2022");
+    await expect(visits).toContainText("Gold");
+    await expectPatchShapes(visitor);
+  });
+
+  await button(page, "Edit 2022").click();
+  const inForm = page.getByRole("switch", { name: "Show on my shared page" });
+  await expect(inForm).toBeChecked();
+  await press("Show on my shared page");
+  await expect(inForm).not.toBeChecked();
+  await button(page, "Save visit").click();
+  await expect(park(page).getByText("Only you can see this", { exact: true })).toBeVisible();
+  expect(await stored(page)).toMatchObject([{ note: "Gold", public: false }]);
+});
+
+test("a note is put on the shared page from the keyboard alone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a desktop keyboard");
+  await start(page);
+  await add(page, { year: 2022, note: "Gold" });
+  await open(page, "/collection?park=zion");
+  await button(page, "Delete 2022").focus();
+  await page.keyboard.press("Tab");
+  await expect(eye(page, "2022")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(park(page).getByText("On my shared page", { exact: true })).toBeVisible();
+  await expect(eye(page, "2022")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(park(page).getByText("Only you can see this", { exact: true })).toBeVisible();
 });

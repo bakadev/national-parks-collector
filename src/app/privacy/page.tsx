@@ -45,7 +45,7 @@ export default function PrivacyPage() {
         <ul className={`${P} list-disc space-y-1 pl-5`}>
           <li>Your name, email address and profile photo link, from Google.</li>
           <li>The parks you collect, and when you collected them.</li>
-          <li>The visits you add: their dates and any notes you write.</li>
+          <li>The visits you add: their dates and any notes you write, and which notes you show.</li>
           <li>The parks you want to visit, and when you added them.</li>
           <li>Your share link code, whether sharing is on, and what your shared page shows.</li>
           <li>Your sign-in sessions, which include your IP address and browser user agent.</li>
@@ -63,7 +63,13 @@ export default function PrivacyPage() {
           Only you, unless you turn on sharing. Copying or sharing your link turns sharing on. Previewing it never does.
           Then anyone with the link can see your display name, the parks you’ve collected and the order you collected
           them in, the map and the milestones you’ve earned, but never the dates you collected them. Nothing else is
-          public. Your visits, your notes and your “{WISHLIST_LABEL}” list are never shown on your shared page.
+          public until you choose it.
+        </p>
+        <p className={P}>
+          Your visits and notes stay private unless you choose to show them. One switch shows how many times you
+          visited each park and the year of your first visit, with the month and year on any note you share. Each note
+          has its own switch. Nobody sees the exact day, or a note you haven’t switched on. Your “{WISHLIST_LABEL}”
+          list is never shown.
         </p>
         <p className={P}>
           You choose whether your name, the map and your milestones are shown. Hiding your name also takes it off the
@@ -72,7 +78,8 @@ export default function PrivacyPage() {
         <p className={P}>
           When you send a link, the app you send it in fetches a card with a picture: your name if it’s shown, how many
           parks you’ve collected, and the patches, map, badge or state you chose. That app may keep its copy, even
-          after you turn sharing off or change what’s shown.
+          after you turn sharing off or change what’s shown. The apps you send a link in may read the page to make its
+          card, including any notes on it.
         </p>
       </Section>
 
