@@ -1,0 +1,330 @@
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import type { VisitsValue } from "@/components/visits/visits-context";
+import { AccountApiError } from "@/lib/collection/account-api";
+import { CollectionProvider } from "@/lib/collection/context";
+import { LocalStorageStore } from "@/lib/collection/local-storage-store";
+import { sortVisits, type Visit } from "@/lib/visits";
+import { ParkDialog } from "./park-dialog";
+
+const { account, held, signIn } = vi.hoisted(() => ({
+  account: { value: { status: "signed-in", ready: true } },
+  held: { value: {} as unknown },
+  signIn: vi.fn(),
+}));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
+vi.mock("@/components/visits/visits-context", () => ({ useVisits: () => held.value }));
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: signIn }));
+
+const GOLD: Visit = { id: "a", year: 2022, month: 10, day: 14, note: "Gold cottonwoods\n<b>all</b> the way" };
+const RAIN: Visit = { id: "b", year: 2019, month: 4, day: null, note: "" };
+const FIRST: Visit = { id: "c", year: 2014, month: null, day: null, note: "" };
+
+let desktop = true;
+let visits: { state: VisitsValue["state"]; add: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> };
+let list: Visit[];
+
+beforeEach(() => {
+  // Only the date is faked, so user-event's own timers still run.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 24, 12) });
+  desktop = true;
+  account.value = { status: "signed-in", ready: true };
+  signIn.mockReset();
+  visits = { state: "ready", add: vi.fn(async () => {}), update: vi.fn(async () => {}), remove: vi.fn(async () => {}), reload: vi.fn() };
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (media: string) => ({ matches: desktop, media, addEventListener() {}, removeEventListener() {} }),
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function show(start: Visit[] = [GOLD, RAIN, FIRST], slug = "zion") {
+  list = start;
+  held.value = { ...visits, visitsFor: (s: string) => (s === "zion" ? sortVisits(list) : []) };
+  const store = new LocalStorageStore(null);
+  store.setCollected("zion", true);
+  const onClose = vi.fn();
+  function Page() {
+    const [open, setOpen] = useState<string | null>(slug);
+    return (
+      <CollectionProvider store={store}>
+        <CelebrationProvider>
+          <button type="button" data-park-link="zion">
+            Zion patch
+          </button>
+          <ParkDialog slug={open} onClose={() => (onClose(), setOpen(null))} />
+        </CelebrationProvider>
+      </CollectionProvider>
+    );
+  }
+  const view = render(<Page />);
+  return { ...view, onClose, store, user: userEvent.setup() };
+}
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const choose = (user: ReturnType<typeof userEvent.setup>, label: string, value: string) => user.selectOptions(screen.getByLabelText(label), value);
+
+describe("opening", () => {
+  it.each([true, false])("shows the park and its visits, newest first (desktop: %s)", (wide) => {
+    desktop = wide;
+    show();
+    const dialog = screen.getByRole("dialog", { name: "Zion" });
+    expect(within(dialog).getByText("3 visits, first in 2014")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("listitem").map((li) => within(li).getByRole("heading").textContent)).toEqual([
+      "October 14, 2022",
+      "April 2019",
+      "2014",
+    ]);
+    // Notes are plain text: line breaks kept, tags shown as typed.
+    const note = screen.getByText(/Gold cottonwoods/);
+    expect(note.textContent).toBe(GOLD.note);
+    expect(note).toHaveClass("whitespace-pre-line");
+  });
+
+  it.each(["nowhere", "acadia"])("opens nothing for %s, and tidies the address", async (slug) => {
+    const { onClose } = show([], slug);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("waits for the account's parks before deciding", () => {
+    account.value = { status: "signed-in", ready: false };
+    expect(show([], "acadia").onClose).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the patch", async () => {
+    const { user } = show();
+    await user.click(button("Close"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(button("Zion patch")).toHaveFocus();
+  });
+});
+
+describe("before the visits are known", () => {
+  it("says it is loading, never that there are none", () => {
+    visits.state = "loading";
+    show([]);
+    expect(screen.getByText("Loading your visits…")).toBeInTheDocument();
+    expect(screen.queryByText("No visits recorded")).toBeNull();
+  });
+
+  it("says when they didn't load, and tries again", async () => {
+    visits.state = "failed";
+    const { user } = show([]);
+    expect(screen.getByText("Couldn’t load your visits.")).toBeInTheDocument();
+    expect(screen.queryByText("No visits recorded")).toBeNull();
+    await user.click(button("Try again"));
+    expect(visits.reload).toHaveBeenCalled();
+  });
+
+  it("says plainly when there are none", () => {
+    show([]);
+    expect(screen.getByText("No visits recorded")).toBeInTheDocument();
+  });
+});
+
+describe("adding a visit", () => {
+  it("starts at today, and saves the date and note", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    expect(screen.getByRole("radio", { name: "Exact day" })).toBeChecked();
+    expect(["Month", "Day", "Year"].map((l) => (screen.getByLabelText(l) as HTMLSelectElement).value)).toEqual(["12", "24", "2026"]);
+    await choose(user, "Year", "2022");
+    await choose(user, "Month", "10");
+    await choose(user, "Day", "14");
+    await user.type(screen.getByLabelText("Note (optional)"), "Gold{enter}leaves");
+    await user.click(button("Save visit"));
+    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2022, month: 10, day: 14, note: "Gold\nleaves" });
+    await waitFor(() => expect(button("Add a visit")).toHaveFocus());
+  });
+
+  it("asks only for as much of the date as is remembered, and keeps the rest in case", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    await user.click(screen.getByRole("radio", { name: "Year" }));
+    expect(screen.queryByLabelText("Month")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Month" }));
+    expect(screen.queryByLabelText("Day")).toBeNull();
+    expect(screen.getByLabelText("Month")).toHaveValue("12");
+    await user.click(button("Save visit"));
+    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2026, month: 12, day: null, note: "" });
+  });
+
+  it("offers only days the month has", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    await choose(user, "Day", "31");
+    await choose(user, "Year", "2023");
+    await choose(user, "Month", "2");
+    expect(screen.getByLabelText("Day")).toHaveValue("28");
+    expect(within(screen.getByLabelText("Day")).getAllByRole("option")).toHaveLength(28);
+  });
+
+  it("won't send a date that hasn't happened", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    await choose(user, "Day", "25");
+    await user.click(button("Save visit"));
+    expect(screen.getByRole("alert")).toHaveTextContent("That date hasn’t happened yet.");
+    expect(visits.add).not.toHaveBeenCalled();
+  });
+
+  it("counts a long note, and won't send one that's too long", async () => {
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    const note = screen.getByLabelText("Note (optional)");
+    await user.click(note);
+    await user.paste("a".repeat(399));
+    expect(screen.queryByText(/\/ 500/)).toBeNull();
+    await user.paste("aa");
+    expect(screen.getByText("401 / 500")).toBeInTheDocument();
+    await user.paste("a".repeat(100));
+    await user.click(button("Save visit"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Notes can be up to 500 characters.");
+    expect(visits.add).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new Error("offline"), "Couldn’t save this visit. Try again."],
+    [new AccountApiError(409, "full"), "You’ve reached 200 visits for this park."],
+    [new AccountApiError(401, "signed-out"), "You’re signed out. Copy your note, then sign in to save it."],
+  ])("keeps everything typed when saving fails: %s", async (error, message) => {
+    visits.add.mockRejectedValueOnce(error);
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    await user.type(screen.getByLabelText("Note (optional)"), "Long story");
+    await user.click(button("Save visit"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Long story");
+    await user.click(button("Save visit"));
+    expect(visits.add).toHaveBeenCalledTimes(2);
+  });
+
+  it("can't be sent twice", async () => {
+    let done!: () => void;
+    visits.add.mockReturnValue(new Promise<void>((r) => (done = r)));
+    const { user } = show([]);
+    await user.click(button("Add a visit"));
+    await user.click(button("Save visit"));
+    expect(button("Saving…")).toBeDisabled();
+    await act(async () => done());
+    expect(button("Add a visit")).toBeInTheDocument();
+  });
+
+  it("stays open with its text if the account's parks go away meanwhile", async () => {
+    const { user, store, onClose } = show([]);
+    await user.click(button("Add a visit"));
+    await user.type(screen.getByLabelText("Note (optional)"), "Long story");
+    act(() => store.setCollected("zion", false));
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Long story");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving with something unsaved", () => {
+  it.each([
+    ["Close", (user: ReturnType<typeof userEvent.setup>) => user.click(button("Close"))],
+    ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+  ])("%s asks first", async (_, leave) => {
+    const { user, onClose } = show([]);
+    await user.click(button("Add a visit"));
+    await user.type(screen.getByLabelText("Note (optional)"), "Long story");
+    await leave(user);
+    await screen.findByRole("dialog", { name: "Discard this visit?" });
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(button("Keep writing"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Discard this visit?" })).toBeNull());
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Long story");
+    await leave(user);
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("Cancel asks too, and then goes back to the list", async () => {
+    const { user, onClose } = show();
+    await user.click(button("Edit October 14, 2022"));
+    await user.type(screen.getByLabelText("Note (optional)"), "!");
+    await user.click(button("Cancel"));
+    await screen.findByRole("dialog", { name: "Discard your changes?" });
+    await user.click(button("Discard"));
+    await waitFor(() => expect(button("Add a visit")).toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("an untouched form just goes", async () => {
+    const { user } = show();
+    await user.click(button("Add a visit"));
+    await user.click(button("Cancel"));
+    expect(button("Add a visit")).toBeInTheDocument();
+  });
+});
+
+describe("changing visits", () => {
+  it("edits one from its own date and note", async () => {
+    const { user } = show();
+    await user.click(button("Edit April 2019"));
+    expect(screen.getByRole("radio", { name: "Month" })).toBeChecked();
+    expect(screen.getByLabelText("Month")).toHaveValue("4");
+    await user.type(screen.getByLabelText("Note (optional)"), "Rain");
+    await user.click(button("Save visit"));
+    expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain" });
+  });
+
+  it("deletes one without a note at once", async () => {
+    const { user } = show();
+    await user.click(button("Delete April 2019"));
+    expect(visits.remove).toHaveBeenCalledWith("b");
+  });
+
+  it("asks before deleting a note", async () => {
+    const { user } = show();
+    await user.click(button("Delete October 14, 2022"));
+    await screen.findByRole("dialog", { name: "Delete this visit?" });
+    expect(visits.remove).not.toHaveBeenCalled();
+    await user.click(button("Delete visit"));
+    expect(visits.remove).toHaveBeenCalledWith("a");
+  });
+
+  it("says when a delete didn't work", async () => {
+    visits.remove.mockRejectedValueOnce(new Error("offline"));
+    const { user } = show();
+    await user.click(button("Delete 2014"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t delete that visit. Try again.");
+  });
+});
+
+describe("the rest of the window", () => {
+  it("links to sharing this park and to its page", () => {
+    show();
+    expect(screen.getByRole("link", { name: "Share this park" })).toHaveAttribute("href", "/share?f=park-zion");
+    expect(screen.getByRole("link", { name: "Park page" })).toHaveAttribute("href", "/parks/zion");
+  });
+
+  it("closes, then removes the park, asking about its visits", async () => {
+    const { user, onClose, store } = show();
+    await user.click(button("Remove from collection"));
+    expect(onClose).toHaveBeenCalled();
+    await screen.findByRole("dialog", { name: "Remove Zion?" });
+    expect(screen.queryByRole("dialog", { name: "Zion" })).toBeNull();
+    await user.click(button("Remove park"));
+    expect(store.getSnapshot().parks).toEqual({});
+  });
+
+  it("invites a guest instead", async () => {
+    account.value = { status: "guest", ready: false };
+    visits.state = "off";
+    const { user } = show([]);
+    expect(screen.getByRole("heading", { name: "Remember every trip" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a visit" })).toBeNull();
+    expect(screen.queryByText("No visits recorded")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Share this park" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Park page" })).toBeInTheDocument();
+    await user.click(button("Continue with Google"));
+    expect(signIn).toHaveBeenCalled();
+  });
+});

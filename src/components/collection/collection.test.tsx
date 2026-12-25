@@ -1,9 +1,13 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CollectionPage from "@/app/collection/page";
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { groupParks, parseGroupBy, parseShow } from "@/components/collection/group-parks";
+import { PatchGrid } from "@/components/collection/patch-grid";
+import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
+import * as visitsContext from "@/components/visits/visits-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import type { CollectionData } from "@/lib/collection/types";
@@ -25,7 +29,22 @@ const { replace, query } = vi.hoisted(() => ({ replace: vi.fn(), query: { curren
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/collection",
-  useSearchParams: () => new URLSearchParams(query.current),
+  // Follows the address, as Next's does, for the park window; the other tests set `query`.
+  useSearchParams: () => {
+    const search = useSyncExternalStore(
+      (changed) => {
+        window.addEventListener("popstate", changed);
+        window.addEventListener("test:address", changed);
+        return () => {
+          window.removeEventListener("popstate", changed);
+          window.removeEventListener("test:address", changed);
+        };
+      },
+      () => window.location.search,
+      () => "",
+    );
+    return new URLSearchParams(query.current || search);
+  },
 }));
 
 function setViewport(desktop: boolean) {
@@ -361,5 +380,99 @@ describe("the Want to go filter", () => {
     render(page(wishlistStore().store));
     expect(patches()).toHaveLength(0);
     expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+});
+
+describe("a collected patch opens its park's window", () => {
+  // Next tells useSearchParams about these itself.
+  const originals = { push: window.history.pushState, replace: window.history.replaceState };
+  beforeEach(() => {
+    account.status = "guest";
+    query.current = "";
+    originals.replace.call(window.history, null, "", "/collection?group=region");
+    for (const name of ["pushState", "replaceState"] as const) {
+      const real = name === "pushState" ? originals.push : originals.replace;
+      window.history[name] = function (...args: Parameters<History["pushState"]>) {
+        real.apply(this, args);
+        window.dispatchEvent(new Event("test:address"));
+      };
+    }
+  });
+  afterEach(() => {
+    cleanup();
+    window.history.pushState = originals.push;
+    window.history.replaceState = originals.replace;
+    originals.replace.call(window.history, null, "", "/");
+  });
+  const patch = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
+
+  it("at its own address, keeping the view, and Close goes back", async () => {
+    const { user } = renderPage();
+    expect(patch("Zion")).toHaveAttribute("href", "/collection?group=region&park=zion");
+    await user.click(patch("Zion"));
+    expect(window.location.search).toBe("?group=region&park=zion");
+    expect(await screen.findByRole("dialog", { name: "Zion" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("?group=region");
+    expect(patch("Zion")).toHaveFocus();
+  });
+
+  it("opened from its address, Close stays on the collection", async () => {
+    originals.replace.call(window.history, null, "", "/collection?park=zion&group=region");
+    const back = vi.spyOn(window.history, "back");
+    const { user } = renderPage();
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() => expect(window.location.search).toBe("?group=region"));
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it("while one not yet collected still goes to its page", () => {
+    renderPage();
+    expect(patch("Biscayne")).toHaveAttribute("href", "/parks/biscayne");
+  });
+
+  it("removing the park leaves no window waiting for it to be collected again", async () => {
+    const { user, store } = renderPage();
+    await user.click(patch("Zion"));
+    await user.click(await screen.findByRole("button", { name: "Remove from collection" }));
+    await waitFor(() => expect(store.getSnapshot().parks).not.toHaveProperty("zion"));
+    expect(window.location.search).toBe("?group=region");
+    act(() => store.setCollected("zion", true));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("visit counts on patches", () => {
+  afterEach(cleanup);
+  const counts = (count: number) => ({
+    state: "ready" as const,
+    visitsFor: (slug: string) =>
+      slug === "zion" ? Array.from({ length: count }, (_, i) => ({ id: `${i}`, year: 2020, month: null, day: null, note: "" })) : [],
+    add: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    reload: vi.fn(),
+  });
+
+  it.each([[3, "Zion 3 visits"], [1, "Zion 1 visit"], [0, "Zion"]])("%i", (count, name) => {
+    const spy = vi.spyOn(visitsContext, "useVisits").mockReturnValue(counts(count));
+    renderPage();
+    expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    expect(screen.queryAllByText(/^\d+ visits?$/)).toHaveLength(count > 0 ? 1 : 0);
+    spy.mockRestore();
+  });
+
+  it("never on someone's shared collection", () => {
+    const spy = vi.spyOn(visitsContext, "useVisits").mockReturnValue(counts(3));
+    render(
+      <SharedCollectionProvider slugs={["zion"]}>
+        <PatchGrid group="az" show="all" />
+      </SharedCollectionProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Zion" })).toHaveAttribute("href", "/parks/zion");
+    expect(screen.queryByText(/visit/)).toBeNull();
+    spy.mockRestore();
   });
 });
