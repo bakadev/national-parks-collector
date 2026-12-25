@@ -100,6 +100,21 @@ describe("pictures", () => {
       }
     }
   });
+
+  it("keeps the progress bar clear of the patches, however long the name", { timeout: 60_000 }, async () => {
+    for (const size of ["square", "tall"] as const) {
+      const top = Math.min(...wallLayout(63, size).map((b) => b.top));
+      for (const name of ["Person 0", "Sam", "Wilhelmina Montgomery-Wentworth the Third"]) {
+        const { data, info } = await sharp(await drawCard(input({ parks: ALL, name, size })))
+          .extract({ left: 0, top: top - 24, width: CARD_SIZES[size].width, height: 20 })
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        let orange = 0;
+        for (let p = 0; p < data.length; p += info.channels) if (data[p] > 200 && data[p + 2] < 90) orange++;
+        expect({ size, name, orange }).toEqual({ size, name, orange: 0 });
+      }
+    }
+  });
 });
 
 describe("the maker", () => {

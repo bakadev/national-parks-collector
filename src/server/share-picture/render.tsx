@@ -202,7 +202,9 @@ function fitText(words: Words, t: { width: number; title: number; line: number; 
 function Text({ words, input, bar }: { words: Words; input: CardInput; bar: boolean }) {
   const { size, style, parks } = input;
   const t = { ...TEXT[size], ...(size === "card" && style === "map" ? MAP_TEXT : {}) };
-  const room = size === "card" ? CARD_SIZES.card.height - FOOTER.card - t.top : size === "square" ? 340 : 380;
+  // Beside the art on the card, above it on the others.
+  const end = size === "card" ? CARD_SIZES.card.height - FOOTER.card : Math.min(WALL[size].top, FULL[size].top) - 28;
+  const room = end - t.top;
   const { title, line: lineSize } = fitText(words, t, room, size === "card" ? 3 : 2);
   const line = (text: string) => (
     <div style={{ fontFamily: BODY, fontWeight: 500, fontSize: lineSize, lineHeight: 1.3, marginTop: lineSize * 0.5, wordBreak: "break-word" }}>
