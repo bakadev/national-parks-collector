@@ -11,7 +11,7 @@ import {
 } from "./collection-repo";
 import { testDb } from "@/test/db";
 import { collectedPark, session, wishlistedPark } from "./db/schema";
-import { findShared, getShare, resetShare, setShareEnabled, setShareShow, startSharing } from "./share-repo";
+import { findShared, getShare, lookUpShared, resetShare, setShareEnabled, setShareShow, startSharing } from "./share-repo";
 import { setDisplayName } from "./profile-repo";
 
 beforeEach(resetDb);
@@ -255,6 +255,9 @@ describe("share", () => {
     expect(await findShared("\u0000")).toBeNull();
     expect(await findShared("a".repeat(200))).toBeNull();
     expect(await findShared("unknowncode")).toBeNull();
+    for (const code of ["%E0%A4%A", "%00", "x".repeat(200)]) expect(await lookUpShared(code)).toBeNull();
+    const { code } = await startSharing((await createTestUser()).id);
+    expect(await lookUpShared(code)).not.toBeNull();
   });
 
   it("gives a recipient the name, the parks in order and what to show, and nothing else", async () => {

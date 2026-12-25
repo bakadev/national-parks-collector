@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { drawCard, settle, type CardInput } from "./render";
+import type { CardInput } from "@/lib/share-card";
+import { drawCard, settle } from "./render";
 
-export type { CardInput } from "./render";
+export type { CardInput } from "@/lib/share-card";
 
 /** Too many pictures are waiting. The caller should ask again in a moment. */
 export class BusyError extends Error {
@@ -26,7 +27,8 @@ export function cardKey(input: CardInput): string {
   return createHash("sha256").update(facts).digest("base64url").slice(0, 12);
 }
 
-const siteCard = () => readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public/brand/share-card.jpg"));
+/** The site's own card, for when there is nothing to draw or a draw fails. */
+export const siteCard = () => readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public/brand/share-card.jpg"));
 
 /**
  * Wraps `draw` with a small memory of recent pictures and a short queue: the server has little

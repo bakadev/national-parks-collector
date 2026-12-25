@@ -121,6 +121,16 @@ export async function findShared(code: string): Promise<SharedView | null> {
   };
 }
 
+/** `findShared` for a code as it appears in an address. Anything that isn't a live code is null, never an error. */
+export async function lookUpShared(code: string): Promise<SharedView | null> {
+  try {
+    return await findShared(decodeURIComponent(code));
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+}
+
 /** Park slugs, collected first to last; those collected at the same moment go A–Z. */
 export function parksInOrder(data: CollectionData): string[] {
   return Object.entries(data.parks)

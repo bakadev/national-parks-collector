@@ -2,42 +2,44 @@ import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
-import { shareSummary, shareTitle } from "@/lib/share";
-import { findShared } from "@/server/share-repo";
+import { shareTitle } from "@/lib/share";
+import { CARD_SIZES, cardWords, earnedFeature, parseFeature, parseStyle, shareEnding } from "@/lib/share-card";
+import { cardKey } from "@/server/share-picture";
+import { lookUpShared } from "@/server/share-repo";
 
 // A live link: always the owner's current parks, and gone the moment sharing is turned off.
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ code: string }> };
+type Search = Record<string, string | string[] | undefined>;
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<Search> };
 
-/** The shared collection for a URL code. Anything that isn't a live code is null, never an error. */
-async function lookup(params: Props["params"]) {
-  const { code } = await params;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(code);
-  } catch {
-    return null;
-  }
-  return findShared(decoded);
-}
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const robots = { index: false, follow: false };
-  const shared = await lookup(params);
+  const [{ code }, search] = await Promise.all([params, searchParams]);
+  const shared = await lookUpShared(code);
   if (!shared) return { title: "Collection not shared", robots };
-  const title = shareTitle(shared.name ?? "");
-  const summary = shareSummary(shared.parks);
+  // What the link shows off changes the picture and words only. One that no longer applies leaves no trace.
+  const feature = earnedFeature(parseFeature(first(search.f)), shared.parks);
+  const style = parseStyle(first(search.s));
+  const { title, description } = cardWords(feature, shared.name, shared.parks);
+  const ending = shareEnding(feature, style);
+  const v = cardKey({ parks: shared.parks, ordered: true, name: shared.name, feature, style, size: "card" });
   return {
     title,
-    description: summary,
+    description,
     robots,
-    ...socialMeta(title, summary),
+    ...socialMeta(title, description, {
+      url: `/c/${code}/image${ending}${ending ? "&" : "?"}v=${v}`,
+      ...CARD_SIZES.card,
+      alt: `${title}. ${description}`,
+    }),
   };
 }
 
 export default async function SharedCodePage({ params }: Props) {
-  const shared = await lookup(params);
+  const shared = await lookUpShared((await params).code);
 
   if (!shared) {
     return (

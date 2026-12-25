@@ -104,9 +104,19 @@ describe("app shell", () => {
     expect(theme.setTheme).toHaveBeenCalledWith("dark");
   });
 
-  test("robots disallow everything and the layout metadata opts out of indexing", () => {
-    const rules = robots().rules;
-    expect(Array.isArray(rules) ? rules[0] : rules).toMatchObject({ userAgent: "*", disallow: "/" });
+  test("robots disallow everything, but link previews may read shared pages and their pictures", () => {
+    const rules = [robots().rules].flat();
+    expect(rules[0]).toEqual({ userAgent: "*", disallow: "/" });
+    expect(rules.slice(1)).toEqual([
+      {
+        userAgent: ["facebookexternalhit", "Twitterbot", "Slackbot-LinkExpanding", "Discordbot", "WhatsApp", "LinkedInBot"],
+        allow: ["/c/", "/share"],
+        disallow: "/",
+      },
+    ]);
+  });
+
+  test("the layout metadata opts out of indexing", () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
   });
 });

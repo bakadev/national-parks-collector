@@ -2,7 +2,9 @@ import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
-import { cleanShareName, decodeShare, shareSummary, shareTitle } from "@/lib/share";
+import { cleanShareName, decodeShare, sharePath, shareTitle } from "@/lib/share";
+import { CARD_SIZES, cardWords, guestCard } from "@/lib/share-card";
+import { cardKey } from "@/server/share-picture";
 
 type Search = Record<string, string | string[] | undefined>;
 
@@ -13,16 +15,23 @@ function readShare(search: Search) {
   const slugs = decodeShare(first(search.c));
   if (!slugs || slugs.length === 0) return null;
   const name = cleanShareName(first(search.n));
-  return { slugs, name, title: shareTitle(name), summary: shareSummary(slugs) };
+  return { slugs, name, title: shareTitle(name) };
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
   const share = readShare(await searchParams);
   if (!share) return { title: "Shared collection" };
+  const { title, description } = cardWords({ kind: "all" }, share.name || null, share.slugs);
+  // The picture reads the same `c` and `n` as the page.
+  const url = sharePath(share.slugs, share.name).replace("/share?", "/share/image?");
   return {
-    title: share.title,
-    description: share.summary,
-    ...socialMeta(share.title, share.summary),
+    title,
+    description,
+    ...socialMeta(title, description, {
+      url: `${url}&v=${cardKey(guestCard(share.slugs, share.name))}`,
+      ...CARD_SIZES.card,
+      alt: `${title}. ${description}`,
+    }),
   };
 }
 

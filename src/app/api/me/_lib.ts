@@ -28,7 +28,7 @@ function appOrigin(req: Request): string {
  * a mutation whose Origin isn't the app's own, or that a browser marks cross-site, is refused.
  * Clients that send neither header (curl, server-side) fall through to the session check.
  */
-function isCrossSite(req: Request): boolean {
+export function isCrossSite(req: Request): boolean {
   if (req.method === "GET" || req.method === "HEAD") return false;
   const origin = req.headers.get("origin");
   if (origin !== null) return origin !== appOrigin(req);

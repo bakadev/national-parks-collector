@@ -1,16 +1,19 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { patchSrc } from "@/lib/art";
-import { findShared, type SharedView } from "@/server/share-repo";
+import { lookUpShared, type SharedView } from "@/server/share-repo";
 import SharedCodePage, { generateMetadata } from "./page";
 
-vi.mock("@/server/share-repo", () => ({ findShared: vi.fn() }));
+vi.mock("@/server/share-repo", () => ({ lookUpShared: vi.fn() }));
 vi.mock("canvas-confetti", () => ({
   default: Object.assign(vi.fn(), { create: vi.fn() }),
 }));
 
-const find = vi.mocked(findShared);
-const params = (code: string) => ({ params: Promise.resolve({ code }) });
+const find = vi.mocked(lookUpShared);
+const params = (code: string, search: Record<string, string> = {}) => ({
+  params: Promise.resolve({ code }),
+  searchParams: Promise.resolve(search),
+});
 
 const SHOW = { map: true, milestones: true };
 /** Utah, zion collected first. */
@@ -78,19 +81,57 @@ describe("/c/[code]", () => {
     expect(screen.getByRole("link", { name: /Zion/ })).toBeInTheDocument();
   });
 
-  it("is not indexable, and previews with the same title and summary as /share", async () => {
+  it("is not indexable, and previews with its own words and picture", async () => {
     find.mockResolvedValue(UTAH);
     const meta = await generateMetadata(params("abcdefghij"));
     expect(meta.robots).toEqual({ index: false, follow: false });
     expect(meta.title).toBe("Sam’s collection");
-    const summary = "5 of 63 national parks collected · 1 of 32 states complete";
+    const summary = "5 of 63 national parks";
     expect(meta.description).toBe(summary);
     expect(meta.openGraph).toMatchObject({
       title: "Sam’s collection",
       description: summary,
-      images: [expect.objectContaining({ url: "/brand/share-card.jpg" })],
+      images: [
+        expect.objectContaining({
+          url: expect.stringMatching(/^\/c\/abcdefghij\/image\?v=[\w-]{12}$/),
+          width: 1200,
+          height: 630,
+          alt: "Sam’s collection. 5 of 63 national parks",
+        }),
+      ],
     });
     expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
+  });
+
+  it("previews what the link shows off", async () => {
+    find.mockResolvedValue(UTAH);
+    const meta = await generateMetadata(params("abcdefghij", { f: "park-zion", s: "map" }));
+    expect(meta.title).toBe("Zion, collected by Sam");
+    expect(JSON.stringify(meta.openGraph)).toMatch(/\/c\/abcdefghij\/image\?f=park-zion&s=map&v=/);
+  });
+
+  it("falls back to everything once the park is gone, with no sign of what was there", async () => {
+    find.mockResolvedValue({ ...UTAH, parks: UTAH.parks.slice(1) });
+    const after = await generateMetadata(params("abcdefghij", { f: "park-zion", s: "map" }));
+    expect(after).toEqual(await generateMetadata(params("abcdefghij", { s: "map" })));
+    expect(JSON.stringify(after)).not.toMatch(/zion/i);
+  });
+
+  it("changes the picture's address when the collection changes", async () => {
+    const url = async () => JSON.stringify((await generateMetadata(params("abcdefghij"))).openGraph);
+    find.mockResolvedValue(UTAH);
+    const before = await url();
+    find.mockResolvedValue({ ...UTAH, parks: [...UTAH.parks, "acadia"] });
+    expect(await url()).not.toBe(before);
+  });
+
+  it("shows the same page whatever the link shows off", async () => {
+    find.mockResolvedValue(UTAH);
+    const plain = render(await SharedCodePage(params("abcdefghij"))).container.innerHTML;
+    cleanup();
+    const featured = render(await SharedCodePage(params("abcdefghij", { f: "park-zion", s: "green" }))).container.innerHTML;
+    const ids = (html: string) => html.replace(/_r_\w+_/g, "");
+    expect(ids(featured)).toBe(ids(plain));
   });
 
   it.each([

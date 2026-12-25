@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { createTestUser, resetDb, testDb } from "@/test/db";
 import { session, signupMerge } from "@/server/db/schema";
@@ -9,7 +9,14 @@ import { DELETE as deleteWish, PUT as putWish } from "./wishlist/[slug]/route";
 import { POST as merge } from "./collection/merge/route";
 import { GET as getShare, PATCH as patchShare } from "./share/route";
 import { POST as resetShare } from "./share/reset/route";
+import { GET as getShareImage } from "./share/image/route";
+import { shareCard } from "@/server/share-picture";
 import { PATCH as patchProfile } from "./profile/route";
+
+vi.mock("@/server/share-picture", async (original) => ({
+  ...(await original<typeof import("@/server/share-picture")>()),
+  shareCard: vi.fn(async () => Buffer.from("jpeg")),
+}));
 
 type TestHelpers = {
   getAuthHeaders(opts: { userId: string }): Promise<Headers>;
@@ -58,6 +65,7 @@ describe("/api/me without a session", () => {
     ["PATCH share", () => patchShare(req("PATCH", { enabled: true }))],
     ["POST share reset", () => resetShare(req("POST"))],
     ["PATCH profile", () => patchProfile(req("PATCH", { name: "X" }))],
+    ["GET share image", () => getShareImage(req("GET"))],
   ])("%s answers 401", async (_name, call) => {
     const res = await call();
     expect(res.status).toBe(401);
@@ -344,6 +352,55 @@ describe("/api/me share", () => {
     const res = await patchShare(req("PATCH", body, h, raw));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid" });
+  });
+});
+
+describe("/api/me share image", () => {
+  beforeEach(async () => {
+    await resetDb();
+    vi.mocked(shareCard).mockClear();
+  });
+
+  const image = (h: Headers, query: string) =>
+    getShareImage(new Request(`http://localhost/api/me/share/image${query}`, { headers: h }));
+
+  it("draws the owner's preview in every state without turning sharing on", async () => {
+    const h = await signedIn();
+    await putPark(req("PUT", { collectedAt: "2024-05-01T00:00:00.000Z" }, h), slugParams("zion"));
+    await putPark(req("PUT", { collectedAt: "2020-05-01T00:00:00.000Z" }, h), slugParams("arches"));
+    await putWish(req("PUT", {}, h), slugParams("yosemite"));
+    await patchShare(req("PATCH", { show: { name: false } }, h));
+
+    const res = await image(h, "?f=park-zion&s=green&size=tall&n=2&k=abc");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, max-age=300");
+    expect(res.headers.get("content-disposition")).toBeNull();
+    expect(vi.mocked(shareCard).mock.calls[0][0]).toEqual({
+      parks: ["arches", "zion"],
+      ordered: true,
+      name: null,
+      feature: { kind: "park", slug: "zion" },
+      style: "green",
+      size: "tall",
+    });
+    expect((await (await getShare(req("GET", undefined, h))).json()).state).toBe("new");
+  });
+
+  it("names a download after what it shows", async () => {
+    const h = await signedIn();
+    await putPark(req("PUT", {}, h), slugParams("zion"));
+    const file = async (q: string) => (await image(h, q)).headers.get("content-disposition");
+    expect(await file("?f=park-zion&size=square&n=1&download=1")).toBe('attachment; filename="zion-national-parks.jpg"');
+    expect(await file("?size=square&n=1&download=1")).toBe('attachment; filename="my-national-parks.jpg"');
+  });
+
+  it("waits for the parks the browser has to be saved", async () => {
+    const h = await signedIn();
+    await putPark(req("PUT", {}, h), slugParams("zion"));
+    expect((await image(h, "?n=2")).status).toBe(409);
+    expect((await image(h, "?n=1")).status).toBe(200);
+    expect((await image(h, "")).status).toBe(200);
+    expect((await image(await signedIn(), "?n=0")).status).toBe(404);
   });
 });
 

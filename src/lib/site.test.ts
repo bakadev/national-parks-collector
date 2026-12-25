@@ -15,6 +15,13 @@ describe("site social metadata", () => {
     });
   });
 
+  it("uses a page's own picture when it has one", () => {
+    const image = { url: "/c/abc/image", width: 1200, height: 630, alt: "Zion" };
+    const meta = socialMeta("Zion", "1 of 63", image);
+    expect(meta.openGraph).toMatchObject({ images: [image] });
+    expect(meta.twitter).toMatchObject({ images: [image] });
+  });
+
   it("builds Open Graph and large-image Twitter tags with the card", () => {
     const meta = socialMeta("Sam’s collection", "5 of 63 national parks collected");
     expect(meta.openGraph).toEqual({

@@ -6,20 +6,9 @@ import { PARKS } from "@/data/parks";
 import { STATE_NAMES } from "@/data/states";
 import { getPark } from "@/lib/parks";
 import { shareTitle } from "@/lib/share";
-import { CARD_SIZES, earnedFeature, type CardSize, type CardStyle, type Feature } from "@/lib/share-card";
+import { CARD_SIZES, earnedFeature, type CardInput, type CardSize, type CardStyle } from "@/lib/share-card";
 import { completedStates } from "@/lib/states";
 import { badgeArt, fonts, mapArt, MAP_H, MAP_W, markArt, patchArt, pinAt, shadowArt, stateArt } from "./art";
-
-export type CardInput = {
-  /** Collected first to last. */
-  parks: readonly string[];
-  /** False for a guest, whose link carries no order: their patches go A–Z. */
-  ordered: boolean;
-  name: string | null;
-  feature: Feature;
-  style: CardStyle;
-  size: CardSize;
-};
 
 /** What our two font subsets can draw. Anything else would send the picture library to the network for a font. */
 const DRAWABLE = /^[\u0020-\u007e\u00a0-\u00ac\u00ae-\u017f\u0218-\u021b\u02bb\u2013\u2014\u2018\u2019\u201c\u201d\u2026]+$/;

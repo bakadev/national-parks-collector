@@ -24,6 +24,23 @@ export const CARD_SIZES: Record<CardSize, { width: number; height: number }> = {
 
 const ALL: Feature = { kind: "all" };
 
+/** Everything that decides how a picture looks. */
+export type CardInput = {
+  /** Collected first to last. */
+  parks: readonly string[];
+  /** False for a guest, whose link carries no order: their patches go A–Z. */
+  ordered: boolean;
+  name: string | null;
+  feature: Feature;
+  style: CardStyle;
+  size: CardSize;
+};
+
+/** A guest's card: always the whole collection in the first style. */
+export function guestCard(parks: readonly string[], name: string): CardInput {
+  return { parks: [...parks].sort(), ordered: false, name: name || null, feature: ALL, style: "art", size: "card" };
+}
+
 /** Reads a link's `f`. The kind is spelled out because "ak" is both a badge and a state. Unknown means everything. */
 export function parseFeature(f: string | null | undefined): Feature {
   const [, kind, id] = /^(park|badge|state)-([a-z0-9-]+)$/.exec(f ?? "") ?? [];
@@ -73,6 +90,14 @@ export function shareEnding(f: Feature, s: CardStyle): string {
   if (s !== "art") params.set("s", s);
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+/** A short name for a downloaded file: "zion", "mighty-5", "utah" or "my". */
+export function featureName(f: Feature): string {
+  if (f.kind === "all") return "my";
+  if (f.kind === "park") return f.slug;
+  const name = f.kind === "badge" ? MILESTONES.find((m) => m.id === f.id)?.name : STATE_NAMES[f.code];
+  return (name ?? "my").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
 /** The title and description a message app shows with the picture. */

@@ -11,10 +11,16 @@ export const SOCIAL_IMAGE = {
   alt: "National Parks Collector: collect all 63 U.S. National Parks",
 };
 
-/** Open Graph and Twitter tags for a page, all with the same share card. */
-export function socialMeta(title: string, description: string): Pick<Metadata, "openGraph" | "twitter"> {
+export type SocialImage = { url: string; width: number; height: number; alt: string };
+
+/** Open Graph and Twitter tags for a page, with the site's share card unless it has a picture of its own. */
+export function socialMeta(
+  title: string,
+  description: string,
+  image: SocialImage = SOCIAL_IMAGE,
+): Pick<Metadata, "openGraph" | "twitter"> {
   return {
-    openGraph: { title, description, type: "website", siteName: SITE_NAME, images: [SOCIAL_IMAGE] },
-    twitter: { card: "summary_large_image", title, description, images: [SOCIAL_IMAGE] },
+    openGraph: { title, description, type: "website", siteName: SITE_NAME, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
