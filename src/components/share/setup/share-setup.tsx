@@ -4,9 +4,11 @@ import { useId, useMemo, useState } from "react";
 import { useAccount } from "@/components/session-collection-provider";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { useVisits } from "@/components/visits/visits-context";
 import { useCollection } from "@/lib/collection/context";
-import { cleanShareName, parksInOrder, shareTitle } from "@/lib/share";
+import { cleanShareName, parksInOrder, shareTitle, type ShareShow } from "@/lib/share";
 import { cardWords, earnedFeature, shareEnding, type CardSize, type CardStyle, type Feature } from "@/lib/share-card";
+import { sharedVisits } from "@/lib/shared-visits";
 import { shareOptions } from "@/lib/share-options";
 import { liveSharePath, useCopyLink, useLiveShare, type LiveShare } from "../use-live-share";
 import { FeaturePicker } from "./feature-picker";
@@ -15,7 +17,8 @@ import { GuestSetup } from "./guest-setup";
 import { LinkControls } from "./link-controls";
 import { AccountNothingToShare, NothingToShare } from "./nothing-to-share";
 import { PageSwitches } from "./page-switches";
-import { ImagePreview, MessagePreview, PagePreview, PreviewPane } from "./preview-pane";
+import { ImagePreview, MessagePreview, PagePreview, PreviewPane, VisitsMissing } from "./preview-pane";
+import { PublicNotes } from "./public-notes";
 import { LinkField, LinkReplaced, SendButtons } from "./send-buttons";
 import { Group, SetupLayout, SetupLoading } from "./setup-layout";
 import { StylePicker } from "./style-picker";
@@ -62,6 +65,7 @@ function LoadedSetup({
 }) {
   const { user } = useAccount();
   const { data } = useCollection();
+  const { state: visitsState, visitsFor, reload: reloadVisits } = useVisits();
   const isDesktop = useIsDesktop();
   const fieldId = useId();
   const [chosen, setChosen] = useState(initialFeature);
@@ -72,6 +76,11 @@ function LoadedSetup({
   const options = useMemo(() => shareOptions(data), [data]);
   // What was chosen may not be earned: an old address, or a park removed in another tab.
   const feature = useMemo(() => earnedFeature(chosen, parks), [chosen, parks]);
+
+  const visits = useMemo(
+    () => sharedVisits(Object.fromEntries(parks.map((slug) => [slug, visitsFor(slug)])), share.show.visits),
+    [parks, visitsFor, share.show.visits],
+  );
 
   const name = (share.show.name && cleanShareName(user?.name)) || null;
   const words = cardWords(feature, name, parks);
@@ -92,9 +101,18 @@ function LoadedSetup({
     });
   };
 
+  const onShow = async (show: Partial<ShareShow>) => {
+    await live.setShow(show);
+    // The visit form says whether visits are on the shared page, and hears it from the visits.
+    if (show.visits !== undefined) await reloadVisits();
+  };
+
   const field = <LinkField id={fieldId} url={url} />;
-  const page = { title: shareTitle(name ?? ""), parks, show: share.show };
-  const shown = { page, badges: options.badges.length, named: name !== null };
+  const page = { title: shareTitle(name ?? ""), parks, show: share.show, visits };
+  const missing = visitsState !== "ready" && (
+    <VisitsMissing failed={visitsState === "failed"} onRetry={() => void reloadVisits()} />
+  );
+  const shown = { page, badges: options.badges.length, named: name !== null, missing };
 
   return (
     <>
@@ -118,7 +136,9 @@ function LoadedSetup({
               <StylePicker feature={feature} style={style} onChange={setStyle} pictureFor={(s) => picture(s, "card")} />
             </Group>
             <Group title="On your page">
-              <PageSwitches show={share.show} onChange={live.setShow} failed={live.failed === "show"} />
+              <PageSwitches show={share.show} onChange={onShow} failed={live.failed === "show"}>
+                <PublicNotes parks={parks} />
+              </PageSwitches>
             </Group>
             <Group title="Your link">
               {!isDesktop && share.state !== "off" && field}

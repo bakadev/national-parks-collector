@@ -1,13 +1,14 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
 import type { ShareShow } from "@/lib/share";
 import { NameRow } from "./name-row";
 
-const ROWS: readonly [keyof ShareShow, string][] = [
+const ROWS: readonly [key: keyof ShareShow, label: string, hint?: string][] = [
   ["map", "Map"],
   ["milestones", "Milestones"],
+  ["visits", "Visit counts and dates", "Friends see the month and year at most"],
 ];
 
 export const rowsClass = "divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card";
@@ -18,29 +19,40 @@ export function PageSwitches({
   show,
   onChange,
   failed,
+  children,
 }: {
   show: ShareShow;
   onChange(show: Partial<ShareShow>): void;
   failed: boolean;
+  /** More rows, below the switches. */
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
     <>
       <div className={rowsClass}>
         <NameRow shown={show.name} onShownChange={(on) => onChange({ name: on })} />
-        {ROWS.map(([key, label]) => (
+        {ROWS.map(([key, label, hint]) => (
           <div key={key} className={rowClass}>
             <label htmlFor={`${id}-${key}`} className="flex-1 self-stretch content-center text-[15px]">
               {label}
+              {hint && (
+                <span id={`${id}-${key}-hint`} aria-hidden className="block text-sm text-muted-foreground">
+                  {hint}
+                </span>
+              )}
             </label>
             <Switch
               id={`${id}-${key}`}
+              aria-label={label}
+              aria-describedby={hint && `${id}-${key}-hint`}
               checked={show[key]}
               onCheckedChange={(on) => onChange({ [key]: on })}
               className="after:-inset-y-3.5"
             />
           </div>
         ))}
+        {children}
       </div>
       {failed && (
         <p role="alert" className="text-sm text-destructive">

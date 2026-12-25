@@ -78,7 +78,8 @@ export function useLiveShare() {
   const savedShow = useRef<ShareShow | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const waiting = useRef(0);
-  const setShow = useCallback((show: Partial<ShareShow>) => {
+  /** Settles once this change is saved, or has failed. Never rejects: `failed` says so. */
+  const setShow = useCallback((show: Partial<ShareShow>): Promise<void> => {
     const put = (next: ShareShow) => setShare((prev) => prev && { ...prev, show: next });
     setShare((prev) => prev && { ...prev, show: { ...prev.show, ...show } });
     setFailed((f) => (f === "show" ? null : f));
@@ -96,6 +97,7 @@ export function useLiveShare() {
     };
     // The first starts at once; later ones wait their turn.
     queue.current = waiting.current === 1 ? save() : queue.current.then(save);
+    return queue.current;
   }, []);
 
   return { share, failed, busy, replaced, retry, setEnabled, use, setShow, reset };

@@ -7,7 +7,9 @@ import { CelebrationProvider } from "@/components/celebration/celebration-contex
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
+import type { VisitsValue } from "@/components/visits/visits-context";
 import type { Feature } from "@/lib/share-card";
+import type { Visit } from "@/lib/visits";
 import { SHARE_NAME_KEY, sharePath, type Share } from "@/lib/share";
 
 vi.mock("canvas-confetti", () => {
@@ -22,6 +24,25 @@ const GUEST = { status: "guest", ready: false, user: null };
 const SAM = { status: "signed-in", ready: true, user: { id: "u1", name: "Sam", email: "sam@example.com", image: null } };
 const account = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
+
+const held = vi.hoisted(() => ({ value: {} as unknown }));
+vi.mock("@/components/visits/visits-context", () => ({ useVisits: () => held.value }));
+
+const visit = (id: string, date: [number, number, number], note = "", isPublic = false): Visit => ({
+  id,
+  year: date[0],
+  month: date[1],
+  day: date[2],
+  note,
+  public: isPublic,
+});
+const GOLD = visit("z1", [2022, 10, 14], "Gold cottonwoods", true);
+const PRIVATE = visit("z2", [2014, 6, 21], "PRIVATE-7Q");
+const reload = vi.fn(async () => {});
+/** What the signed-in person has recorded. */
+function recorded(visits: Record<string, Visit[]>, state: VisitsValue["state"] = "ready") {
+  held.value = { state, shown: false, visitsFor: (slug: string) => visits[slug] ?? [], reload } satisfies Partial<VisitsValue>;
+}
 
 const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
 const LINK = `${window.location.origin}/c/abcdefghij`;
@@ -102,6 +123,8 @@ beforeEach(() => {
   localStorage.clear();
   desktop = true;
   account.value = SAM;
+  recorded({});
+  reload.mockClear();
   record = { code: "abcdefghij", state: "on", show: { name: true, map: true, milestones: true, visits: false } };
   patches = [];
   pictures = [];
@@ -516,6 +539,106 @@ describe("control", () => {
     expect(await screen.findByRole("img", { name: /^A national parks collection/ })).toBeInTheDocument();
     const keys = () => new Set(pictures.map((u) => /k=([^&]+)/.exec(u)![1]));
     await waitFor(() => expect(keys().size).toBe(2));
+  });
+});
+
+describe("visits on the page", () => {
+  const toggle = () => screen.findByRole("switch", { name: "Visit counts and dates" });
+  const openPage = async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("tab", { name: "Your page" }));
+    return { user, page: screen.getByRole("region", { name: "Preview of your shared page" }) };
+  };
+
+  it("starts off, says how much of a date friends see, and tells the rest of the app once saved", async () => {
+    open();
+    expect(await toggle()).not.toBeChecked();
+    expect(await toggle()).toHaveAccessibleDescription("Friends see the month and year at most");
+    fireEvent.click(await toggle());
+    expect(await toggle()).toBeChecked();
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(record.show.visits).toBe(true);
+    expect(patches).toEqual([{ show: { visits: true } }]);
+  });
+
+  it("goes back when saving fails", async () => {
+    onPatch = () => ({ status: 500 });
+    open();
+    fireEvent.click(await toggle());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save that change. Try again.");
+    expect(await toggle()).not.toBeChecked();
+  });
+
+  it("lists the public notes, each a way to its park", async () => {
+    recorded({ zion: [GOLD, PRIVATE], acadia: [visit("a", [2021, 9, 3], "Sunrise", true)] });
+    open();
+    expect(await screen.findByText("2 public notes")).toBeInTheDocument();
+    expect(screen.getByText("Choose these one by one in your collection")).toBeInTheDocument();
+    const list = within(screen.getByRole("list", { name: "Public notes" }));
+    expect(list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Acadia, September 3, 2021", "/collection?park=acadia"],
+      ["Zion, October 14, 2022", "/collection?park=zion"],
+    ]);
+  });
+
+  it("counts one, and says where to choose when there are none", async () => {
+    recorded({ zion: [GOLD] });
+    open();
+    expect(await screen.findByText("1 public note")).toBeInTheDocument();
+    cleanup();
+    recorded({ zion: [PRIVATE] });
+    open();
+    expect(await screen.findByText("No public notes")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to your collection" })).toHaveAttribute("href", "/collection");
+  });
+
+  it("previews exactly what friends get, on the page and at full size", async () => {
+    recorded({ zion: [GOLD, PRIVATE], acadia: [visit("a", [2021, 9, 3])] });
+    const { user, page } = await openPage();
+    expect(page).toHaveTextContent("Gold cottonwoods");
+    expect(page).not.toHaveTextContent(/2022|visits?, |PRIVATE-7Q/);
+    expect(screen.getByText(/6 patches and 1 public note\.$/)).toBeInTheDocument();
+
+    fireEvent.click(await toggle());
+    for (const text of ["2 visits, first in 2014", "October 2022", "1 visit, in 2021"]) expect(page).toHaveTextContent(text);
+    expect(page).not.toHaveTextContent(/October 14|PRIVATE-7Q/);
+    expect(screen.getByText(/6 patches, visits to 2 parks and 1 public note\.$/)).toBeInTheDocument();
+
+    await user.click(await button("Preview"));
+    const dialog = await screen.findByRole("dialog", { name: "Preview" });
+    expect(dialog).toHaveTextContent("2 visits, first in 2014");
+    expect(dialog).not.toHaveTextContent("PRIVATE-7Q");
+  });
+
+  it("never says there are none before it knows", async () => {
+    recorded({}, "loading");
+    await openPage();
+    expect(screen.getByText("Loading your visits…")).toBeInTheDocument();
+    expect(screen.queryByText("No public notes")).toBeNull();
+    cleanup();
+    recorded({}, "failed");
+    const { user } = await openPage();
+    expect(screen.queryByText("No public notes")).toBeNull();
+    const said = "Couldn’t load your visits, so they’re missing from this preview.";
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t load your notes")).toBeInTheDocument();
+    const again = screen.getAllByRole("button", { name: "Try again" });
+    expect(again).toHaveLength(2); // beside the preview, and in the notes row
+    await user.click(again[0]);
+    expect(reload).toHaveBeenCalled();
+    await user.click(await button("Preview"));
+    expect(await screen.findByRole("dialog", { name: "Preview" })).toHaveTextContent(said);
+  });
+
+  it("isn't offered to a guest", async () => {
+    account.value = GUEST;
+    recorded({}, "off");
+    const { page } = await openPage();
+    expect(screen.queryByRole("switch", { name: "Visit counts and dates" })).toBeNull();
+    expect(screen.queryByText(/public note|your visits/)).toBeNull();
+    expect(page.querySelectorAll("h2")).not.toHaveLength(0);
+    expect(page).not.toHaveTextContent("Visits");
   });
 });
 

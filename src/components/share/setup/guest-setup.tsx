@@ -76,7 +76,7 @@ export function GuestSetup({ slugs }: { slugs: readonly string[] }) {
     });
   };
 
-  const page = { title: shareTitle(clean), parks, show: { map: true, milestones: true } };
+  const page = { title: shareTitle(clean), parks, show: { map: true, milestones: true }, visits: [] };
   const shown = { page, badges, named: clean !== "" };
   const field = <LinkField id={fieldId} url={url} />;
 

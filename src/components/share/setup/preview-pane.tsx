@@ -3,9 +3,10 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Download } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import type { CardSize } from "@/lib/share-card";
+import type { SharedParkVisits } from "@/lib/shared-visits";
 import { SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { SharedCollectionView } from "../shared-collection-view";
@@ -13,7 +14,22 @@ import { CardPicture } from "./card-picture";
 import { Segmented, segmentClass, segmentedListClass } from "./segmented";
 import { useCardPicture, type PictureRequest } from "./use-card-picture";
 
-export type SharedPage = { title: string; parks: readonly string[]; show: { map: boolean; milestones: boolean } };
+export type SharedPage = {
+  title: string;
+  parks: readonly string[];
+  show: { map: boolean; milestones: boolean };
+  /** Exactly what friends would get. None for a guest. */
+  visits: readonly SharedParkVisits[];
+};
+
+/** A page to preview, and what to say about it. */
+export type PagePreviewProps = {
+  page: SharedPage;
+  badges: number;
+  named: boolean;
+  /** Why visits are missing from the preview, if they are. */
+  missing?: ReactNode;
+};
 
 const HOST = new URL(SITE_URL).host;
 const stageClass =
@@ -93,17 +109,34 @@ const counted = (n: number, thing: string, things: string) => `${n} ${n === 1 ? 
 
 /** What the shared page holds, in words. */
 export function friendsSee(page: SharedPage, badges: number, named: boolean): string {
+  const dated = page.visits.filter((v) => v.summary !== null).length;
+  const notes = page.visits.reduce((sum, v) => sum + v.notes.length, 0);
   const mine = [named && "name", page.show.map && "map"].filter((x) => x !== false);
   const things = [
     ...mine.map((x, i) => (i === 0 ? `your ${x}` : x)),
     ...(page.show.milestones && badges > 0 ? [counted(badges, "milestone", "milestones")] : []),
     counted(page.parks.length, "patch", "patches"),
+    ...(dated > 0 ? [`visits to ${counted(dated, "park", "parks")}`] : []),
+    ...(notes > 0 ? [counted(notes, "public note", "public notes")] : []),
   ];
   return `Friends see ${joined(things)}.`;
 }
 
+/** Said beside a preview while the visits aren't here, so that it doesn't pass for the whole page. */
+export function VisitsMissing({ failed, onRetry }: { failed: boolean; onRetry(): void }) {
+  if (!failed) return <p className="self-start text-sm text-muted-foreground">Loading your visits…</p>;
+  return (
+    <div className="flex w-full items-center justify-between gap-3 text-sm">
+      <p className="text-destructive">Couldn’t load your visits, so they’re missing from this preview.</p>
+      <Button type="button" variant="outline" onClick={onRetry} className="h-11 rounded-full px-4 font-semibold">
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /** The real shared page, view-only, in a scrolling box. Desktop draws it at a desktop width, scaled to fit. */
-export function PagePreview({ page, badges, named }: { page: SharedPage; badges: number; named: boolean }) {
+export function PagePreview({ page, badges, named, missing }: PagePreviewProps) {
   const isDesktop = useIsDesktop();
   const box = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(0.5);
@@ -120,6 +153,7 @@ export function PagePreview({ page, badges, named }: { page: SharedPage; badges:
     <>
       {/* The preview itself is inert, which hides it from screen readers, so this says what it holds. */}
       <p className="self-start text-sm">{friendsSee(page, badges, named)}</p>
+      {missing}
       <div
         ref={box}
         role="region"
