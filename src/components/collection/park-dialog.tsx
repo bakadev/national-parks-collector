@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Share2, XIcon } from "lucide-react";
+import { ArrowRight, Plus, Share2, XIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useCollectAction } from "@/components/celebration/celebration-context";
@@ -10,6 +10,7 @@ import { useAccount } from "@/components/session-collection-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { editDraft, isChanged, newDraft, type Draft } from "@/components/visits/visit-draft";
 import { VisitForm } from "@/components/visits/visit-form";
 import { VisitInvite } from "@/components/visits/visit-invite";
@@ -20,11 +21,8 @@ import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useCollection } from "@/lib/collection/context";
 import { getPark } from "@/lib/parks";
 import { shareEnding } from "@/lib/share-card";
-import { cn } from "@/lib/utils";
 import { visitSummary } from "@/lib/visits";
 
-const footerAction =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
 const closeClass =
   "absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -265,23 +263,42 @@ function ParkDialogContent({
       )}
 
       {!writing && (
-        <div className="border-t border-border pt-2.5">
-          <div className="-mx-2.5 flex flex-wrap items-center text-primary">
-            {state !== "off" && (
-              <Link href={`/share${shareEnding({ kind: "park", slug: park.slug }, "art")}`} className={footerAction}>
-                <Share2 aria-hidden className="size-4" />
-                Share this park
-              </Link>
-            )}
-            <Link href={`/parks/${park.slug}`} className={footerAction}>
-              Park page
-            </Link>
-            <button type="button" onClick={onRemove} className={cn(footerAction, "ml-auto text-destructive")}>
-              Remove from collection
-            </button>
-          </div>
+        // The phone park bar's row: the action on the left, round outlined icons on the right.
+        <div className="flex items-center gap-2.5 border-t border-border pt-4">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="mr-auto -ml-2.5 inline-flex min-h-11 items-center rounded-full px-2.5 text-sm font-semibold text-destructive outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Remove from collection
+          </button>
+          {state !== "off" && (
+            <IconLink href={`/share${shareEnding({ kind: "park", slug: park.slug }, "art")}`} label="Share this park" icon={Share2} />
+          )}
+          <IconLink href={`/parks/${park.slug}`} label={`View ${park.name} park page`} tip="Park page" icon={ArrowRight} />
         </div>
       )}
     </>
+  );
+}
+
+/** A round outlined icon, named for screen readers and, on hover, for everyone else. */
+function IconLink({ href, label, tip = label, icon: Icon }: { href: string; label: string; tip?: string; icon: LucideIcon }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={300}
+        render={
+          <Link
+            href={href}
+            aria-label={label}
+            className="flex size-12 shrink-0 items-center justify-center rounded-full border border-(--map-search-border) text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:size-11"
+          />
+        }
+      >
+        <Icon aria-hidden className="size-5" />
+      </TooltipTrigger>
+      <TooltipContent className="font-medium">{tip}</TooltipContent>
+    </Tooltip>
   );
 }

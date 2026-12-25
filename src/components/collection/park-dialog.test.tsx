@@ -303,10 +303,18 @@ describe("changing visits", () => {
 });
 
 describe("the rest of the window", () => {
-  it("links to sharing this park and to its page", () => {
-    show();
-    expect(screen.getByRole("link", { name: "Share this park" })).toHaveAttribute("href", "/share?f=park-zion");
-    expect(screen.getByRole("link", { name: "Park page" })).toHaveAttribute("href", "/parks/zion");
+  it("ends with Remove, then sharing this park and its page as icons that say what they are on hover", async () => {
+    const { user } = show();
+    const share = screen.getByRole("link", { name: "Share this park" });
+    const page = screen.getByRole("link", { name: "View Zion park page" });
+    expect(share).toHaveAttribute("href", "/share?f=park-zion");
+    expect(page).toHaveAttribute("href", "/parks/zion");
+    const inOrder = [button("Remove from collection"), share, page];
+    for (let i = 1; i < inOrder.length; i++) {
+      expect(inOrder[i - 1].compareDocumentPosition(inOrder[i])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+    await user.hover(share);
+    await waitFor(() => expect(document.querySelector("[data-slot=tooltip-content]")).toHaveTextContent("Share this park"));
   });
 
   it("closes, then removes the park, asking about its visits", async () => {
@@ -327,7 +335,7 @@ describe("the rest of the window", () => {
     expect(screen.queryByRole("button", { name: "Add a visit" })).toBeNull();
     expect(screen.queryByText("No visits recorded")).toBeNull();
     expect(screen.queryByRole("link", { name: "Share this park" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Park page" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Zion park page" })).toBeInTheDocument();
     await user.click(button("Continue with Google"));
     expect(signIn).toHaveBeenCalled();
   });
