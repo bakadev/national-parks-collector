@@ -1,8 +1,10 @@
+import { pageWidthClass } from "@/components/page-width";
+
 /**
- * The page's 1120px content column. The jump bar sits outside it so it can span the window,
+ * The page's content column. The jump bar sits outside it so it can span the window,
  * with its links in a column of the same width.
  */
-export const pageColumnClass = "mx-auto w-full max-w-[1120px] px-4 md:px-6";
+export const pageColumnClass = `${pageWidthClass} px-4 md:px-6`;
 /**
  * Headings are jump-bar targets. The page's scroll-padding-top already clears the sticky bar
  * (globals.css); `scroll-mt` adds a little air, so a heading lands 64px from the top.

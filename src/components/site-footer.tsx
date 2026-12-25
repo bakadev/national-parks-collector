@@ -3,13 +3,14 @@ import { ExternalLink } from "lucide-react";
 import { NAV_ITEMS } from "@/components/nav-items";
 import { FooterAccountLinks } from "@/components/site-footer-client";
 import { footerFocusRing, footerHeading, footerLink } from "@/components/site-footer-styles";
+import { pageWidthClass } from "@/components/page-width";
 import { cn } from "@/lib/utils";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="border-border bg-primary pb-24 text-white md:pb-0 dark:border-t dark:bg-card dark:text-foreground">
-      <div className="mx-auto max-w-[1320px] px-4 py-10 md:px-6 md:py-14">
+      <div className={cn(pageWidthClass, "px-4 py-10 md:px-6 md:py-14")}>
         <div className="flex flex-col gap-8 md:grid md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" className={cn("-m-1 flex min-h-11 items-center gap-2.5 rounded-lg p-1", footerFocusRing)}>

@@ -47,7 +47,7 @@ export function AboutPhotos({ images, parkName }: { images: ParkImage[]; parkNam
                     src={img.url}
                     alt={img.altText || img.title || parkName}
                     fill
-                    sizes="(min-width: 1120px) 360px, 33vw"
+                    sizes="(min-width: 1320px) 270px, 33vw"
                     className="object-cover transition-transform duration-300 motion-safe:hover:scale-[1.03]"
                   />
                 </button>

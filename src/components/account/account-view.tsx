@@ -1,125 +1,34 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { SignInButton } from "@/components/account/sign-in-button";
 import { useSignOut } from "@/components/account/use-sign-out";
+import { UserPhoto } from "@/components/account/user-photo";
+import { pageWidthClass } from "@/components/page-width";
 import { useAccount, type AccountUser } from "@/components/session-collection-provider";
-import { LinkControls } from "@/components/share/setup/link-controls";
-import { LinkField, LinkReplaced } from "@/components/share/setup/send-buttons";
-import { liveSharePath, useCopyLink, useLiveShare } from "@/components/share/use-live-share";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { SHARE_NAME_MAX } from "@/lib/share";
+import { PARKS } from "@/data/parks";
+import { useCollection } from "@/lib/collection/context";
+import { milestoneProgress, MILESTONES } from "@/lib/milestones";
+import { statesWithParks } from "@/lib/parks";
+import { completedStates } from "@/lib/states";
 import { cn } from "@/lib/utils";
 
-const NAME_ERROR = "Enter a name (up to 40 characters)";
 const cardClass = "flex flex-col gap-3.5 rounded-2xl border border-border bg-(--park-surface) p-5";
+const titleClass = "font-display text-xl leading-tight font-semibold md:text-[26px]";
+const linkClass =
+  "rounded-sm font-semibold text-accent-text underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
 const noteClass = "text-sm text-muted-foreground";
 const buttonClass = "h-11 shrink-0 rounded-full px-4 font-semibold";
-
-/** The same rule as the server's `cleanDisplayName`: trimmed, 1 to 40 characters. */
-function cleanName(value: string): string | null {
-  const name = value.trim();
-  return name === "" || [...name].length > SHARE_NAME_MAX ? null : name;
-}
 
 /** Better Auth asks for a fresh sign-in before deleting (code SESSION_EXPIRED). */
 function isSessionExpired(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const { code, message } = error as { code?: unknown; message?: unknown };
   return code === "SESSION_EXPIRED" || (typeof message === "string" && /session expired/i.test(message));
-}
-
-function Card({ title, children, danger }: { title: string; children: ReactNode; danger?: boolean }) {
-  return (
-    <section className={cn(cardClass, danger && "border-destructive/35")}>
-      <h2 className={cn("font-display text-xl font-semibold", danger && "text-destructive")}>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function ProfileCard({ user }: { user: AccountUser }) {
-  const { refreshUser } = useAccount();
-  const [value, setValue] = useState(user.name);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const fieldId = useId();
-  const errorId = useId();
-
-  const unchanged = value.trim() === user.name.trim();
-
-  const onChange = (next: string) => {
-    setValue(next);
-    setError(null);
-    setSaved(false);
-  };
-
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    const name = cleanName(value);
-    if (!name) {
-      setError(NAME_ERROR);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/me/profile", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      if (!res.ok) throw new Error(`profile ${res.status}`);
-      setValue(name);
-      await refreshUser();
-      setSaved(true);
-    } catch {
-      setError("Couldn’t save your name. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Card title="Profile">
-      <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={fieldId} className="text-[13px] font-semibold">
-            Display name
-          </label>
-          <Input
-            id={fieldId}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            autoComplete="name"
-            aria-invalid={error === NAME_ERROR || undefined}
-            aria-describedby={error ? errorId : undefined}
-            className="h-11"
-          />
-          <p className={noteClass}>Shown on your shared collection.</p>
-          {error && (
-            <p id={errorId} className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={unchanged || busy} className={buttonClass}>
-            Save
-          </Button>
-          <p aria-live="polite" className="text-sm font-semibold text-primary">
-            {saved ? "Saved" : ""}
-          </p>
-        </div>
-      </form>
-    </Card>
-  );
 }
 
 function ConfirmDialog({
@@ -148,68 +57,84 @@ function ConfirmDialog({
   );
 }
 
-function SharingCard() {
-  const live = useLiveShare();
-  const { share, failed, retry } = live;
-  const linkId = useId();
-  const url = share ? `${window.location.origin}${liveSharePath(share.code)}` : "";
-  const { copied, copy } = useCopyLink(url, linkId);
-  const onCopy = () => {
-    void copy();
-    // As on the share page: this is how a link reset or turned off elsewhere is found out.
-    live.use();
-  };
-
+/** Who is signed in. The name is changed where it is used: on the Share page. */
+function PersonCard({ user }: { user: AccountUser }) {
+  const signOut = useSignOut();
+  const { collected } = useCollection();
+  const titleId = useId();
   return (
-    <Card title="Sharing">
-      {share ? (
-        <>
-          <LinkControls live={live} />
-          {share.state === "on" && <LinkField id={linkId} url={url} />}
-          {live.replaced && share.state === "on" && <LinkReplaced />}
-          <div className="flex flex-wrap gap-2">
-            {share.state === "on" && (
-              <Button type="button" variant="outline" onClick={onCopy} className={buttonClass}>
-                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
-              </Button>
-            )}
-            <Link href="/share" className={cn(buttonVariants(), buttonClass)}>
-              Choose what to share
-            </Link>
-          </div>
-        </>
-      ) : failed ? (
-        <>
-          <p role="alert" className="text-sm text-destructive">
-            Couldn’t load your link.
-          </p>
-          <Button type="button" variant="outline" onClick={retry} className={cn(buttonClass, "self-start")}>
-            Try again
-          </Button>
-        </>
-      ) : (
-        <p className={noteClass}>Loading your link…</p>
+    <section aria-labelledby={titleId} className={cn(cardClass, "gap-5")}>
+      <div className="flex items-center gap-4">
+        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-display text-2xl font-semibold">
+          <UserPhoto name={user.name} image={user.image} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id={titleId} className={cn(titleClass, "break-words")}>
+            {user.name}
+          </h2>
+          <p className="text-[15px] break-all">{user.email}</p>
+          <p className={noteClass}>Signed in with Google</p>
+        </div>
+      </div>
+      {/* With no parks yet, the Share page has no name to change. */}
+      {collected.size > 0 && (
+        <p className={noteClass}>
+          Friends see this name when you share.{" "}
+          <Link href="/share" className={linkClass}>
+            Change it on the Share page
+          </Link>
+        </p>
       )}
-    </Card>
+      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button type="button" variant="outline" onClick={() => void signOut()} className={buttonClass}>
+          Sign out
+        </Button>
+        <p className={noteClass}>Your parks stay saved to your account.</p>
+      </div>
+    </section>
   );
 }
 
-function GoogleCard({ user }: { user: AccountUser }) {
-  const signOut = useSignOut();
+const TOTAL_STATES = statesWithParks().length;
+
+function CollectionCard() {
+  const { collected, data } = useCollection();
+  const titleId = useId();
+  const stats = useMemo(
+    () => [
+      { label: "Parks", value: collected.size, of: PARKS.length },
+      { label: "States", value: completedStates(collected).length, of: TOTAL_STATES },
+      {
+        label: "Badges",
+        value: MILESTONES.filter((m) => milestoneProgress(m, data).unlocked).length,
+        of: MILESTONES.length,
+      },
+    ],
+    [collected, data],
+  );
   return (
-    <Card title="Signed in with Google">
-      <p className="text-[15px] font-semibold break-all">{user.email}</p>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void signOut()}
-        className={cn(buttonClass, "self-start")}
+    <section aria-labelledby={titleId} className={cn(cardClass, "gap-5")}>
+      <h2 id={titleId} className={titleClass}>
+        Your collection
+      </h2>
+      <dl className="grid grid-cols-3 gap-3">
+        {stats.map(({ label, value, of }) => (
+          <div key={label} className="flex flex-col-reverse justify-end gap-0.5">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="font-display text-[30px] leading-[1.1] font-semibold tabular-nums md:text-[40px]">
+              {value}
+              <span className="text-base text-muted-foreground md:text-xl">{` / ${of}`}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Link
+        href="/collection"
+        className={cn(buttonVariants({ variant: "outline" }), buttonClass, "mt-auto self-start")}
       >
-        Sign out
-      </Button>
-      <p className={noteClass}>Your parks stay saved to your account.</p>
-    </Card>
+        View collection
+      </Link>
+    </section>
   );
 }
 
@@ -241,8 +166,11 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
   };
 
   return (
-    <Card title="Danger zone" danger>
-      <p className={noteClass}>Deleting your account removes your saved parks and your share link for good.</p>
+    <section className={cn(cardClass, "border-destructive/35 md:flex-row md:items-center md:justify-between md:gap-6")}>
+      <div className="flex flex-col gap-1">
+        <h2 className={cn(titleClass, "text-destructive")}>Delete account</h2>
+        <p className={noteClass}>This removes your saved parks and your share link for good.</p>
+      </div>
       <Button
         type="button"
         variant="outline"
@@ -294,19 +222,19 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
           </Button>
         </div>
       </ConfirmDialog>
-    </Card>
+    </section>
   );
 }
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4 px-4 pt-[18px] pb-10 md:pt-10 md:pb-16">
+    <div className={cn(pageWidthClass, "flex flex-col gap-4 px-4 pt-[18px] pb-10 md:gap-6 md:px-6 md:pt-10 md:pb-16")}>
       {children}
     </div>
   );
 }
 
-/** The account page: profile, sharing, Google sign-in and deletion, for a signed-in user. */
+/** The account page: who is signed in, their collection at a glance, and deletion. Sharing lives on /share. */
 export function AccountView() {
   const { status, user } = useAccount();
   // Set once the account is deleted, so the guest page never shows on the way Home.
@@ -317,8 +245,10 @@ export function AccountView() {
     return (
       <Frame>
         <div aria-hidden className="h-9 w-40 animate-pulse rounded-lg bg-muted" />
-        <div aria-hidden className="h-44 animate-pulse rounded-2xl bg-muted/60" />
-        <div aria-hidden className="h-44 animate-pulse rounded-2xl bg-muted/60" />
+        <div aria-hidden className="grid gap-4 md:grid-cols-2 md:gap-6">
+          <div className="h-60 animate-pulse rounded-2xl bg-muted/60" />
+          <div className="h-60 animate-pulse rounded-2xl bg-muted/60" />
+        </div>
       </Frame>
     );
   }
@@ -328,7 +258,7 @@ export function AccountView() {
       <Frame>
         <section className={cn(cardClass, "items-start")}>
           <h1 className="font-display text-[26px] leading-tight font-semibold">Sign in to see your account</h1>
-          <p className={noteClass}>Your name, your share link and your saved parks live here once you’re signed in.</p>
+          <p className={noteClass}>Your collection is saved to your account once you’re signed in.</p>
           <SignInButton callbackURL="/account" className="sm:w-auto" />
         </section>
       </Frame>
@@ -338,9 +268,10 @@ export function AccountView() {
   return (
     <Frame>
       <h1 className="font-display text-[30px] leading-[1.05] font-semibold md:text-5xl">Account</h1>
-      <ProfileCard user={user} />
-      <SharingCard />
-      <GoogleCard user={user} />
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <PersonCard user={user} />
+        <CollectionCard />
+      </div>
       <DangerCard onDeleted={() => setDeleted(true)} />
       <Link
         href="/privacy"

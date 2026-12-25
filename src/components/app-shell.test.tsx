@@ -86,6 +86,13 @@ describe("app shell", () => {
     }
   });
 
+  test("the tab bar marks the current tab with a pill, and only that one", () => {
+    nav.pathname = "/collection";
+    const { tabs } = renderShell();
+    const marked = tabs.getAllByRole("link").filter((a) => a.querySelector("[data-slot=tab-marker]")?.classList.contains("bg-primary/15"));
+    expect(marked.map((a) => a.textContent)).toEqual(["Collection"]);
+  });
+
   test("on /parks/zion, neither link is current", () => {
     nav.pathname = "/parks/zion";
     const { header, tabs } = renderShell();
@@ -127,10 +134,10 @@ describe("app shell", () => {
     expect(screen.getByRole("link", { name: "NATIONAL PARKS COLLECTOR" })).toHaveClass("min-h-11");
   });
 
-  test("the More menu offers Light, Dark and System; choosing Dark sets the theme", async () => {
+  test("the Appearance menu offers Light, Dark and System; choosing Dark sets the theme", async () => {
     const user = userEvent.setup();
     render(<AppHeader />);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Appearance" }));
     expect(await screen.findByRole("menuitemradio", { name: "Light" })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "System" })).toBeInTheDocument();
     // Share has its own place in the nav.

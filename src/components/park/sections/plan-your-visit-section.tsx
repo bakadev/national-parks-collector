@@ -112,7 +112,7 @@ export function PlanYourVisitSection({ content }: { content: VisitContent }) {
   return (
     <aside
       aria-labelledby="park-visit"
-      className="flex min-w-0 flex-col gap-2.5 md:max-w-[420px] md:gap-3.5"
+      className="flex min-w-0 flex-col gap-2.5 md:gap-3.5"
     >
       <h2 id="park-visit" className={h2Class}>
         Plan your visit

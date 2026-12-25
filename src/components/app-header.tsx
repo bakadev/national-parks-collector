@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Ellipsis, Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun, SunMoon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,7 @@ import {
 import { CurrentNav } from "@/components/current-nav";
 import { NAV_ITEMS, navLinkClass } from "@/components/nav-items";
 import { AccountControl } from "@/components/account/account-menu";
+import { pageWidthClass } from "@/components/page-width";
 import { cn } from "@/lib/utils";
 
 const THEMES = [
@@ -26,18 +27,18 @@ const THEMES = [
 const focusRing =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-function MoreMenu() {
+function AppearanceMenu() {
   const { theme, setTheme } = useTheme();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="More"
+        aria-label="Appearance"
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent data-popup-open:bg-accent",
           focusRing,
         )}
       >
-        <Ellipsis aria-hidden className="size-[22px]" strokeWidth={2} />
+        <SunMoon aria-hidden className="size-[22px]" strokeWidth={2} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-auto min-w-48 rounded-xl p-1.5">
         <DropdownMenuGroup>
@@ -65,7 +66,7 @@ function MoreMenu() {
 export function AppHeader() {
   return (
     <header className="border-b border-border bg-background">
-      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-4 md:px-6">
+      <div className={cn(pageWidthClass, "flex items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-4 md:px-6")}>
         <Link
           href="/"
           className={cn("-m-1 flex min-h-11 items-center gap-2 rounded-lg p-1 text-foreground md:gap-2.5", focusRing)}
@@ -98,7 +99,7 @@ export function AppHeader() {
               }
             </CurrentNav>
           </nav>
-          <MoreMenu />
+          <AppearanceMenu />
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-border md:block" />
           <AccountControl />
         </div>

@@ -84,7 +84,7 @@ describe("Privacy page", () => {
     expect(text).toContain("never the dates you collected them");
     expect(text).toContain("the app you send it in fetches a card with a picture");
     expect(text).toContain("may keep its copy, even after you turn sharing off or change what’s shown");
-    expect(text).toContain("turn sharing off at any time on the Share page or your account page");
+    expect(text).toContain("turn sharing off at any time on the Share page.");
   });
 
   it("says the choice of what to show is stored", () => {

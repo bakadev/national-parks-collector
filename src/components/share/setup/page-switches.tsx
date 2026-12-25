@@ -3,9 +3,9 @@
 import { useId } from "react";
 import { Switch } from "@/components/ui/switch";
 import type { ShareShow } from "@/lib/share";
+import { NameRow } from "./name-row";
 
 const ROWS: readonly [keyof ShareShow, string][] = [
-  ["name", "Your name"],
   ["map", "Map"],
   ["milestones", "Milestones"],
 ];
@@ -27,6 +27,7 @@ export function PageSwitches({
   return (
     <>
       <div className={rowsClass}>
+        <NameRow shown={show.name} onShownChange={(on) => onChange({ name: on })} />
         {ROWS.map(([key, label]) => (
           <div key={key} className={rowClass}>
             <label htmlFor={`${id}-${key}`} className="flex-1 self-stretch content-center text-[15px]">

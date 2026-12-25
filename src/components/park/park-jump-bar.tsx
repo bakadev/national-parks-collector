@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { navLinkClass } from "@/components/nav-items";
+import { pageWidthClass } from "@/components/page-width";
 import { cn } from "@/lib/utils";
 
 export type JumpSection = { id: string; label: string };
@@ -31,8 +32,7 @@ function currentSection(ids: string[], clicked: string | undefined): string | un
 
 /**
  * "On this page" links to the park's live sections. Spans the window and sticks to its top, with an
- * edge-to-edge hairline and the brand mark ("Back to top") once stuck; its contents sit in the 1120px
- * page column. On phones it scrolls sideways. The current section gets the header nav's underline.
+ * edge-to-edge hairline once stuck; the brand mark ("Back to top") and links sit in the page column. On phones it scrolls sideways. The current section gets the header nav's underline.
  */
 export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
   const navRef = useRef<HTMLElement>(null);
@@ -129,24 +129,16 @@ export function ParkJumpBar({ sections }: { sections: JumpSection[] }) {
       )}
     >
       {/* The page column's width without its padding. */}
-      <div data-slot="page-column" className="mx-auto flex w-full max-w-[1120px] items-center">
+      <div data-slot="page-column" className={cn(pageWidthClass, "flex items-center")}>
         {/*
-          The brand mark: "Back to top", shown only while the bar is stuck. Its slot is always reserved,
-          so the links never shift as it fades; the mark's left edge sits on the page column's text edge
+          The brand mark, always shown: "Back to top". Its left edge sits on the page column's text edge
           (a 44px target, the 24px mark centred: 16px − 10px on phones, 24px − 10px on desktop).
         */}
         <button
           type="button"
           aria-label="Back to top"
           onClick={toTop}
-          inert={!stuck}
-          aria-hidden={stuck ? undefined : true}
-          tabIndex={stuck ? undefined : -1}
-          className={cn(
-            "ml-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:ml-3.5",
-            "transition-opacity duration-200 motion-reduce:transition-none",
-            stuck ? "opacity-100" : "pointer-events-none opacity-0",
-          )}
+          className="ml-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:ml-3.5"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG, as in the app header */}
           <img src="/brand/mark.svg" alt="" width={24} height={24} className="size-6" />

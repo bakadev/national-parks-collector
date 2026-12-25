@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { pageWidthClass } from "@/components/page-width";
+import { cn } from "@/lib/utils";
 
 /**
  * The share page's shape. Desktop: controls on the left, preview and buttons on the right, which
@@ -21,7 +23,7 @@ export function SetupLayout({
 }) {
   const isDesktop = useIsDesktop();
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[22px] px-4 pt-[18px] md:gap-7 md:px-6 md:pt-10 md:pb-16">
+    <div className={cn(pageWidthClass, "flex flex-col gap-[22px] px-4 pt-[18px] md:gap-7 md:px-6 md:pt-10 md:pb-16")}>
       <div className="flex flex-col gap-1.5">
         <h1 className="font-display text-[30px] leading-[1.05] font-semibold md:text-5xl">Share your collection</h1>
         <p className="text-[15px] text-muted-foreground">{lead}</p>
@@ -42,10 +44,11 @@ export function SetupLayout({
   );
 }
 
-export function Group({ title, children }: { title: string; children: ReactNode }) {
+/** `hideTitle` keeps the heading for screen readers only. */
+export function Group({ title, hideTitle, children }: { title: string; hideTitle?: boolean; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className={hideTitle ? "sr-only" : "text-base font-semibold"}>{title}</h2>
       {children}
     </section>
   );
@@ -54,7 +57,7 @@ export function Group({ title, children }: { title: string; children: ReactNode 
 /** Held space while the session, parks or link load. */
 export function SetupLoading() {
   return (
-    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-[18px] pb-10 md:px-6 md:pt-10" aria-busy>
+    <div className={cn(pageWidthClass, "flex flex-col gap-6 px-4 pt-[18px] pb-10 md:px-6 md:pt-10")} aria-busy>
       <h1 className="font-display text-[30px] leading-[1.05] font-semibold md:text-5xl">Share your collection</h1>
       <div aria-hidden className="grid animate-pulse gap-6 motion-reduce:animate-none md:grid-cols-2 md:gap-9">
         <div className="h-80 rounded-[18px] bg-muted md:order-2" />

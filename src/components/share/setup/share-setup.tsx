@@ -10,6 +10,7 @@ import { cardWords, earnedFeature, shareEnding, type CardSize, type CardStyle, t
 import { shareOptions } from "@/lib/share-options";
 import { liveSharePath, useCopyLink, useLiveShare, type LiveShare } from "../use-live-share";
 import { FeaturePicker } from "./feature-picker";
+import { FullPreview } from "./full-preview";
 import { GuestSetup } from "./guest-setup";
 import { LinkControls } from "./link-controls";
 import { AccountNothingToShare, NothingToShare } from "./nothing-to-share";
@@ -64,6 +65,7 @@ function LoadedSetup({
   const isDesktop = useIsDesktop();
   const fieldId = useId();
   const [chosen, setChosen] = useState(initialFeature);
+  const [previewing, setPreviewing] = useState(false);
   const [style, setStyle] = useState<CardStyle>("art");
 
   const parks = useMemo(() => parksInOrder(data), [data]);
@@ -91,49 +93,55 @@ function LoadedSetup({
   };
 
   const field = <LinkField id={fieldId} url={url} />;
+  const page = { title: shareTitle(name ?? ""), parks, show: share.show };
+  const shown = { page, badges: options.badges.length, named: name !== null };
 
   return (
-    <SetupLayout
-      lead="One link, always up to date. Pick what to show off this time."
-      preview={
-        <PreviewPane
-          message={<MessagePreview request={picture(style, "card")} words={words} />}
-          page={
-            <PagePreview
-              page={{ title: shareTitle(name ?? ""), parks, show: share.show }}
-              badges={options.badges.length}
-              named={name !== null}
+    <>
+      <SetupLayout
+        lead="One link, always up to date. Pick what to show off this time."
+        preview={
+          <PreviewPane
+            message={<MessagePreview request={picture(style, "card")} words={words} />}
+            page={<PagePreview {...shown} />}
+            image={
+              <ImagePreview requestFor={(size) => picture(style, size)} alt={`${words.title}. ${words.description}`} />
+            }
+          />
+        }
+        controls={
+          <>
+            <Group title="Show off" hideTitle>
+              <FeaturePicker data={data} options={options} feature={feature} onChange={setChosen} />
+            </Group>
+            <Group title="Picture style">
+              <StylePicker feature={feature} style={style} onChange={setStyle} pictureFor={(s) => picture(s, "card")} />
+            </Group>
+            <Group title="On your page">
+              <PageSwitches show={share.show} onChange={live.setShow} failed={live.failed === "show"} />
+            </Group>
+            <Group title="Your link">
+              {!isDesktop && share.state !== "off" && field}
+              <LinkControls live={live} />
+            </Group>
+          </>
+        }
+        send={
+          <>
+            {isDesktop && share.state !== "off" && field}
+            <Send
+              live={live}
+              state={share.state}
+              copied={copied}
+              onCopy={onCopy}
+              onPreview={() => setPreviewing(true)}
+              onShare={onShare}
             />
-          }
-          image={
-            <ImagePreview requestFor={(size) => picture(style, size)} alt={`${words.title}. ${words.description}`} />
-          }
-        />
-      }
-      controls={
-        <>
-          <Group title="Show off">
-            <FeaturePicker data={data} options={options} feature={feature} onChange={setChosen} />
-          </Group>
-          <Group title="Picture style">
-            <StylePicker feature={feature} style={style} onChange={setStyle} pictureFor={(s) => picture(s, "card")} />
-          </Group>
-          <Group title="On your page">
-            <PageSwitches show={share.show} onChange={live.setShow} failed={live.failed === "show"} />
-          </Group>
-          <Group title="Your link">
-            {!isDesktop && share.state !== "off" && field}
-            <LinkControls live={live} />
-          </Group>
-        </>
-      }
-      send={
-        <>
-          {isDesktop && share.state !== "off" && field}
-          <Send live={live} state={share.state} copied={copied} onCopy={onCopy} onShare={onShare} />
-        </>
-      }
-    />
+          </>
+        }
+      />
+      <FullPreview {...shown} open={previewing} onOpenChange={setPreviewing} />
+    </>
   );
 }
 
@@ -142,12 +150,14 @@ function Send({
   state,
   copied,
   onCopy,
+  onPreview,
   onShare,
 }: {
   live: LiveShare;
   state: "new" | "on" | "off";
   copied: boolean;
   onCopy(): void;
+  onPreview(): void;
   onShare(): void;
 }) {
   // A link already on stays on when this request is lost, so only a new link needs the warning.
@@ -164,7 +174,7 @@ function Send({
           Turn on sharing
         </Button>
       ) : (
-        <SendButtons copied={copied} onCopy={onCopy} onShare={onShare} />
+        <SendButtons copied={copied} onCopy={onCopy} onPreview={onPreview} onShare={onShare} />
       )}
       {notOn && (
         <div role="alert" className="flex items-center justify-between gap-3 text-sm">

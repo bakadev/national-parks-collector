@@ -132,7 +132,7 @@ export function ParkLiveSkeleton() {
           </div>
         </div>
       </div>
-      <div aria-hidden className="flex min-w-0 flex-col gap-2.5 md:max-w-[420px] md:gap-3.5">
+      <div aria-hidden className="flex min-w-0 flex-col gap-2.5 md:gap-3.5">
         <div className={cn(heading, "w-44")} />
         <div className="flex flex-col gap-4 rounded-2xl border border-border bg-(--park-surface) p-5">
           {[0, 1].map((i) => (

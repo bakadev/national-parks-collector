@@ -38,23 +38,29 @@ export function MobileTabBar() {
                 href={href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  "flex flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
                   current ? "text-primary" : "text-muted-foreground",
                 )}
               >
-                <svg
-                  aria-hidden
-                  width={24}
-                  height={24}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                {/* Current: a soft pill behind the icon, so it isn't told by colour alone. */}
+                <span
+                  data-slot="tab-marker"
+                  className={cn("flex h-[30px] w-16 items-center justify-center rounded-full", current && "bg-primary/15")}
                 >
-                  {ICONS[href]}
-                </svg>
+                  <svg
+                    aria-hidden
+                    width={24}
+                    height={24}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    {ICONS[href]}
+                  </svg>
+                </span>
                 {label}
               </Link>
             );

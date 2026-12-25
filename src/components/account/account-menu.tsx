@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { LogOut, UserRound } from "lucide-react";
 import {
   DropdownMenu,
@@ -13,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SignInButton } from "@/components/account/sign-in-button";
+import { UserPhoto } from "@/components/account/user-photo";
 import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount } from "@/components/session-collection-provider";
 import { cn } from "@/lib/utils";
@@ -23,8 +23,6 @@ const itemClass = "min-h-11 gap-2.5 rounded-lg px-2.5 text-sm font-medium md:min
 
 function AccountMenu({ name, image }: { name: string; image: string | null }) {
   const signOut = useSignOut();
-  const [broken, setBroken] = useState<string | null>(null);
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -34,18 +32,7 @@ function AccountMenu({ name, image }: { name: string; image: string | null }) {
           focusRing,
         )}
       >
-        {image && broken !== image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- remote Google photo, tiny
-          <img
-            src={image}
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={() => setBroken(image)}
-            className="size-full object-cover"
-          />
-        ) : (
-          <span aria-hidden>{initial}</span>
-        )}
+        <UserPhoto name={name} image={image} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-auto min-w-48 max-w-64 rounded-xl p-1.5">
         <DropdownMenuGroup>

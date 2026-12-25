@@ -122,30 +122,17 @@ describe("ParkJumpBar", () => {
     vi.restoreAllMocks();
   });
 
-  it("hides the brand mark, out of focus and the accessibility tree, until the bar is stuck", () => {
+  it("always shows the brand mark, stuck or not", () => {
     render(<ParkJumpBar sections={SECTIONS} />);
     const nav = screen.getByRole("navigation", { name: "On this page" });
-    const top = nav.querySelector<HTMLButtonElement>('button[aria-label="Back to top"]')!;
-    expect(top).not.toBeNull();
-    expect(top).toHaveAttribute("aria-hidden", "true");
-    expect(top).toHaveAttribute("tabindex", "-1");
-    expect(top).toHaveAttribute("inert");
-    expect(top).toHaveClass("opacity-0");
-    expect(within(nav).queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument();
-
-    stick(nav);
-    expect(within(nav).getByRole("button", { name: "Back to top" })).toBe(top);
-    expect(top).not.toHaveAttribute("aria-hidden");
-    expect(top).not.toHaveAttribute("inert");
-    expect(top).not.toHaveAttribute("tabindex", "-1");
-    expect(top).toHaveClass("opacity-100");
-    expect(top).not.toHaveAttribute("aria-current");
-    top.focus();
-    expect(document.activeElement).toBe(top);
-
-    stick(nav, false);
-    expect(top).toHaveAttribute("aria-hidden", "true");
-    expect(top).toHaveAttribute("inert");
+    const top = within(nav).getByRole("button", { name: "Back to top" });
+    for (const stuck of [undefined, true, false]) {
+      if (stuck !== undefined) stick(nav, stuck);
+      expect(within(nav).getByRole("button", { name: "Back to top" })).toBe(top);
+      expect(top.className).not.toMatch(/opacity|transition/);
+      expect(top).not.toHaveAttribute("inert");
+      expect(top).not.toHaveAttribute("tabindex", "-1");
+    }
   });
 
   it("scrolls to the top and moves focus to the page title when the brand mark is clicked", () => {

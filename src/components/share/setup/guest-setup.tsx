@@ -10,6 +10,7 @@ import { cleanShareName, orderedCollection, SHARE_NAME_KEY, SHARE_NAME_MAX, shar
 import { cardWords } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import { useCopyLink } from "../use-live-share";
+import { FullPreview } from "./full-preview";
 import { MessagePreview, PagePreview, PreviewPane } from "./preview-pane";
 import { segmentClass, segmentedListClass } from "./segmented";
 import { LinkField, SendButtons } from "./send-buttons";
@@ -46,6 +47,7 @@ function Locked({ children, onClick, className }: { children: string; onClick():
 export function GuestSetup({ slugs }: { slugs: readonly string[] }) {
   const isDesktop = useIsDesktop();
   const [name, setName] = useState(storedName);
+  const [previewing, setPreviewing] = useState(false);
   const [asking, setAsking] = useState(false);
   const nameId = useId();
   const fieldId = useId();
@@ -74,6 +76,8 @@ export function GuestSetup({ slugs }: { slugs: readonly string[] }) {
     });
   };
 
+  const page = { title: shareTitle(clean), parks, show: { map: true, milestones: true } };
+  const shown = { page, badges, named: clean !== "" };
   const field = <LinkField id={fieldId} url={url} />;
 
   return (
@@ -89,13 +93,7 @@ export function GuestSetup({ slugs }: { slugs: readonly string[] }) {
                 settleMs={TYPING_MS}
               />
             }
-            page={
-              <PagePreview
-                page={{ title: shareTitle(clean), parks, show: { map: true, milestones: true } }}
-                badges={badges}
-                named={clean !== ""}
-              />
-            }
+            page={<PagePreview {...shown} />}
             locked={<Locked onClick={ask}>Image</Locked>}
           />
         }
@@ -149,13 +147,19 @@ export function GuestSetup({ slugs }: { slugs: readonly string[] }) {
         send={
           <>
             {isDesktop && field}
-            <SendButtons copied={copied} onCopy={() => void copy()} onShare={onShare} />
+            <SendButtons
+              copied={copied}
+              onCopy={() => void copy()}
+              onPreview={() => setPreviewing(true)}
+              onShare={onShare}
+            />
             <p className="text-sm text-muted-foreground max-md:text-center max-md:text-[13px]">
               A snapshot of today. Parks you add later need a new link.
             </p>
           </>
         }
       />
+      <FullPreview {...shown} open={previewing} onOpenChange={setPreviewing} />
       <SharePrompt slug={parks[0]} open={asking} onOpenChange={setAsking} />
     </>
   );

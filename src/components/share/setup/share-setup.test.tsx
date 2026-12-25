@@ -353,6 +353,103 @@ describe("copy and share", () => {
   });
 });
 
+describe("preview", () => {
+  it("sits between Copy link and Share, and opens the whole page without turning sharing on", async () => {
+    record.state = "new";
+    const user = userEvent.setup();
+    open();
+    const preview = await button("Preview");
+    expect(within(preview.parentElement!).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Copy link",
+      "Preview",
+      "Share",
+    ]);
+    await user.click(preview);
+    const dialog = await screen.findByRole("dialog", { name: "Preview" });
+    expect(dialog).toHaveTextContent("Friends see your name, map");
+    expect(within(dialog).getByText("Sam’s collection")).toBeInTheDocument();
+    expect(within(dialog).getByRole("region", { name: "Preview of your shared page" })).toBeInTheDocument();
+    expect(patches).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(preview).toHaveFocus();
+  });
+
+  it("is there for guests too", async () => {
+    account.value = GUEST;
+    open();
+    fireEvent.click(await button("Preview"));
+    expect(await screen.findByRole("dialog", { name: "Preview" })).toBeInTheDocument();
+  });
+});
+
+describe("the name friends see", () => {
+  const refreshUser = vi.fn(async () => {});
+  let saved: unknown[];
+  let ok: boolean;
+  beforeEach(() => {
+    saved = [];
+    ok = true;
+    refreshUser.mockClear();
+    account.value = { ...SAM, refreshUser };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url !== "/api/me/profile") return server(url, init);
+        saved.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(new Response("{}", { status: ok ? 200 : 500 }));
+      }),
+    );
+  });
+  const edit = async (text: string) => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await button("Edit your name"));
+    const field = screen.getByRole("textbox", { name: "Your name" });
+    expect(field).toHaveValue("Sam");
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, text);
+    return user;
+  };
+
+  it("is changed here, trimmed, and the page picks it up", async () => {
+    const user = await edit("  Grace ");
+    await user.click(await button("Save"));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Your name" })).toBeNull());
+    expect(saved).toEqual([{ name: "Grace" }]);
+    expect(refreshUser).toHaveBeenCalledTimes(1);
+    expect(await button("Edit your name")).toHaveFocus();
+  });
+
+  it.each([["blank", "   "], ["over 40 characters", "x".repeat(41)]])("refuses a name that is %s", async (_n, text) => {
+    const user = await edit(text);
+    await user.click(await button("Save"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a name (up to 40 characters)");
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveAttribute("aria-invalid", "true");
+    expect(saved).toEqual([]);
+  });
+
+  it("keeps what was typed when saving fails", async () => {
+    ok = false;
+    const user = await edit("Grace");
+    await user.click(await button("Save"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save your name. Try again.");
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Grace");
+    expect(refreshUser).not.toHaveBeenCalled();
+  });
+
+  it("Escape and Cancel leave the name alone", async () => {
+    const user = await edit("Grace");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Your name" })).toBeNull();
+    await user.click(await button("Edit your name"));
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Sam");
+    await user.click(await button("Cancel"));
+    expect(saved).toEqual([]);
+  });
+});
+
 describe("control", () => {
   it("asks before turning off, and turns back on in one tap", async () => {
     const user = userEvent.setup();

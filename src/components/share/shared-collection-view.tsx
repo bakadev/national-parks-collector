@@ -9,6 +9,8 @@ import { PARKS } from "@/data/parks";
 import { statesWithParks } from "@/lib/parks";
 import { orderedCollection } from "@/lib/share";
 import { completedStates } from "@/lib/states";
+import { pageWidthClass } from "@/components/page-width";
+import { cn } from "@/lib/utils";
 
 export const linkClass =
   "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-primary-foreground";
@@ -31,7 +33,7 @@ export function SharedCollectionView({
   const percent = Math.round((parks.length / PARKS.length) * 100);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-[22px] px-4 pt-[18px] pb-6 md:gap-10 md:px-6 md:pt-8 md:pb-16">
+    <div className={cn(pageWidthClass, "flex flex-col gap-[22px] px-4 pt-[18px] pb-6 md:gap-10 md:px-6 md:pt-8 md:pb-16")}>
       <section className="flex flex-col gap-3 md:gap-4">
         <div className="flex flex-col gap-1.5">
           <p className="text-[13px] font-semibold tracking-[0.12em] text-accent-text uppercase">Shared collection</p>

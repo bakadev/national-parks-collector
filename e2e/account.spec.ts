@@ -82,8 +82,8 @@ test.describe("accounts", { tag: "@webkit" }, () => {
     await expect(patches.getByRole("link", { name: /Zion/ })).toBeVisible();
     await expect(patches.getByRole("link", { name: /Arches/ })).toBeVisible();
 
-    // Turning sharing off on /account takes the link down.
-    await page.goto("/account");
+    // Turning sharing off takes the link down.
+    await page.goto("/share");
     await waitForHydration(page);
     const toggle = page.getByRole("switch", { name: "Sharing" });
     await expect(toggle).toBeChecked();

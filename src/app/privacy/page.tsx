@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageWidthClass } from "@/components/page-width";
+import { cn } from "@/lib/utils";
 import { WISHLIST_LABEL } from "@/lib/wishlist";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -10,16 +12,17 @@ const LINK = "font-semibold text-accent-text underline underline-offset-2 hover:
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5">
+    // Desktop: headings on the left, so the page fills its width and the text stays a readable measure.
+    <section className="flex flex-col gap-2.5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-10 md:border-t md:border-border md:pt-8">
       <h2 className={H2}>{title}</h2>
-      {children}
+      <div className="flex max-w-[72ch] flex-col gap-2.5">{children}</div>
     </section>
   );
 }
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col gap-8 px-4 py-10 md:py-16">
+    <div className={cn(pageWidthClass, "flex flex-1 flex-col gap-8 px-4 py-10 md:px-6 md:pt-10 md:pb-16")}>
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-[36px] leading-[1.05] font-semibold md:text-[52px]">Privacy</h1>
         <p className={P}>Last updated December 24, 2026</p>
@@ -63,7 +66,7 @@ export default function PrivacyPage() {
         </p>
         <p className={P}>
           You choose whether your name, the map and your milestones are shown. Hiding your name also takes it off the
-          link’s card and picture. You can turn sharing off at any time on the Share page or your account page.
+          link’s card and picture. You can turn sharing off at any time on the Share page.
         </p>
         <p className={P}>
           When you send a link, the app you send it in fetches a card with a picture: your name if it’s shown, how many

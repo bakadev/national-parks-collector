@@ -164,10 +164,17 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **Addresses.** `/c/{code}/image` (only while sharing is on), `/share/image` (guest links), `/api/me/share/image` (the owner's preview), `POST /api/share/preview` (a guest's preview; parks and name travel in the body, not stored or logged). `/share` with no `c` is the setup page; with `c` it is a guest's shared page, as before.
   - **Cards already sent** keep their picture in most apps, which hold their own copy.
   - **Crawlers.** `robots.txt` lets facebookexternalhit, Twitterbot, Slackbot-LinkExpanding, Discordbot, WhatsApp, LinkedInBot and TelegramBot read `/c/` and `/share`. Telegram publishes no name, so that one is from practice. Apple does not say what Messages uses. **After release, paste a real link into iMessage and one other app.**
-  - **One set of controls.** `LinkControls` (switch, reset and their confirmations) is used by `/share` and `/account`, so the two can't drift. Reset is offered while sharing is off too.
+  - **One set of controls (superseded 2026-12-24: `/account` no longer has sharing).** `LinkControls` (switch, reset and their confirmations) is used by `/share` and `/account`, so the two can't drift. Reset is offered while sharing is off too.
   - **Celebrations** have a Share button on each step. Taking it skips the sign-up sheet and doesn't count as a showing.
   - **Patch shape** is always 100:120 (`patch-shape.ts`); unit and browser tests check it, after a mockup stretched some.
   - **Wishlist** still never appears on a shared page, card or picture.
+
+- **2026-12-24, polish round (owner's requests).**
+  - **Sharing lives only on `/share`.** The account page's Sharing card is gone. The name friends see is edited beside its switch under "On your page" (`name-row.tsx`, still `PATCH /api/me/profile`); it is also the name in the account menu.
+  - **Preview button** between Copy link and Share (`full-preview.tsx`): the real shared page at full size, view-only, drawn in the browser. It works before sharing is on, never turns it on, and guests have it too. While sharing is off, "Turn on sharing" still replaces all three buttons.
+  - **Account page**: who is signed in, the collection at a glance (parks, states, badges), delete account.
+  - **One desktop width.** Every page's column is `pageWidthClass` (1320px, `src/components/page-width.ts`), tested in `e2e/layout.spec.ts`. Privacy puts headings beside the text so lines stay readable. Centred messages (404, errors, nothing to share) are unchanged. "Plan your visit" lost its 420px cap.
+  - The jump bar's brand mark is always visible; the header's theme menu uses a sun and moon icon and is named "Appearance"; the "Show off" heading is for screen readers only, so the two toggles line up; the phone tab bar marks the current tab with a pill.
 
 ## Backlog (owner's ideas, not scheduled)
 

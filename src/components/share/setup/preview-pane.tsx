@@ -91,6 +91,17 @@ const joined = (items: string[]) =>
 
 const counted = (n: number, thing: string, things: string) => `${n} ${n === 1 ? thing : things}`;
 
+/** What the shared page holds, in words. */
+export function friendsSee(page: SharedPage, badges: number, named: boolean): string {
+  const mine = [named && "name", page.show.map && "map"].filter((x) => x !== false);
+  const things = [
+    ...mine.map((x, i) => (i === 0 ? `your ${x}` : x)),
+    ...(page.show.milestones && badges > 0 ? [counted(badges, "milestone", "milestones")] : []),
+    counted(page.parks.length, "patch", "patches"),
+  ];
+  return `Friends see ${joined(things)}.`;
+}
+
 /** The real shared page, view-only, in a scrolling box. Desktop draws it at a desktop width, scaled to fit. */
 export function PagePreview({ page, badges, named }: { page: SharedPage; badges: number; named: boolean }) {
   const isDesktop = useIsDesktop();
@@ -105,17 +116,10 @@ export function PagePreview({ page, badges, named }: { page: SharedPage; badges:
     return () => observer.disconnect();
   }, []);
 
-  const mine = [named && "name", page.show.map && "map"].filter((x) => x !== false);
-  const things = [
-    ...mine.map((x, i) => (i === 0 ? `your ${x}` : x)),
-    ...(page.show.milestones && badges > 0 ? [counted(badges, "milestone", "milestones")] : []),
-    counted(page.parks.length, "patch", "patches"),
-  ];
-
   return (
     <>
       {/* The preview itself is inert, which hides it from screen readers, so this says what it holds. */}
-      <p className="self-start text-sm">Friends see {joined(things)}.</p>
+      <p className="self-start text-sm">{friendsSee(page, badges, named)}</p>
       <div
         ref={box}
         role="region"
