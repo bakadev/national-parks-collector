@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import type { CollectionData } from "@/lib/collection/types";
-import { cleanShareName, type Share, type ShareShow } from "@/lib/share";
+import { cleanShareName, parksInOrder, type Share, type ShareShow } from "@/lib/share";
 import { getCollection } from "./collection-repo";
 import { getDb } from "./db/client";
 import { shareLink, user } from "./db/schema";
@@ -129,11 +128,4 @@ export async function lookUpShared(code: string): Promise<SharedView | null> {
     if (error instanceof URIError) return null;
     throw error;
   }
-}
-
-/** Park slugs, collected first to last; those collected at the same moment go A–Z. */
-export function parksInOrder(data: CollectionData): string[] {
-  return Object.entries(data.parks)
-    .sort(([a, x], [b, y]) => Date.parse(x.collectedAt) - Date.parse(y.collectedAt) || (a < b ? -1 : 1))
-    .map(([slug]) => slug);
 }

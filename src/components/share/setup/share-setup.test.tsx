@@ -1,0 +1,408 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import SharePage from "@/app/share/page";
+import { ShareSetup } from "@/components/share/setup/share-setup";
+import { CelebrationProvider } from "@/components/celebration/celebration-context";
+import { WishlistProvider } from "@/components/wishlist/wishlist-context";
+import { CollectionProvider } from "@/lib/collection/context";
+import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
+import type { Feature } from "@/lib/share-card";
+import type { Share } from "@/lib/share";
+
+vi.mock("canvas-confetti", () => {
+  const fire = Object.assign(vi.fn(), { reset: vi.fn() });
+  return { default: Object.assign(vi.fn(), { create: vi.fn(() => fire) }) };
+});
+
+const SAM = { status: "signed-in", ready: true, user: { id: "u1", name: "Sam", email: "sam@example.com", image: null } };
+const account = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
+
+const UTAH = ["arches", "bryce-canyon", "canyonlands", "capitol-reef", "zion"];
+const LINK = `${window.location.origin}/c/abcdefghij`;
+
+type Reply = { status?: number; json?: unknown; wait?: Promise<unknown> };
+/** The server: one share record, and a picture for every address. */
+let record: Share;
+let patches: Record<string, unknown>[];
+let pictures: string[];
+let onPatch: ((body: Record<string, unknown>) => Reply | undefined) | null;
+let onPicture: ((url: string) => Reply | undefined) | null;
+
+const reply = ({ status = 200, json }: Reply) => ({
+  ok: status < 400,
+  status,
+  json: async () => json,
+  blob: async () => new Blob(["jpeg"]),
+});
+
+async function server(url: string, init?: RequestInit) {
+  if (url.startsWith("/api/me/share/image")) {
+    pictures.push(url);
+    const custom = onPicture?.(url) ?? {};
+    await custom.wait;
+    return { ...reply(custom), blob: async () => Object.assign(new Blob(["jpeg"]), { from: url }) };
+  }
+  if (url === "/api/me/share/reset") {
+    record = { ...record, code: "klmnopqrst" };
+    return reply({ json: record });
+  }
+  if (init?.method === "PATCH") {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    patches.push(body);
+    const custom = onPatch?.(body);
+    await custom?.wait;
+    if (custom && (custom.status || custom.json)) return reply(custom);
+    if (body.use) record = { ...record, state: record.state === "off" ? "off" : "on" };
+    if ("enabled" in body) record = { ...record, state: body.enabled ? "on" : "off" };
+    if (body.show) record = { ...record, show: { ...record.show, ...(body.show as object) } };
+    return reply({ json: record });
+  }
+  return reply({ json: record });
+}
+
+const writeText = vi.fn<(text: string) => Promise<void>>();
+const share = vi.fn<(data: ShareData) => Promise<void>>();
+
+function seed(slugs: string[]) {
+  const parks = Object.fromEntries(
+    slugs.map((s, i) => [s, { collectedAt: new Date(Date.UTC(2024, 0, 1 + i)).toISOString() }]),
+  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, parks }));
+}
+
+function open(initialFeature: Feature = { kind: "all" }) {
+  return render(
+    <CollectionProvider store={new LocalStorageStore()}>
+      <WishlistProvider>
+        <CelebrationProvider>
+          <ShareSetup initialFeature={initialFeature} />
+        </CelebrationProvider>
+      </WishlistProvider>
+    </CollectionProvider>,
+  );
+}
+
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+const radio = (name: string) => screen.findByRole("radio", { name });
+
+let desktop: boolean;
+beforeEach(() => {
+  localStorage.clear();
+  desktop = true;
+  account.value = SAM;
+  record = { code: "abcdefghij", state: "on", show: { name: true, map: true, milestones: true } };
+  patches = [];
+  pictures = [];
+  onPatch = null;
+  onPicture = null;
+  writeText.mockReset().mockResolvedValue();
+  share.mockReset().mockResolvedValue();
+  vi.stubGlobal("matchMedia", () => ({ matches: desktop, addEventListener: () => {}, removeEventListener: () => {} }));
+  vi.stubGlobal("fetch", vi.fn(server));
+  URL.createObjectURL = vi.fn((blob: Blob) => `blob:${(blob as Blob & { from?: string }).from ?? ""}`);
+  URL.revokeObjectURL = vi.fn();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  Object.defineProperty(navigator, "share", { configurable: true, value: share });
+  seed([...UTAH, "acadia"]);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("/share", () => {
+  const page = async (search: Record<string, string>) =>
+    render(
+      <CollectionProvider store={new LocalStorageStore()}>
+        <WishlistProvider>
+          <CelebrationProvider>{await SharePage({ searchParams: Promise.resolve(search) })}</CelebrationProvider>
+        </WishlistProvider>
+      </CollectionProvider>,
+    );
+
+  it("is the setup page without `c`, and still says when a link can't be read", async () => {
+    await page({});
+    expect(await screen.findByRole("tab", { name: "In a message" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Share your collection" })).toBeInTheDocument();
+    cleanup();
+    await page({ c: "nope" });
+    expect(screen.getByRole("heading", { level: 1, name: "This link doesn’t work" })).toBeInTheDocument();
+    cleanup();
+    await page({ c: "" });
+    expect(screen.getByRole("heading", { level: 1, name: "This link doesn’t work" })).toBeInTheDocument();
+  });
+
+  it("opens with the feature in its address, or Everything when it isn't earned", async () => {
+    await page({ f: "park-zion" });
+    expect(await radio("Park")).toBeChecked();
+    expect(await radio("Zion")).toBeChecked();
+    cleanup();
+    await page({ f: "park-yosemite" });
+    expect(await radio("Everything")).toBeChecked();
+  });
+});
+
+describe("choosing and previewing", () => {
+  it("never turns sharing on", async () => {
+    record.state = "new";
+    const user = userEvent.setup();
+    open();
+    await user.click(await radio("Badge"));
+    await user.click(await radio("State"));
+    await user.click(await radio("Utah"));
+    await user.click(await radio("Map"));
+    await user.click(screen.getByRole("tab", { name: "Your page" }));
+    await user.click(screen.getByRole("tab", { name: "Image" }));
+    await user.click(await radio("Tall"));
+    const download = await screen.findByRole("link", { name: "Download image" });
+    expect(download).toHaveAttribute("href", expect.stringMatching(/f=state-ut&s=map&size=tall.*&download=1$/));
+    expect(patches).toEqual([]);
+    expect(screen.getByText("Copying or sharing turns your link on.")).toBeInTheDocument();
+  });
+
+  it("shows the real picture and the words that go with it", async () => {
+    open({ kind: "park", slug: "zion" });
+    const picture = await screen.findByRole("img", { name: "Zion, collected by Sam. 6 of 63 national parks" });
+    expect(picture.getAttribute("src")).toMatch(/^blob:\/api\/me\/share\/image\?f=park-zion&size=card&n=6&k=/);
+    expect(screen.getByText("Zion, collected by Sam")).toBeInTheDocument();
+  });
+
+  it("lists parks newest first, and names the styles for what is chosen", async () => {
+    const user = userEvent.setup();
+    open();
+    expect(await radio("Patches")).toBeChecked();
+    expect(await radio("Number")).toBeInTheDocument();
+    await user.click(await radio("Park"));
+    const strip = screen.getByRole("radiogroup", { name: "Park to show off" });
+    expect(within(strip).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Acadia",
+      "Zion",
+      "Capitol Reef",
+      "Canyonlands",
+      "Bryce Canyon",
+      "Arches",
+    ]);
+    expect(await radio("Close-up")).toBeChecked();
+    expect(await radio("Forest")).toBeInTheDocument();
+  });
+
+  it("remembers the choice within each kind while the page is open", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await radio("Park"));
+    await user.click(await radio("Zion"));
+    await user.click(await radio("Everything"));
+    await user.click(await radio("Park"));
+    expect(await radio("Zion")).toBeChecked();
+  });
+
+  it("says why a kind can't be chosen", async () => {
+    seed(["zion"]);
+    open();
+    const state = await radio("State");
+    expect(state).toHaveAttribute("aria-disabled", "true");
+    expect(state).toHaveAccessibleDescription("Finish a state to show it off");
+  });
+
+  it("shows the real page, view-only, and says what is on it", async () => {
+    const user = userEvent.setup();
+    record.show = { name: true, map: false, milestones: true };
+    const { container } = open();
+    await user.click(await screen.findByRole("tab", { name: "Your page" }));
+    expect(screen.getByText(/^Friends see your name, \d+ milestones and 6 patches\.$/)).toBeInTheDocument();
+    const box = screen.getByRole("region", { name: "Preview of your shared page" });
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(box.querySelector("[inert]")).toHaveTextContent("Sam’s collection");
+    expect(container.querySelector('[inert] section[aria-label="Map"]')).toBeNull();
+  });
+});
+
+describe("pictures", () => {
+  it("never lets a late picture replace the one chosen after it", async () => {
+    let releaseA!: () => void;
+    const slow = new Promise<void>((r) => (releaseA = r));
+    onPicture = (url) => (url.includes("park-zion") ? { wait: slow } : undefined);
+    const user = userEvent.setup();
+    open({ kind: "park", slug: "zion" });
+    await waitFor(() => expect(pictures.some((u) => u.includes("park-zion"))).toBe(true));
+    await user.click(await radio("Acadia"));
+    const picture = await screen.findByRole("img", { name: /^Acadia, collected by Sam/ });
+    await waitFor(() => expect(picture.getAttribute("src")).toContain("park-acadia"));
+    await act(async () => releaseA());
+    expect(picture.getAttribute("src")).toContain("park-acadia");
+  });
+
+  it("waits for parks still being saved, then offers a retry", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let status = 409;
+    onPicture = () => ({ status });
+    open();
+    await screen.findByRole("tab", { name: "In a message" });
+    const main = () => pictures.filter((u) => u.startsWith("/api/me/share/image?size=card"));
+    // The message picture and the first style's small one share an address.
+    await act(() => vi.advanceTimersByTimeAsync(6 * 500 + 400));
+    expect(main()).toHaveLength(2 * 7);
+    status = 200;
+    fireEvent.click(await button("Try again"));
+    expect(await screen.findByRole("img", { name: /^Sam’s collection/ })).toBeInTheDocument();
+  });
+});
+
+describe("copy and share", () => {
+  it("copies the link at once and turns a new link on", async () => {
+    record.state = "new";
+    open({ kind: "park", slug: "zion" });
+    fireEvent.click(await radio("Map"));
+    const copy = await button("Copy link");
+    fireEvent.click(copy);
+    // Inside the click: browsers block a later copy.
+    expect(writeText).toHaveBeenCalledWith(`${LINK}?f=park-zion&s=map`);
+    expect(await button("Link copied")).toBeInTheDocument();
+    expect(patches).toEqual([{ use: true }]);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sharing" })).toBeChecked());
+  });
+
+  it("says so when the link was copied but sharing didn't turn on, and retries", async () => {
+    record.state = "new";
+    onPatch = () => ({ status: 500 });
+    open();
+    fireEvent.click(await button("Copy link"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Link copied, but sharing didn’t turn on");
+    onPatch = null;
+    fireEvent.click(await button("Try again"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sharing" })).toBeChecked());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(patches).toEqual([{ use: true }, { use: true }]);
+  });
+
+  it("stays off when sharing was turned off somewhere else", async () => {
+    open();
+    const copy = await button("Copy link");
+    record.state = "off";
+    fireEvent.click(copy);
+    expect(await button("Turn on sharing")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Sharing is off. Nobody can open your link.");
+    expect(screen.queryByRole("button", { name: /Copy link|Link copied/ })).toBeNull();
+  });
+
+  it.each([["desktop", true], ["phone", false]])("puts the link in reach when copying is blocked (%s)", async (_n, wide) => {
+    desktop = wide;
+    record.state = "new";
+    writeText.mockRejectedValue(new Error("blocked"));
+    open();
+    fireEvent.click(await button("Copy link"));
+    const field = screen.getByRole("textbox", { name: "Link" });
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue(LINK);
+    expect(patches).toEqual([{ use: true }]);
+  });
+
+  it("opens the device's share menu, and cancelling it leaves sharing on", async () => {
+    record.state = "new";
+    share.mockRejectedValue(new DOMException("cancelled", "AbortError"));
+    open({ kind: "park", slug: "zion" });
+    fireEvent.click(await button("Share"));
+    expect(share).toHaveBeenCalledWith({ title: "Zion, collected by Sam", url: `${LINK}?f=park-zion` });
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sharing" })).toBeChecked());
+    expect(patches).toEqual([{ use: true }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("has only Copy where the browser has no share menu", async () => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    open();
+    expect(await button("Copy link")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+  });
+});
+
+describe("control", () => {
+  it("asks before turning off, and turns back on in one tap", async () => {
+    const user = userEvent.setup();
+    open();
+    const toggle = await screen.findByRole("switch", { name: "Sharing" });
+    await user.click(toggle);
+    const dialog = await screen.findByRole("dialog", { name: "Turn off sharing?" });
+    expect(dialog).toHaveTextContent(
+      "Every link you’ve sent stops working. Turn sharing back on and the same links work again.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(patches).toEqual([]);
+    await user.click(await screen.findByRole("switch", { name: "Sharing" }));
+    await user.click(await button("Turn off"));
+    await user.click(await button("Turn on sharing"));
+    expect(await button("Copy link")).toBeInTheDocument();
+    expect(patches).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+
+  it("asks before resetting, then uses the new link", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await button("Reset link"));
+    const dialog = await screen.findByRole("dialog", { name: "Reset your link?" });
+    expect(dialog).toHaveTextContent("Every link you’ve sent stops working for good. You’ll get a new one to share.");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("textbox", { name: "Link" })).toHaveValue(LINK);
+    await user.click(await button("Reset link"));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reset link" }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Link" })).toHaveValue(`${window.location.origin}/c/klmnopqrst`),
+    );
+  });
+
+  it("puts a switch back when saving fails, and says so", async () => {
+    onPatch = () => ({ status: 500 });
+    open();
+    const name = await screen.findByRole("switch", { name: "Your name" });
+    fireEvent.click(name);
+    expect(name).not.toBeChecked();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save that change. Try again.");
+    expect(name).toBeChecked();
+  });
+
+  it("ends on the last of two quick taps", async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    onPatch = () => (patches.length === 1 ? { wait: slow } : undefined);
+    open();
+    const map = await screen.findByRole("switch", { name: "Map" });
+    fireEvent.click(map);
+    fireEvent.click(map);
+    expect(map).toBeChecked();
+    await act(async () => release());
+    await waitFor(() => expect(patches).toEqual([{ show: { map: false } }, { show: { map: true } }]));
+    await waitFor(() => expect(record.show.map).toBe(true));
+    expect(map).toBeChecked();
+  });
+
+  it("drops a hidden name from the words and redraws the picture", async () => {
+    open();
+    await screen.findByRole("img", { name: /^Sam’s collection/ });
+    fireEvent.click(await screen.findByRole("switch", { name: "Your name" }));
+    expect(await screen.findByRole("img", { name: /^A national parks collection/ })).toBeInTheDocument();
+    const keys = () => new Set(pictures.map((u) => /k=([^&]+)/.exec(u)![1]));
+    await waitFor(() => expect(keys().size).toBe(2));
+  });
+});
+
+describe("loading", () => {
+  it("holds the space until the account's parks have loaded", async () => {
+    localStorage.clear();
+    account.value = { ...SAM, ready: false };
+    open();
+    await act(async () => {});
+    expect(screen.queryByText("Nothing to share yet")).toBeNull();
+    expect(pictures).toEqual([]);
+  });
+
+  it("offers a retry when the link can't be loaded", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(reply({ status: 500 }) as unknown as Response);
+    open();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your link.");
+    fireEvent.click(await button("Try again"));
+    expect(await button("Copy link")).toBeInTheDocument();
+  });
+});

@@ -1,8 +1,8 @@
-import { cleanShareName } from "@/lib/share";
+import { cleanShareName, parksInOrder } from "@/lib/share";
 import { CARD_SIZES, earnedFeature, featureName, parseFeature, parseStyle, type CardSize } from "@/lib/share-card";
 import { getCollection } from "@/server/collection-repo";
 import { noPicture, pictureResponse } from "@/server/share-picture/response";
-import { getShare, parksInOrder } from "@/server/share-repo";
+import { getShare } from "@/server/share-repo";
 import { requireUser } from "../../_lib";
 
 export const dynamic = "force-dynamic";

@@ -1,6 +1,3 @@
-import { PARKS } from "@/data/parks";
-import { statesWithParks } from "@/lib/parks";
-import { completedStates } from "@/lib/states";
 import type { CollectionData } from "@/lib/collection/types";
 
 /**
@@ -91,4 +88,11 @@ export function orderedCollection(slugs: readonly string[]): CollectionData {
     version: 1,
     parks: Object.fromEntries(slugs.map((slug, i) => [slug, { collectedAt: new Date(base + i * 1000).toISOString() }])),
   };
+}
+
+/** Park slugs, collected first to last; those collected at the same moment go A–Z. */
+export function parksInOrder(data: CollectionData): string[] {
+  return Object.entries(data.parks)
+    .sort(([a, x], [b, y]) => Date.parse(x.collectedAt) - Date.parse(y.collectedAt) || (a < b ? -1 : 1))
+    .map(([slug]) => slug);
 }

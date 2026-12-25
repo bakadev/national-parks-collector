@@ -1,9 +1,10 @@
 import { socialMeta } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ShareSetup } from "@/components/share/setup/share-setup";
 import { SharedCollectionView, linkClass } from "@/components/share/shared-collection-view";
 import { cleanShareName, decodeShare, sharePath, shareTitle } from "@/lib/share";
-import { CARD_SIZES, cardWords, guestCard } from "@/lib/share-card";
+import { CARD_SIZES, cardWords, guestCard, parseFeature } from "@/lib/share-card";
 import { cardKey } from "@/server/share-picture";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -18,8 +19,13 @@ function readShare(search: Search) {
   return { slugs, name, title: shareTitle(name) };
 }
 
+/** With no `c` at all, this is where people set up their own share. */
+const isSetup = (search: Search) => search.c === undefined;
+
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
-  const share = readShare(await searchParams);
+  const search = await searchParams;
+  if (isSetup(search)) return { title: "Share your collection" };
+  const share = readShare(search);
   if (!share) return { title: "Shared collection" };
   const { title, description } = cardWords({ kind: "all" }, share.name || null, share.slugs);
   // The picture reads the same `c` and `n` as the page.
@@ -36,7 +42,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function SharePage({ searchParams }: { searchParams: Promise<Search> }) {
-  const share = readShare(await searchParams);
+  const search = await searchParams;
+  if (isSetup(search)) return <ShareSetup initialFeature={parseFeature(first(search.f))} />;
+  const share = readShare(search);
 
   if (!share) {
     return (

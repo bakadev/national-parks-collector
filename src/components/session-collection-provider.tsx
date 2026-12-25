@@ -46,6 +46,8 @@ export type AccountUser = { id: string; name: string; image: string | null; emai
 export type AccountValue = {
   status: "loading" | "guest" | "signed-in";
   user: AccountUser | null;
+  /** Signed in, and this account's parks have been asked for at least once, whether or not that worked. */
+  ready: boolean;
   signOut(): Promise<void>;
   /** Deletes the account. Rejects with an `AuthError` (with Better Auth's `code`) when refused. */
   deleteAccount(): Promise<void>;
@@ -234,6 +236,7 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
 
   // Merge (or load) once per sign-in. The ref survives StrictMode's effect re-run.
   const syncedFor = useRef<string | null>(null);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   useEffect(() => {
     if (!userId || !accountStore) {
       if (!userId) syncedFor.current = null;
@@ -245,6 +248,7 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
       // Only now is it known which parks the account holds: the store ignores a collected one.
       const tapped = takeIntent();
       if (tapped) accountStore.setWishlisted(tapped, true);
+      setLoadedFor(userId);
     });
   }, [userId, accountStore, onSyncError]);
 
@@ -293,9 +297,10 @@ export function SessionCollectionProvider({ children }: { children: ReactNode })
     [userId, name, image, email],
   );
 
+  const ready = userId !== null && loadedFor === userId;
   const value = useMemo<AccountValue>(
-    () => ({ status, user, signOut, deleteAccount, refreshUser }),
-    [status, user, signOut, deleteAccount, refreshUser],
+    () => ({ status, user, ready, signOut, deleteAccount, refreshUser }),
+    [status, user, ready, signOut, deleteAccount, refreshUser],
   );
 
   return (
