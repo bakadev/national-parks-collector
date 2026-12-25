@@ -237,7 +237,7 @@ function ParkDialogContent({
         <VisitInvite />
       ) : (
         <VisitList
-          visits={visits}
+          visits={draft?.id ? visits.filter((v) => v.id !== draft.id) : visits}
           readOnly={writing}
           onEdit={(visit) => setDraft(editDraft(visit))}
           onDelete={(visit) => remove(visit.id)}
@@ -246,19 +246,21 @@ function ParkDialogContent({
       )}
 
       {!writing && (
-        <div className="-mx-2.5 flex flex-wrap items-center border-t border-border pt-2.5 text-primary">
-          {state !== "off" && (
-            <Link href={`/share${shareEnding({ kind: "park", slug: park.slug }, "art")}`} className={footerAction}>
-              <Share2 aria-hidden className="size-4" />
-              Share this park
+        <div className="border-t border-border pt-2.5">
+          <div className="-mx-2.5 flex flex-wrap items-center text-primary">
+            {state !== "off" && (
+              <Link href={`/share${shareEnding({ kind: "park", slug: park.slug }, "art")}`} className={footerAction}>
+                <Share2 aria-hidden className="size-4" />
+                Share this park
+              </Link>
+            )}
+            <Link href={`/parks/${park.slug}`} className={footerAction}>
+              Park page
             </Link>
-          )}
-          <Link href={`/parks/${park.slug}`} className={footerAction}>
-            Park page
-          </Link>
-          <button type="button" onClick={onRemove} className={cn(footerAction, "ml-auto text-destructive")}>
-            Remove from collection
-          </button>
+            <button type="button" onClick={onRemove} className={cn(footerAction, "ml-auto text-destructive")}>
+              Remove from collection
+            </button>
+          </div>
         </div>
       )}
     </>

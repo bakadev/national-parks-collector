@@ -133,6 +133,8 @@ describe("adding a visit", () => {
     const { user } = show([]);
     await user.click(button("Add a visit"));
     expect(screen.getByRole("radio", { name: "Exact day" })).toBeChecked();
+    // The button just pressed is gone, so focus moves into the form.
+    expect(screen.getByRole("heading", { name: "New visit" })).toHaveFocus();
     expect(["Month", "Day", "Year"].map((l) => (screen.getByLabelText(l) as HTMLSelectElement).value)).toEqual(["12", "24", "2026"]);
     await choose(user, "Year", "2022");
     await choose(user, "Month", "10");
@@ -269,6 +271,8 @@ describe("changing visits", () => {
     const { user } = show();
     await user.click(button("Edit April 2019"));
     expect(screen.getByRole("radio", { name: "Month" })).toBeChecked();
+    // It is in the form, so not in the list as well.
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByLabelText("Month")).toHaveValue("4");
     await user.type(screen.getByLabelText("Note (optional)"), "Rain");
     await user.click(button("Save visit"));

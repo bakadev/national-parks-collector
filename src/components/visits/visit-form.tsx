@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Segmented } from "@/components/share/setup/segmented";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +49,9 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened this is gone. The heading says what opened, and no keyboard covers a phone.
+  useEffect(() => heading.current?.focus(), []);
   const length = noteLength(draft.note.trim());
 
   const change = (next: Parameters<typeof changeDraft>[1]) => {
@@ -75,9 +78,12 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
 
   const range = (from: number, to: number) => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => from + Math.sign(to - from) * i);
   const part = (key: "month" | "day" | "year", label: string, options: [number, string][]) => (
-    <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-semibold">
-      {label}
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <label htmlFor={`${id}-${key}`} className="text-sm font-semibold">
+        {label}
+      </label>
       <select
+        id={`${id}-${key}`}
         value={draft[key]}
         onChange={(e) => change({ [key]: Number(e.target.value) })}
         className="h-11 w-full min-w-0 rounded-xl border border-input bg-card px-2.5 text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -88,14 +94,14 @@ export function VisitForm({ draft, onChange, onSave, onCancel }: VisitFormProps)
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
   const numbers = (values: number[]) => values.map((n): [number, string] => [n, String(n)]);
 
   return (
     <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`} className="rounded-2xl border border-border p-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-4">
-        <h3 id={`${id}-title`} className="text-base font-semibold">
+        <h3 ref={heading} tabIndex={-1} id={`${id}-title`} className="text-base font-semibold outline-none">
           {draft.id === null ? "New visit" : "Edit visit"}
         </h3>
         <Segmented

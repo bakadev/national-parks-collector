@@ -117,8 +117,14 @@ describe("Privacy page", () => {
     const { container } = render(<PrivacyPage />);
     const text = container.textContent;
     expect(text).toContain("The parks you want to visit, and when you added them.");
-    expect(text).toContain("Your “Want to go” list is never shown on your shared page.");
+    expect(text).toContain("Your visits, your notes and your “Want to go” list are never shown on your shared page.");
     expect(text).toContain("If you try to save a park before signing up, your browser remembers that one park for up to 30 minutes.");
-    expect(text).toContain("collected parks, “Want to go” list and share link");
+    expect(text).toContain("collected parks, visits and notes, “Want to go” list and share link");
+  });
+
+  it("covers visits: what is stored, and that they go with the park", () => {
+    const { container } = render(<PrivacyPage />);
+    expect(container.textContent).toContain("The visits you add: their dates and any notes you write.");
+    expect(container.textContent).toContain("Removing a park from your collection deletes its visits and notes too.");
   });
 });

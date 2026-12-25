@@ -45,6 +45,7 @@ export default function PrivacyPage() {
         <ul className={`${P} list-disc space-y-1 pl-5`}>
           <li>Your name, email address and profile photo link, from Google.</li>
           <li>The parks you collect, and when you collected them.</li>
+          <li>The visits you add: their dates and any notes you write.</li>
           <li>The parks you want to visit, and when you added them.</li>
           <li>Your share link code, whether sharing is on, and what your shared page shows.</li>
           <li>Your sign-in sessions, which include your IP address and browser user agent.</li>
@@ -62,7 +63,7 @@ export default function PrivacyPage() {
           Only you, unless you turn on sharing. Copying or sharing your link turns sharing on. Previewing it never does.
           Then anyone with the link can see your display name, the parks you’ve collected and the order you collected
           them in, the map and the milestones you’ve earned, but never the dates you collected them. Nothing else is
-          public. Your “{WISHLIST_LABEL}” list is never shown on your shared page.
+          public. Your visits, your notes and your “{WISHLIST_LABEL}” list are never shown on your shared page.
         </p>
         <p className={P}>
           You choose whether your name, the map and your milestones are shown. Hiding your name also takes it off the
@@ -88,8 +89,9 @@ export default function PrivacyPage() {
       <Section title="Deleting your data">
         <p className={P}>
           Go to <Link href="/account" className={LINK}>Account</Link>, then Delete account. That permanently removes
-          your account, sessions, Google link and sign-in tokens, collected parks, “{WISHLIST_LABEL}” list and share link. Nightly backups keep
-          a copy for up to 14 days before it&rsquo;s gone for good.
+          your account, sessions, Google link and sign-in tokens, collected parks, visits and notes, “{WISHLIST_LABEL}” list and share link. Nightly backups keep
+          a copy for up to 14 days before it&rsquo;s gone for good. Removing a park from your collection deletes its
+          visits and notes too.
         </p>
       </Section>
 

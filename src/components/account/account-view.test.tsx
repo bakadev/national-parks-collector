@@ -10,6 +10,10 @@ vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => a
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: auth.signInWithGoogle }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const visits = vi.hoisted(() => ({ state: "ready", zion: [] as unknown[] }));
+vi.mock("@/components/visits/visits-context", () => ({
+  useVisits: () => ({ state: visits.state, visitsFor: (slug: string) => (slug === "zion" ? visits.zion : []) }),
+}));
 vi.mock("sonner", () => ({ toast }));
 
 import { AccountView } from "@/components/account/account-view";
@@ -39,6 +43,7 @@ const show = (slugs: string[] = []) => {
 
 beforeEach(() => {
   localStorage.clear();
+  Object.assign(visits, { state: "ready", zion: [] });
   for (const fn of [signOut, deleteAccount, refreshUser, push, auth.signInWithGoogle, fetchMock, toast.error]) fn.mockReset();
   deleteAccount.mockResolvedValue(undefined);
   vi.stubGlobal("fetch", fetchMock);
@@ -170,6 +175,57 @@ describe("your data", () => {
   });
 });
 
+describe("visits", () => {
+  const visit = (year: number, month: number | null = null, day: number | null = null, note = "") => ({ id: `${year}`, year, month, day, note });
+
+  test.each([
+    [[visit(2024, 10, 14), visit(2019)], "2 visits, most recently October 2024"],
+    [[visit(2024)], "1 visit, in 2024"],
+  ])("sums them up under the collection", (zion, text) => {
+    visits.zion = zion;
+    set("signed-in", ada);
+    show(["zion"]);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  test.each(["ready", "loading", "failed"])("says nothing with none to count (%s)", (state) => {
+    visits.state = state;
+    set("signed-in", ada);
+    show(["zion"]);
+    expect(screen.queryByText(/\d visits?/)).toBeNull();
+  });
+
+  test("the download has them, and waits for them", async () => {
+    set("signed-in", ada);
+    visits.state = "loading";
+    show(["zion"]);
+    expect(screen.getByRole("button", { name: "Download my data" })).toBeDisabled();
+    cleanup();
+    visits.state = "failed";
+    show(["zion"]);
+    expect(screen.getByRole("button", { name: "Download my data" })).toBeDisabled();
+    expect(screen.getByText("Couldn’t load your visits, so the download isn’t ready. Reload the page to try again.")).toBeInTheDocument();
+    cleanup();
+    Object.assign(visits, { state: "ready", zion: [visit(2022, 10, 14, "Gold")] });
+    let file: Blob | undefined;
+    URL.createObjectURL = vi.fn((blob: Blob) => ((file = blob), "blob:data"));
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    show(["zion"]);
+    await userEvent.click(screen.getByRole("button", { name: "Download my data" }));
+    expect(await file!.text()).toContain('Zion National Park,2022-10-14,"Gold"');
+    click.mockRestore();
+  });
+
+  test("deleting the account says they go too", async () => {
+    set("signed-in", ada);
+    show(["zion"]);
+    expect(screen.getByText("This removes your saved parks, your visits and notes, and your share link for good.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/your saved parks, visits and notes/);
+  });
+});
+
 describe("danger zone", () => {
   beforeEach(() => set("signed-in", ada));
 
@@ -181,7 +237,7 @@ describe("danger zone", () => {
   test("the confirmation says what is removed and deletes nothing until confirmed", async () => {
     show();
     const dialog = await openDialog();
-    expect(within(dialog).getByText(/permanently removes your account and your saved parks/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/permanently removes your account, your saved parks/i)).toBeInTheDocument();
     expect(deleteAccount).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(deleteAccount).not.toHaveBeenCalled();

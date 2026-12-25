@@ -9,6 +9,7 @@ import { useSignOut } from "@/components/account/use-sign-out";
 import { UserPhoto } from "@/components/account/user-photo";
 import { pageWidthClass } from "@/components/page-width";
 import { useAccount, type AccountUser } from "@/components/session-collection-provider";
+import { useVisits } from "@/components/visits/visits-context";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PARKS } from "@/data/parks";
@@ -18,6 +19,7 @@ import { milestoneProgress, MILESTONES } from "@/lib/milestones";
 import { statesWithParks } from "@/lib/parks";
 import { completedStates } from "@/lib/states";
 import { cn } from "@/lib/utils";
+import { sortVisits, visitCount, visitDateLabel } from "@/lib/visits";
 import { WISHLIST_LABEL } from "@/lib/wishlist";
 
 const cardClass = "flex flex-col gap-3.5 rounded-2xl border border-border bg-(--park-surface) p-5";
@@ -110,6 +112,7 @@ const TOTAL_STATES = statesWithParks().length;
 
 function CollectionCard() {
   const { collected, data } = useCollection();
+  const { visitsFor } = useVisits();
   const titleId = useId();
   const stats = useMemo(
     () => [
@@ -123,6 +126,11 @@ function CollectionCard() {
     ],
     [collected, data],
   );
+  const trips = useMemo(() => {
+    const [latest, ...rest] = sortVisits([...collected].flatMap((slug) => visitsFor(slug)));
+    // To the month: this is a summary, not a diary entry.
+    return latest && `${visitCount(rest.length + 1)}, ${rest.length > 0 ? "most recently" : "in"} ${visitDateLabel({ ...latest, day: null })}`;
+  }, [collected, visitsFor]);
   return (
     <section aria-labelledby={titleId} className={cn(cardClass, "gap-5")}>
       <h2 id={titleId} className={titleClass}>
@@ -139,6 +147,7 @@ function CollectionCard() {
           </div>
         ))}
       </dl>
+      {trips && <p className={noteClass}>{trips}</p>}
       <Link
         href="/collection"
         className={cn(buttonVariants({ variant: "outline" }), buttonClass, "mt-auto self-start")}
@@ -154,10 +163,14 @@ const FILE_NAME = "my-national-parks.csv";
 function DataCard() {
   const { ready } = useAccount();
   const { data, collected, wishlisted } = useCollection();
+  const { state, visitsFor } = useVisits();
   const empty = collected.size + wishlisted.size === 0;
+  // A file without the visits would look like they were lost.
+  const visitsKnown = state === "ready" || state === "off";
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([collectionCsv(data)], { type: "text/csv;charset=utf-8" }));
+    const visits = Object.fromEntries([...collected].sort().map((slug) => [slug, visitsFor(slug)]));
+    const url = URL.createObjectURL(new Blob([collectionCsv(data, visits)], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = FILE_NAME;
@@ -173,13 +186,15 @@ function DataCard() {
         <p className={noteClass}>
           {ready && empty
             ? "Collect a park first, then you can download your list."
-            : `Your parks and “${WISHLIST_LABEL}” list, with the dates you added them. Opens in any spreadsheet app.`}
+            : state === "failed"
+              ? "Couldn’t load your visits, so the download isn’t ready. Reload the page to try again."
+              : `Your parks, visits and “${WISHLIST_LABEL}” list, with their dates and notes. Opens in any spreadsheet app.`}
         </p>
       </div>
       <Button
         type="button"
         variant="outline"
-        disabled={!ready || empty}
+        disabled={!ready || empty || !visitsKnown}
         onClick={download}
         className={cn(buttonClass, "self-start md:self-center")}
       >
@@ -221,7 +236,7 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
     <section className={cn(cardClass, rowCardClass, "border-destructive/35")}>
       <div className="flex flex-col gap-1">
         <h2 className={cn(titleClass, "text-destructive")}>Delete account</h2>
-        <p className={noteClass}>This removes your saved parks and your share link for good.</p>
+        <p className={noteClass}>This removes your saved parks, your visits and notes, and your share link for good.</p>
       </div>
       <Button
         type="button"
@@ -235,7 +250,7 @@ function DangerCard({ onDeleted }: { onDeleted: () => void }) {
         open={open}
         onOpenChange={onOpenChange}
         title="Delete account?"
-        description="This permanently removes your account and your saved parks, and turns off your share link. It can’t be undone."
+        description="This permanently removes your account, your saved parks, visits and notes, and turns off your share link. It can’t be undone."
       >
         {problem === "expired" && (
           <div className="flex flex-col gap-2">
