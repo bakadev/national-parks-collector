@@ -29,6 +29,8 @@ export const SHARE_ORDER: readonly string[] = [
 const VERSION = "1";
 const INDEX = new Map(SHARE_ORDER.map((slug, i) => [slug, i]));
 export const SHARE_NAME_MAX = 40;
+/** Where a guest's name is kept, on their device only. */
+export const SHARE_NAME_KEY = "parks-collector:share-name";
 
 /** A link that was never used, one that opens, and one its owner turned off. */
 export type ShareState = "new" | "on" | "off";

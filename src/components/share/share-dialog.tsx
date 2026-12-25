@@ -10,11 +10,8 @@ import { useAccount } from "@/components/session-collection-provider";
 import { PARKS } from "@/data/parks";
 import { useCollection } from "@/lib/collection/context";
 import { getPark } from "@/lib/parks";
-import { SHARE_NAME_MAX, cleanShareName, sharePath, shareTitle } from "@/lib/share";
+import { SHARE_NAME_KEY, SHARE_NAME_MAX, cleanShareName, sharePath, shareTitle } from "@/lib/share";
 import { cn } from "@/lib/utils";
-
-/** The name typed last time, kept on this device only. */
-export const SHARE_NAME_KEY = "parks-collector:share-name";
 
 function storedName(): string {
   try {

@@ -8,13 +8,17 @@ import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore, STORAGE_KEY } from "@/lib/collection/local-storage-store";
 import type { Feature } from "@/lib/share-card";
-import type { Share } from "@/lib/share";
+import { SHARE_NAME_KEY, sharePath, type Share } from "@/lib/share";
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });
   return { default: Object.assign(vi.fn(), { create: vi.fn(() => fire) }) };
 });
 
+const google = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: google }));
+
+const GUEST = { status: "guest", ready: false, user: null };
 const SAM = { status: "signed-in", ready: true, user: { id: "u1", name: "Sam", email: "sam@example.com", image: null } };
 const account = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
@@ -27,6 +31,7 @@ type Reply = { status?: number; json?: unknown; wait?: Promise<unknown> };
 let record: Share;
 let patches: Record<string, unknown>[];
 let pictures: string[];
+let previews: { url: string; body: string }[];
 let onPatch: ((body: Record<string, unknown>) => Reply | undefined) | null;
 let onPicture: ((url: string) => Reply | undefined) | null;
 
@@ -42,6 +47,11 @@ async function server(url: string, init?: RequestInit) {
     pictures.push(url);
     const custom = onPicture?.(url) ?? {};
     await custom.wait;
+    return { ...reply(custom), blob: async () => Object.assign(new Blob(["jpeg"]), { from: url }) };
+  }
+  if (url === "/api/share/preview") {
+    previews.push({ url, body: String(init?.body) });
+    const custom = onPicture?.(url) ?? {};
     return { ...reply(custom), blob: async () => Object.assign(new Blob(["jpeg"]), { from: url }) };
   }
   if (url === "/api/me/share/reset") {
@@ -95,6 +105,8 @@ beforeEach(() => {
   record = { code: "abcdefghij", state: "on", show: { name: true, map: true, milestones: true } };
   patches = [];
   pictures = [];
+  previews = [];
+  google.mockReset();
   onPatch = null;
   onPicture = null;
   writeText.mockReset().mockResolvedValue();
@@ -404,5 +416,113 @@ describe("loading", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your link.");
     fireEvent.click(await button("Try again"));
     expect(await button("Copy link")).toBeInTheDocument();
+  });
+});
+
+describe("guests", () => {
+  beforeEach(() => {
+    account.value = GUEST;
+  });
+  const mine = [...UTAH, "acadia"];
+  const guestLink = (name = "") => `${window.location.origin}${sharePath(mine, name)}`;
+
+  it("have a name, both previews, and Copy and Share for a snapshot link", async () => {
+    localStorage.setItem(SHARE_NAME_KEY, "Rae");
+    open();
+    expect(await screen.findByRole("textbox", { name: /^Your name/ })).toHaveValue("Rae");
+    expect(await screen.findByRole("img", { name: "Rae’s collection. 6 of 63 national parks" })).toBeInTheDocument();
+    expect(screen.getByText("A snapshot of today. Parks you add later need a new link.")).toBeInTheDocument();
+    fireEvent.click(await button("Copy link"));
+    expect(writeText).toHaveBeenCalledWith(guestLink("Rae"));
+    fireEvent.click(await button("Share"));
+    expect(share).toHaveBeenCalledWith({ title: "Rae’s collection", url: guestLink("Rae") });
+    // Not before the copy: setup() puts its own clipboard in place of ours.
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Your page" }));
+    expect(screen.getByRole("region", { name: "Preview of your shared page" })).toHaveTextContent("Rae’s collection");
+    // Nothing of theirs goes near an account's link.
+    expect(vi.mocked(fetch).mock.calls.every(([url]) => url === "/api/share/preview")).toBe(true);
+  });
+
+  it("send the preview in the request body, once typing pauses, and never in an address", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    const name = await screen.findByRole("textbox", { name: /^Your name/ });
+    await waitFor(() => expect(previews).toHaveLength(1));
+    for (const value of ["R", "Ra", "Rae"]) {
+      fireEvent.change(name, { target: { value } });
+      await act(() => vi.advanceTimersByTimeAsync(200));
+    }
+    expect(previews).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(previews).toHaveLength(2);
+    expect(JSON.parse(previews[1].body)).toEqual({ parks: [...mine].sort(), name: "Rae" });
+    expect(previews.every((p) => p.url === "/api/share/preview")).toBe(true);
+    expect(localStorage.getItem(SHARE_NAME_KEY)).toBe("Rae");
+  });
+
+  it.each(["Park", "Badge", "State", "Image"])("are asked to sign up for %s", async (what) => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await button(`${what}, sign up to use`));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("the parks you’ve collected come with you");
+    await user.click(within(dialog).getByRole("button", { name: "Continue with Google" }));
+    expect(google).toHaveBeenCalledOnce();
+  });
+
+  it("always show off everything", async () => {
+    open({ kind: "park", slug: "zion" });
+    expect(await screen.findByRole("img", { name: /^A national parks collection/ })).toBeInTheDocument();
+    fireEvent.click(await button("Copy link"));
+    expect(writeText).toHaveBeenCalledWith(guestLink());
+  });
+
+  it("can copy by hand when copying is blocked", async () => {
+    writeText.mockRejectedValue(new Error("blocked"));
+    open();
+    fireEvent.click(await button("Copy link"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Link" })).toHaveFocus());
+  });
+});
+
+describe("nothing collected", () => {
+  beforeEach(() => localStorage.clear());
+
+  it.each([
+    ["a guest", GUEST],
+    ["someone signed in", SAM],
+  ])("invites %s to the map, and draws nothing", async (_n, who) => {
+    account.value = who;
+    record.state = "new";
+    open();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nothing to share yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the map" })).toHaveAttribute("href", "/");
+    expect([...pictures, ...previews]).toEqual([]);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("still lets someone turn off a link that is on", async () => {
+    open();
+    expect(await screen.findByRole("switch", { name: "Sharing" })).toBeChecked();
+    expect(screen.getByRole("heading", { level: 1, name: "Nothing to share yet" })).toBeInTheDocument();
+  });
+
+  it("keeps the switch there after turning it off", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("switch", { name: "Sharing" }));
+    await user.click(await button("Turn off"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sharing" })).not.toBeChecked());
+  });
+});
+
+describe("while the session is loading", () => {
+  it("shows neither page and asks for nothing", async () => {
+    account.value = { status: "loading", ready: false, user: null };
+    open();
+    await act(async () => {});
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

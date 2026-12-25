@@ -8,13 +8,13 @@ import { wishlistData, wishlistStore } from "@/test/wishlist-store";
 import { WishlistProvider } from "@/components/wishlist/wishlist-context";
 import { PatchGrid } from "@/components/collection/patch-grid";
 import { ParkCardContent } from "@/components/map/park-card";
-import { SHARE_NAME_KEY, ShareButton } from "@/components/share/share-dialog";
+import { ShareButton } from "@/components/share/share-dialog";
 import { SharedCollectionProvider } from "@/components/share/shared-collection-provider";
 import { SharedMilestones } from "@/components/share/shared-milestones";
 import { CollectionProvider } from "@/lib/collection/context";
 import { LocalStorageStore } from "@/lib/collection/local-storage-store";
 import { STORAGE_KEY } from "@/lib/collection/local-storage-store";
-import { orderedCollection } from "@/lib/share";
+import { SHARE_NAME_KEY, orderedCollection } from "@/lib/share";
 
 vi.mock("canvas-confetti", () => {
   const fire = Object.assign(vi.fn(), { reset: vi.fn() });

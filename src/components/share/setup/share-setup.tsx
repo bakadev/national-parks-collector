@@ -10,7 +10,9 @@ import { cardWords, earnedFeature, shareEnding, type CardSize, type CardStyle, t
 import { shareOptions } from "@/lib/share-options";
 import { liveSharePath, useCopyLink, useLiveShare, type LiveShare } from "../use-live-share";
 import { FeaturePicker } from "./feature-picker";
+import { GuestSetup } from "./guest-setup";
 import { LinkControls } from "./link-controls";
+import { AccountNothingToShare, NothingToShare } from "./nothing-to-share";
 import { PageSwitches } from "./page-switches";
 import { ImagePreview, MessagePreview, PagePreview, PreviewPane } from "./preview-pane";
 import { LinkField, SendButtons } from "./send-buttons";
@@ -22,7 +24,12 @@ import { ownerPicture } from "./use-card-picture";
 export function ShareSetup({ initialFeature }: { initialFeature: Feature }) {
   const { status, ready } = useAccount();
   const { collected, hydrated } = useCollection();
-  if (!hydrated || status !== "signed-in" || (collected.size === 0 && !ready)) return <SetupLoading />;
+  if (!hydrated || status === "loading") return <SetupLoading />;
+  if (status === "guest") {
+    return collected.size > 0 ? <GuestSetup slugs={[...collected]} /> : <NothingToShare />;
+  }
+  // On a new device the account's parks take a moment to arrive.
+  if (collected.size === 0) return ready ? <AccountNothingToShare /> : <SetupLoading />;
   return <AccountSetup initialFeature={initialFeature} />;
 }
 

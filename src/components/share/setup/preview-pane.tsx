@@ -19,30 +19,43 @@ const HOST = new URL(SITE_URL).host;
 const stageClass =
   "flex flex-col items-center gap-3 rounded-[18px] bg-muted p-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** What will be sent, three ways. `image` is the last tab's label and contents. */
-export function PreviewPane({ message, page, image }: { message: ReactNode; page: ReactNode; image: ReactNode }) {
+/** What will be sent, three ways. Guests get two, and `locked` in place of the third. */
+export function PreviewPane({
+  message,
+  page,
+  ...last
+}: { message: ReactNode; page: ReactNode } & ({ image: ReactNode } | { locked: ReactNode })) {
+  const locked = "locked" in last;
   return (
     <Tabs.Root defaultValue="message" className="flex flex-col gap-3.5">
-      <Tabs.List aria-label="Preview" activateOnFocus className={segmentedListClass}>
-        <Tabs.Tab value="message" className={segmentClass}>
-          In a message
-        </Tabs.Tab>
-        <Tabs.Tab value="page" className={segmentClass}>
-          Your page
-        </Tabs.Tab>
-        <Tabs.Tab value="image" className={segmentClass}>
-          Image
-        </Tabs.Tab>
-      </Tabs.List>
+      <div className={segmentedListClass}>
+        <Tabs.List aria-label="Preview" activateOnFocus className={cn("flex", locked ? "flex-2" : "flex-1")}>
+          <Tabs.Tab value="message" className={segmentClass}>
+            In a message
+          </Tabs.Tab>
+          <Tabs.Tab value="page" className={segmentClass}>
+            Your page
+          </Tabs.Tab>
+          {!locked && (
+            <Tabs.Tab value="image" className={segmentClass}>
+              Image
+            </Tabs.Tab>
+          )}
+        </Tabs.List>
+        {/* Beside the tabs, not one of them: it opens a sign-up offer. */}
+        {locked && last.locked}
+      </div>
       <Tabs.Panel value="message" className={stageClass}>
         {message}
       </Tabs.Panel>
       <Tabs.Panel value="page" className={stageClass}>
         {page}
       </Tabs.Panel>
-      <Tabs.Panel value="image" className={stageClass}>
-        {image}
-      </Tabs.Panel>
+      {!locked && (
+        <Tabs.Panel value="image" className={stageClass}>
+          {last.image}
+        </Tabs.Panel>
+      )}
     </Tabs.Root>
   );
 }
