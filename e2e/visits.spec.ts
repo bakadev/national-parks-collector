@@ -225,23 +225,3 @@ test("nobody else can see a visit", async ({ page, browser, baseURL }) => {
     expect(await visitor.locator("main").innerText()).not.toMatch(/\d visits?/);
   });
 });
-
-for (const from of ["/parks/zion", "/collection"]) {
-  test(`Collection, after collecting on ${from}, opens that park to add a visit`, async ({ page }) => {
-    await signIn(page, uniqueEmail());
-    await page.goto(from);
-    await waitForHydration(page);
-    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
-    const saved = page.waitForResponse((r) => r.url().endsWith("/api/me/collection/zion") && r.request().method() === "PUT" && r.ok());
-    await page.getByRole("button", { name: from === "/collection" ? /^Collect\s*Zion/ : /^Collect/ }).first().click();
-    await saved;
-    await page.getByRole("dialog", { name: "Zion National Park" }).getByRole("link", { name: "Collection" }).click();
-    await expect(page).toHaveURL(/\/collection\?park=zion$/);
-    const park = page.getByRole("dialog", { name: "Zion", exact: true });
-    await expect(park.getByRole("button", { name: "Add a visit" })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    await park.getByRole("button", { name: "Close" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page).toHaveURL(/\/collection$/);
-  });
-}

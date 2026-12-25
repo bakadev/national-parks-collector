@@ -1,13 +1,12 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { ArrowRight, Check, NotebookPen, Share2, XIcon } from "lucide-react";
+import { Check, NotebookPen, Share2, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { IconLink } from "@/components/icon-link";
 import { MilestoneBadge } from "@/components/milestone-badge";
 import { Patch } from "@/components/patch";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { useVisits } from "@/components/visits/visits-context";
 import { PARKS } from "@/data/parks";
@@ -28,14 +27,14 @@ type CelebrationDialogProps = {
   index: number;
   onAdvance(): void;
   onClose(): void;
-  /** The person is leaving by one of the links. */
-  onLeave(): void;
+  /** The person is leaving for the share page. */
+  onShare(): void;
 };
 
 /** What the share page shows off when it is opened from this step. */
 const stepFeature = (step: CelebrationStep): Feature => (step.kind === "milestone" ? { kind: "badge", id: step.id } : step);
 
-export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose, onLeave }: CelebrationDialogProps) {
+export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose, onShare }: CelebrationDialogProps) {
   const open = index < steps.length;
   // While closing, keep showing the last step so the exit animation has content.
   const shown = Math.min(index, steps.length - 1);
@@ -91,7 +90,7 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose,
               </div>
             )}
 
-            <div className="relative z-10 flex w-full flex-col gap-3">
+            <div className="relative z-10 flex w-full flex-col gap-1.5">
               <Button
                 ref={primaryRef}
                 type="button"
@@ -100,32 +99,14 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose,
               >
                 {last ? "Done" : "Continue"}
               </Button>
-              {/* The park window's row: a wide button, then round outlined icons. */}
-              <div className="flex items-center gap-2.5">
-                <Link
-                  // With the park's own window open: that is where visits are added.
-                  href={step.kind === "park" ? `/collection?park=${step.slug}` : "/collection"}
-                  onClick={onLeave}
-                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-(--map-search-border) px-3 text-[15px] font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-11"
-                >
-                  Collection
-                </Link>
-                <IconLink
-                  href={`/share${shareEnding(stepFeature(step), "art")}`}
-                  label={`Share this ${step.kind === "milestone" ? "badge" : step.kind}`}
-                  icon={Share2}
-                  onClick={onLeave}
-                />
-                {step.kind === "park" && (
-                  <IconLink
-                    href={`/parks/${step.slug}`}
-                    label={`View ${getPark(step.slug)?.name ?? step.slug} park page`}
-                    tip="Park page"
-                    icon={ArrowRight}
-                    onClick={onLeave}
-                  />
-                )}
-              </div>
+              <Link
+                href={`/share${shareEnding(stepFeature(step), "art")}`}
+                onClick={onShare}
+                className={cn(buttonVariants({ variant: "ghost" }), "min-h-11 w-full rounded-full text-[15px] font-semibold")}
+              >
+                <Share2 aria-hidden />
+                Share
+              </Link>
             </div>
 
             <DialogClose

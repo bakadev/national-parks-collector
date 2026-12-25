@@ -120,7 +120,7 @@ describe("collect celebration", () => {
   it("each step can be shared, with Enter still advancing", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
-    const share = () => screen.getByRole("link", { name: /^Share this/ });
+    const share = () => screen.getByRole("link", { name: "Share" });
     expect(share()).toHaveAttribute("href", "/share?f=park-capitol-reef");
     await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toHaveFocus());
     await user.keyboard("{Enter}");
@@ -133,7 +133,7 @@ describe("collect celebration", () => {
     const onFinished = vi.fn();
     const { user } = setup(seeded(), onFinished);
     await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
-    await user.click(screen.getByRole("link", { name: /^Share this/ }));
+    await user.click(screen.getByRole("link", { name: "Share" }));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(onFinished).not.toHaveBeenCalled();
 
@@ -333,10 +333,7 @@ describe("where to add visits", () => {
     vi.spyOn(visitsContext, "useVisits").mockReturnValue({
       state, visitsFor: () => [], add: vi.fn(), update: vi.fn(), remove: vi.fn(), reload: async () => {},
     });
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => void vi.restoreAllMocks());
 
   it("is said with the park, not with what it unlocked", async () => {
     visits("ready");
@@ -354,35 +351,5 @@ describe("where to add visits", () => {
     await user.click(screen.getByRole("button", { name: "toggle zion" }));
     await screen.findByRole("dialog");
     expect(screen.queryByText(WHERE)).toBeNull();
-  });
-});
-
-describe("where to go next", () => {
-  const link = (name: string) => screen.queryByRole("link", { name });
-  afterEach(cleanup);
-
-  it("offers the park in the collection, sharing it, and its page", async () => {
-    const { user } = setup();
-    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
-    expect(link("Collection")).toHaveAttribute("href", "/collection?park=capitol-reef");
-    expect(link("Share this park")).toHaveAttribute("href", "/share?f=park-capitol-reef");
-    expect(link("View Capitol Reef park page")).toHaveAttribute("href", "/parks/capitol-reef");
-
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(link("Collection")).toHaveAttribute("href", "/collection");
-    expect(link("Share this badge")).toBeInTheDocument();
-    expect(link("View Capitol Reef park page")).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(link("Share this state")).toBeInTheDocument();
-  });
-
-  it.each(["Collection", "View Capitol Reef park page"])("%s closes the window without counting as finished", async (name) => {
-    const onFinished = vi.fn();
-    const { user } = setup(seeded(), onFinished);
-    await user.click(screen.getByRole("button", { name: "toggle capitol-reef" }));
-    await user.click(link(name)!);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(onFinished).not.toHaveBeenCalled();
   });
 });

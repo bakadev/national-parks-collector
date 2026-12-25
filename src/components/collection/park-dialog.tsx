@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowRight, Plus, Share2, XIcon } from "lucide-react";
+import { ArrowRight, Plus, Share2, XIcon, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useCollectAction } from "@/components/celebration/celebration-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { IconLink } from "@/components/icon-link";
 import { Patch } from "@/components/patch";
 import { useAccount } from "@/components/session-collection-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { editDraft, isChanged, newDraft, type Draft } from "@/components/visits/visit-draft";
 import { VisitForm } from "@/components/visits/visit-form";
 import { VisitInvite } from "@/components/visits/visit-invite";
@@ -278,5 +279,26 @@ function ParkDialogContent({
         </div>
       )}
     </>
+  );
+}
+
+/** A round outlined icon, named for screen readers and, on hover, for everyone else. */
+function IconLink({ href, label, tip = label, icon: Icon }: { href: string; label: string; tip?: string; icon: LucideIcon }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={300}
+        render={
+          <Link
+            href={href}
+            aria-label={label}
+            className="flex size-12 shrink-0 items-center justify-center rounded-full border border-(--map-search-border) text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:size-11"
+          />
+        }
+      >
+        <Icon aria-hidden className="size-5" />
+      </TooltipTrigger>
+      <TooltipContent className="font-medium">{tip}</TooltipContent>
+    </Tooltip>
   );
 }
