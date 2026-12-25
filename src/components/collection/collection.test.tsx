@@ -551,6 +551,16 @@ describe("the note on how to add visits", () => {
     expect(screen.getByText(HOW)).toBeInTheDocument();
   });
 
+  it("holds its place unseen until it knows who is looking", () => {
+    account.status = "loading";
+    page(["zion"]);
+    expect(screen.getByText(HOW)).not.toBeVisible();
+    cleanup();
+    account.status = "signed-in";
+    page(["zion"]);
+    expect(screen.getByText(HOW)).toBeVisible();
+  });
+
   it("tells a guest it takes an account", () => {
     account.status = "guest";
     page(["zion"]);

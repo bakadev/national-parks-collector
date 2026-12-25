@@ -52,7 +52,11 @@ function HowToAddVisits() {
   const { collected } = useCollection();
   if (collected.size === 0) return null;
   return (
-    <p className="m-0 flex items-start gap-2 text-sm leading-snug text-muted-foreground md:-mt-1 md:text-[15px]">
+    <p
+      className="m-0 flex items-start gap-2 text-sm leading-snug text-muted-foreground md:-mt-1 md:text-[15px]"
+      // Until it knows who is looking it only keeps its place, so a guest never sees the signed-in words.
+      style={status === "loading" ? { visibility: "hidden" } : undefined}
+    >
       <NotebookPen aria-hidden className="mt-px size-[18px] shrink-0 text-accent-text" />
       <span>
         {status === "guest"
