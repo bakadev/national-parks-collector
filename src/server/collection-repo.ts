@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { withWishlist, type CollectionData } from "@/lib/collection/types";
 import { getDb } from "./db/client";
-import { collectedPark, signupMerge, wishlistedPark } from "./db/schema";
+import { collectedPark, signupMerge, visit, wishlistedPark } from "./db/schema";
 import { knownSlug, normalizeCollectedAt } from "./validate";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
@@ -42,20 +42,45 @@ export function getAccountCollection(userId: string): Promise<CollectionData> {
   return readAccount(getDb(), userId);
 }
 
-/** Collects a park (keeping an existing date) or, with null, removes it. Either way it leaves the wishlist. */
-export async function setCollected(userId: string, slug: string, collectedAt: Date | null): Promise<void> {
+const wish = (userId: string, slug: string) => and(eq(wishlistedPark.userId, userId), eq(wishlistedPark.parkSlug, slug));
+
+/** Collects a park, keeping an existing date, and takes it off the wishlist. */
+export async function setCollected(userId: string, slug: string, collectedAt: Date): Promise<void> {
   await getDb().transaction(async (tx) => {
-    if (collectedAt === null) {
-      await tx.delete(collectedPark).where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
-    } else {
-      await tx.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
-    }
-    // Both ways: a wishlist save from another device can land beside a collect, and
-    // un-collecting must not bring that entry back.
-    await tx
-      .delete(wishlistedPark)
-      .where(and(eq(wishlistedPark.userId, userId), eq(wishlistedPark.parkSlug, slug)));
+    await tx.insert(collectedPark).values({ userId, parkSlug: slug, collectedAt }).onConflictDoNothing();
+    await tx.delete(wishlistedPark).where(wish(userId, slug));
   });
+}
+
+/**
+ * Un-collects a park, and its visits with it, but only when the person was told about at least as many as
+ * there are: a tab or device that is out of date must not delete visits it never mentioned.
+ */
+export async function removePark(
+  userId: string,
+  slug: string,
+  visitsSeen: number,
+): Promise<{ removed: true } | { removed: false; visits: number }> {
+  return getDb().transaction(async (tx) => {
+    // Locked first (as adding a visit does), so none can be added between the count and the delete.
+    await lockCollected(tx, userId, slug);
+    const visits = await tx.$count(visit, and(eq(visit.userId, userId), eq(visit.parkSlug, slug)));
+    if (visits > visitsSeen) return { removed: false, visits };
+    await tx.delete(collectedPark).where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)));
+    // A wishlist save from another device can land beside a collect; un-collecting must not bring it back.
+    await tx.delete(wishlistedPark).where(wish(userId, slug));
+    return { removed: true };
+  });
+}
+
+/** Holds the collected park until the transaction ends, so its visits can be counted and changed safely. False when it isn't collected. */
+export async function lockCollected(tx: Db, userId: string, slug: string): Promise<boolean> {
+  const rows = await tx
+    .select({ slug: collectedPark.parkSlug })
+    .from(collectedPark)
+    .where(and(eq(collectedPark.userId, userId), eq(collectedPark.parkSlug, slug)))
+    .for("update");
+  return rows.length > 0;
 }
 
 /** Adds a park to the wishlist (keeping an existing date; a collected park is ignored) or, with null, removes it. */

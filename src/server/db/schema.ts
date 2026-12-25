@@ -1,4 +1,4 @@
-import { boolean, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, foreignKey, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { session, user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -26,6 +26,34 @@ export const wishlistedPark = pgTable(
     addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.parkSlug] })],
+);
+
+/**
+ * One trip to a collected park, as precisely as the person remembers it. Private to the account. It belongs
+ * to the collected park, so it goes with the park or the account.
+ */
+export const visit = pgTable(
+  "visit",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    parkSlug: text("park_slug").notNull(),
+    year: integer("year").notNull(),
+    month: integer("month"),
+    /** Never without a month. */
+    day: integer("day"),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("visit_user_park_idx").on(table.userId, table.parkSlug),
+    foreignKey({
+      name: "visit_collected_park_fk",
+      columns: [table.userId, table.parkSlug],
+      foreignColumns: [collectedPark.userId, collectedPark.parkSlug],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const shareLink = pgTable("share_link", {

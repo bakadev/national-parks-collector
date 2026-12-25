@@ -6,6 +6,7 @@ import {
   getCollection,
   grantSignupMerge,
   mergeSignupCollection,
+  removePark,
   setCollected,
   setWishlisted,
 } from "./collection-repo";
@@ -114,7 +115,7 @@ describe("setCollected", () => {
     await setCollected(id, "zion", new Date("2024-01-01T00:00:00.000Z"));
     await setCollected(id, "zion", new Date("2025-01-01T00:00:00.000Z"));
     expect((await getCollection(id)).parks.zion.collectedAt).toBe("2024-01-01T00:00:00.000Z");
-    await setCollected(id, "zion", null);
+    await removePark(id, "zion", 0);
     expect((await getCollection(id)).parks).toEqual({});
   });
 });
@@ -140,7 +141,7 @@ describe("wishlist", () => {
     const { id } = await createTestUser();
     await setWishlisted(id, "zion", new Date());
     await setCollected(id, "zion", new Date());
-    await setCollected(id, "zion", null);
+    await removePark(id, "zion", 0);
     expect(await getAccountCollection(id)).toEqual({ version: 1, parks: {} });
   });
 
@@ -148,7 +149,7 @@ describe("wishlist", () => {
     const { id } = await createTestUser();
     await setCollected(id, "zion", new Date());
     await setWishlisted(id, "zion", new Date());
-    await setCollected(id, "zion", null);
+    await removePark(id, "zion", 0);
     expect((await getAccountCollection(id)).wishlist).toBeUndefined();
   });
 
@@ -187,7 +188,7 @@ describe("wishlist", () => {
     await setCollected(u.id, "zion", new Date("2026-01-01"));
     // What a wishlist save that checked just before the collect landed leaves behind.
     await testDb().insert(wishlistedPark).values({ userId: u.id, parkSlug: "zion", addedAt: new Date("2026-01-01") });
-    await setCollected(u.id, "zion", null);
+    await removePark(u.id, "zion", 0);
     expect(await getAccountCollection(u.id)).toEqual({ version: 1, parks: {} });
   });
 
@@ -197,7 +198,7 @@ describe("wishlist", () => {
     await setWishlisted(id, "arches", new Date(T));
     const merged = await mergeCollection(id, { zion: { collectedAt: T } });
     expect(merged).toEqual({ version: 1, parks: { zion: { collectedAt: T } }, wishlist: { arches: { addedAt: T } } });
-    await setCollected(id, "zion", null);
+    await removePark(id, "zion", 0);
     expect((await getAccountCollection(id)).wishlist).toEqual({ arches: { addedAt: T } });
   });
 });

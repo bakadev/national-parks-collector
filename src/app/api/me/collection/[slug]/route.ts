@@ -1,4 +1,4 @@
-import { setCollected } from "@/server/collection-repo";
+import { removePark, setCollected } from "@/server/collection-repo";
 import { knownSlug, normalizeCollectedAt } from "@/server/validate";
 import { asRecord, invalid, json, noContent, readJson, requireUser } from "../../_lib";
 
@@ -25,6 +25,8 @@ export async function DELETE(req: Request, { params }: Ctx) {
   if (user instanceof Response) return user;
   const { slug } = await params;
   if (!knownSlug(slug)) return notFound();
-  await setCollected(user.id, slug, null);
-  return noContent();
+  const seen = new URL(req.url).searchParams.get("visits") ?? "";
+  // How many visits the person agreed to delete; anything but a plain number means none.
+  const result = await removePark(user.id, slug, /^\d{1,4}$/.test(seen) ? Number(seen) : 0);
+  return result.removed ? noContent() : json({ error: "has-visits", visits: result.visits }, 409);
 }
