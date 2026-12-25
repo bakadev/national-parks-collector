@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/server/auth";
 import { getCollection as collectionForSharing, setCollected } from "@/server/collection-repo";
-import { user, visit } from "@/server/db/schema";
-import { findShared, startSharing } from "@/server/share-repo";
+import { shareLink, user, visit } from "@/server/db/schema";
+import { findShared, setShareShow, startSharing } from "@/server/share-repo";
 import { addVisit, updateVisit } from "@/server/visit-repo";
 import type { Visit } from "@/lib/visits";
 import { createTestUser, resetDb, testDb } from "@/test/db";
@@ -44,12 +44,12 @@ describe("/api/me/visits", () => {
     expect(added.status).toBe(201);
     expect(added.headers.get("cache-control")).toBe("no-store");
     const saved: Visit = await added.json();
-    expect(saved).toEqual({ id: saved.id, year: 2022, month: 10, day: 14, note: "Gold cottonwoods\nall the way" });
+    expect(saved).toEqual({ id: saved.id, year: 2022, month: 10, day: 14, note: "Gold cottonwoods\nall the way", public: false });
     expect(await list(h)).toEqual({ zion: [saved] });
 
     const edited = await PUT(req("PUT", h, { year: 2021 }), withId(saved.id));
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toEqual({ id: saved.id, year: 2021, month: null, day: null, note: "" });
+    expect(await edited.json()).toEqual({ id: saved.id, year: 2021, month: null, day: null, note: "", public: false });
 
     expect((await DELETE(req("DELETE", h), withId(saved.id))).status).toBe(204);
     expect((await DELETE(req("DELETE", h), withId(saved.id))).status).toBe(204);
@@ -59,7 +59,7 @@ describe("/api/me/visits", () => {
   it("a failed save says nothing of the note or date, since errors are logged", async () => {
     const { id } = await ranger();
     // Postgres refuses a zero byte; the API never lets one through.
-    const bad = { year: 1987, month: null, day: null, note: "SECRET\u0000" };
+    const bad = { year: 1987, month: null, day: null, note: "SECRET\u0000", public: false };
     const saved = await addVisit(id, "zion", { ...bad, note: "" });
     if (typeof saved === "string") throw new Error(saved);
     for (const save of [() => addVisit(id, "zion", bad), () => updateVisit(id, saved.id, bad)]) {
@@ -128,6 +128,42 @@ describe("/api/me/visits", () => {
     expect(await list(h)).toEqual({});
   });
 
+  it("keeps a note private when an older copy of it is saved", async () => {
+    const { headers: h } = await ranger();
+    const put = async (id: string, body: object): Promise<Visit> => (await PUT(req("PUT", h, body), withId(id))).json();
+    const note = { year: 2022, note: "Gold" };
+
+    const kept: Visit = await (await add(h, { ...note, public: true })).json();
+    expect(kept.public).toBe(true);
+    expect(await put(kept.id, { ...note, year: 2021, public: "keep" })).toMatchObject({ year: 2021, public: true });
+
+    expect((await put(kept.id, { ...note, public: false })).public).toBe(false);
+    expect((await put(kept.id, { ...note, year: 2020, public: "keep" })).public).toBe(false);
+    expect((await put(kept.id, { ...note, public: true })).public).toBe(true);
+  });
+
+  it("makes a cleared note private, so the next one starts private", async () => {
+    const { headers: h } = await ranger();
+    const { id }: Visit = await (await add(h, { year: 2022, note: "Gold", public: true })).json();
+    await PUT(req("PUT", h, { year: 2022, note: "", public: "keep" }), withId(id));
+    const again: Visit = await (await PUT(req("PUT", h, { year: 2022, note: "New", public: "keep" }), withId(id))).json();
+    expect(again.public).toBe(false);
+  });
+
+  it("has nothing to keep in a new visit", async () => {
+    const { headers: h } = await ranger();
+    expect((await (await add(h, { year: 2022, note: "Gold", public: "keep" })).json()).public).toBe(false);
+  });
+
+  it("says whether the shared page shows visits, without making a link", async () => {
+    const { id, headers: h } = await ranger();
+    const shown = async () => (await (await GET(req("GET", h))).json()).shown;
+    expect(await shown()).toBe(false);
+    expect(await testDb().select().from(shareLink)).toEqual([]);
+    await setShareShow(id, { visits: true });
+    expect(await shown()).toBe(true);
+  });
+
   it("goes with the account", async () => {
     const { id } = await ranger();
     await addVisit(id, "zion", blank(2022));
@@ -136,7 +172,7 @@ describe("/api/me/visits", () => {
   });
 });
 
-const blank = (year: number) => ({ year, month: null, day: null, note: "" });
+const blank = (year: number) => ({ year, month: null, day: null, note: "", public: false });
 
 describe("removing a park with visits", () => {
   it("refuses, deleting nothing, unless the person was told about every visit", async () => {

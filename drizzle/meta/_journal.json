@@ -43,6 +43,13 @@
       "when": 1798160482852,
       "tag": "0005_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798166093334,
+      "tag": "0006_demonic_corsair",
+      "breakpoints": true
     }
   ]
 }

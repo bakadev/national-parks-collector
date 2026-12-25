@@ -1,4 +1,5 @@
 import { furthestToday, parseVisit } from "@/lib/visits";
+import { showsVisits } from "@/server/share-repo";
 import { knownSlug } from "@/server/validate";
 import { addVisit, listVisits } from "@/server/visit-repo";
 import { asRecord, invalid, json, readJson, requireUser } from "../_lib";
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await requireUser(req);
   if (user instanceof Response) return user;
-  return json({ visits: await listVisits(user.id) });
+  const [visits, shown] = await Promise.all([listVisits(user.id), showsVisits(user.id)]);
+  return json({ visits, shown });
 }
 
 export async function POST(req: Request) {

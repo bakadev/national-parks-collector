@@ -18,13 +18,14 @@ const visit = (id: string, year: number, month: number | null = null, day: numbe
   month,
   day,
   note: "",
+  public: false,
 });
 
 describe("parseVisit", () => {
   it("accepts a full date, a month and a year", () => {
-    expect(parse({ year: 2024, month: 2, day: 29 })).toEqual({ year: 2024, month: 2, day: 29, note: "" });
-    expect(parse({ year: 2024, month: 2 })).toEqual({ year: 2024, month: 2, day: null, note: "" });
-    expect(parse({ year: 1900, month: null, day: null })).toEqual({ year: 1900, month: null, day: null, note: "" });
+    expect(parse({ year: 2024, month: 2, day: 29 })).toEqual({ year: 2024, month: 2, day: 29, note: "", public: false });
+    expect(parse({ year: 2024, month: 2 })).toEqual({ year: 2024, month: 2, day: null, note: "", public: false });
+    expect(parse({ year: 1900, month: null, day: null })).toEqual({ year: 1900, month: null, day: null, note: "", public: false });
   });
 
   it("trims the note's ends and keeps its line breaks", () => {
@@ -51,6 +52,16 @@ describe("parseVisit", () => {
     ["nothing", null],
     ["a list", [2024]],
   ])("refuses %s", (_, raw) => expect(parse(raw)).toBeNull());
+
+  it("is private unless it asks not to be, and always without a note", () => {
+    const base = { year: 2022, note: "Gold" };
+    expect(parse(base)?.public).toBe(false); // from a tab older than the choice
+    expect(parse({ ...base, public: true })?.public).toBe(true);
+    expect(parse({ ...base, public: "keep" })?.public).toBe("keep");
+    expect(parse({ ...base, note: "  ", public: true })?.public).toBe(false);
+    expect(parse({ ...base, note: "", public: "keep" })?.public).toBe(false);
+    expect(parse({ ...base, public: "yes" })).toBeNull();
+  });
 
   it("allows anything that has begun, and nothing that hasn't", () => {
     expect(parse({ year: 2026, month: 12, day: 24 })).not.toBeNull();

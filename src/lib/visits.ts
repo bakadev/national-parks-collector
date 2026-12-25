@@ -1,8 +1,14 @@
 /** As much of a date as someone remembers. A day never comes without its month. */
 export type VisitDate = { year: number; month: number | null; day: number | null };
-/** One trip to a collected park. Private: it never travels with the collection. */
-export type Visit = VisitDate & { id: string; note: string };
-export type VisitInput = VisitDate & { note: string };
+/** One trip to a collected park, for its owner's eyes. What others may see is built by `sharedVisits`. */
+export type Visit = VisitDate & {
+  id: string;
+  note: string;
+  /** The note is on the shared page. */
+  public: boolean;
+};
+/** "keep" leaves the choice as the server has it, so an out-of-date copy can't publish a note again. */
+export type VisitInput = VisitDate & { note: string; public: boolean | "keep" };
 
 export const VISIT_NOTE_MAX = 500;
 export const VISITS_PER_PARK = 200;
@@ -32,7 +38,7 @@ const whole = (value: unknown, min: number, max: number): value is number =>
 /** Untrusted input as a visit, or null when any of it is wrong. */
 export function parseVisit(raw: unknown, today: VisitDate): VisitInput | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { year, month: m, day: d, note: n } = raw as Record<string, unknown>;
+  const { year, month: m, day: d, note: n, public: p = false } = raw as Record<string, unknown>;
   const month = m ?? null;
   const day = d ?? null;
   const text = n ?? "";
@@ -43,7 +49,8 @@ export function parseVisit(raw: unknown, today: VisitDate): VisitInput | null {
   if (typeof text !== "string" || text.includes("\u0000")) return null;
   const note = text.replace(/\r\n?/g, "\n").trim();
   if (noteLength(note) > VISIT_NOTE_MAX) return null;
-  const visit = { year, month, day, note };
+  if (typeof p !== "boolean" && p !== "keep") return null;
+  const visit: VisitInput = { year, month, day, note, public: note !== "" && p };
   return hasBegun(visit, today) ? visit : null;
 }
 

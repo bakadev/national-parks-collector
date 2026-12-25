@@ -6,7 +6,7 @@ import { getDb } from "./db/client";
 import { visit } from "./db/schema";
 import { knownSlug } from "./validate";
 
-const columns = { id: visit.id, year: visit.year, month: visit.month, day: visit.day, note: visit.note };
+const columns = { id: visit.id, year: visit.year, month: visit.month, day: visit.day, note: visit.note, public: visit.public };
 const own = (userId: string, id: string) => and(eq(visit.userId, userId), eq(visit.id, id));
 
 /** Database errors quote what was being saved, and errors are logged: pass on only the code. */
@@ -39,7 +39,7 @@ export async function addVisit(userId: string, slug: string, input: VisitInput):
     if (count >= VISITS_PER_PARK) return "full";
     const [saved] = await tx
       .insert(visit)
-      .values({ id: randomUUID(), userId, parkSlug: slug, ...input })
+      .values({ id: randomUUID(), userId, parkSlug: slug, ...input, public: input.public === true })
       .returning(columns);
     return saved;
   }));
@@ -47,10 +47,11 @@ export async function addVisit(userId: string, slug: string, input: VisitInput):
 
 /** The changed visit, or null when this person has no such visit. */
 export async function updateVisit(userId: string, id: string, input: VisitInput): Promise<Visit | null> {
+  const { public: choice, ...rest } = input;
   const [saved] = await withoutDetails(
     getDb()
       .update(visit)
-      .set({ ...input, updatedAt: new Date() })
+      .set({ ...rest, public: choice === "keep" ? undefined : choice, updatedAt: new Date() })
       .where(own(userId, id))
       .returning(columns)
       .execute(),

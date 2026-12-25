@@ -14,7 +14,7 @@ const { account, api } = vi.hoisted(() => ({
 vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => account.value }));
 vi.mock("@/lib/visits-api", () => ({ visitsApi: api }));
 
-const visit = (id: string, year: number, note = ""): Visit => ({ id, year, month: null, day: null, note });
+const visit = (id: string, year: number, note = ""): Visit => ({ id, year, month: null, day: null, note, public: false });
 const signIn = (id: string, ready = true) => (account.value = { status: "signed-in", user: { id }, ready, refreshUser: vi.fn() });
 const signOut = () => (account.value = { status: "guest", user: null, ready: false });
 
@@ -82,7 +82,7 @@ describe("loading", () => {
   it("refuses a save once signed out, as the server would, so the form can say so", async () => {
     signOut();
     show();
-    const input = { year: 2020, month: null, day: null, note: "" };
+    const input = { year: 2020, month: null, day: null, note: "", public: false };
     await expect(visits.add("zion", input)).rejects.toMatchObject({ status: 401 });
     await expect(visits.update("a", input)).rejects.toMatchObject({ status: 401 });
   });
@@ -131,7 +131,7 @@ describe("loading", () => {
 });
 
 describe("changing visits", () => {
-  const input = { year: 2022, month: null, day: null, note: "" };
+  const input = { year: 2022, month: null, day: null, note: "", public: false };
 
   it("waits for the park itself to be saved before adding to it", async () => {
     signIn("u1");

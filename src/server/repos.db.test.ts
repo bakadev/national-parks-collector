@@ -203,7 +203,7 @@ describe("wishlist", () => {
   });
 });
 
-const ALL_SHOWN = { name: true, map: true, milestones: true };
+const ALL_SHOWN = { name: true, map: true, milestones: true, visits: false };
 
 describe("share", () => {
   it("starts unused: a stable code that opens nothing until it is used", async () => {
@@ -248,7 +248,7 @@ describe("share", () => {
   it("saves each choice on its own", async () => {
     const { id } = await createTestUser();
     expect((await setShareShow(id, { name: false })).show).toEqual({ ...ALL_SHOWN, name: false });
-    expect((await setShareShow(id, { milestones: false })).show).toEqual({ name: false, map: true, milestones: false });
+    expect((await setShareShow(id, { milestones: false })).show).toEqual({ name: false, map: true, milestones: false, visits: false });
     expect((await getShare(id)).state).toBe("new");
   });
 

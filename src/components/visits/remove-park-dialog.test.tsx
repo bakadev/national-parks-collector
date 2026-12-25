@@ -13,7 +13,7 @@ vi.mock("./visits-context", () => ({
   useVisits: () => ({
     state: visits.state,
     reload: visits.reload,
-    visitsFor: () => Array.from({ length: visits.count }, (_, i): Visit => ({ id: `${i}`, year: 2020, month: null, day: null, note: "" })),
+    visitsFor: () => Array.from({ length: visits.count }, (_, i): Visit => ({ id: `${i}`, year: 2020, month: null, day: null, note: "", public: false })),
   }),
 }));
 

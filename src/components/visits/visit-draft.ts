@@ -23,13 +23,13 @@ export function changeDraft(d: Draft, change: Partial<Fields>): Draft {
   return { ...next, day: Math.min(next.day, daysInMonth(next.year, next.month)) };
 }
 
-export function draftInput({ precision, year, month, day, note }: Draft): VisitInput {
+export function draftInput({ id, precision, year, month, day, note }: Draft): VisitInput {
   const date: VisitDate = {
     year,
     month: precision === "year" ? null : month,
     day: precision === "day" ? day : null,
   };
-  return { ...date, note: note.trim() };
+  return { ...date, note: note.trim(), public: id === null ? false : "keep" };
 }
 
 export function isChanged(d: Draft): boolean {

@@ -29,8 +29,8 @@ export const wishlistedPark = pgTable(
 );
 
 /**
- * One trip to a collected park, as precisely as the person remembers it. Private to the account. It belongs
- * to the collected park, so it goes with the park or the account.
+ * One trip to a collected park, as precisely as the person remembers it. Private to the account, but for what
+ * the owner puts on their shared page. It belongs to the collected park, so it goes with the park or the account.
  */
 export const visit = pgTable(
   "visit",
@@ -43,6 +43,8 @@ export const visit = pgTable(
     /** Never without a month. */
     day: integer("day"),
     note: text("note").notNull().default(""),
+    /** The owner chose to put this note on their shared page. Never true without a note. */
+    public: boolean("public").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -68,6 +70,8 @@ export const shareLink = pgTable("share_link", {
   showName: boolean("show_name").notNull().default(true),
   showMap: boolean("show_map").notNull().default(true),
   showMilestones: boolean("show_milestones").notNull().default(true),
+  /** Visit counts and dates. Off until chosen, unlike the rest. */
+  showVisits: boolean("show_visits").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

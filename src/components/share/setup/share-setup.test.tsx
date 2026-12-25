@@ -102,7 +102,7 @@ beforeEach(() => {
   localStorage.clear();
   desktop = true;
   account.value = SAM;
-  record = { code: "abcdefghij", state: "on", show: { name: true, map: true, milestones: true } };
+  record = { code: "abcdefghij", state: "on", show: { name: true, map: true, milestones: true, visits: false } };
   patches = [];
   pictures = [];
   previews = [];
@@ -221,7 +221,7 @@ describe("choosing and previewing", () => {
 
   it("shows the real page, view-only, and says what is on it", async () => {
     const user = userEvent.setup();
-    record.show = { name: true, map: false, milestones: true };
+    record.show = { name: true, map: false, milestones: true, visits: false };
     const { container } = open();
     await user.click(await screen.findByRole("tab", { name: "Your page" }));
     expect(screen.getByText(/^Friends see your name, \d+ milestones and 6 patches\.$/)).toBeInTheDocument();

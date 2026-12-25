@@ -31,7 +31,7 @@ describe("collectionCsv", () => {
 });
 
 describe("visits in the file", () => {
-  const visit = (year: number, month: number | null, day: number | null, note = "") => ({ id: `${year}`, year, month, day, note });
+  const visit = (year: number, month: number | null, day: number | null, note = "") => ({ id: `${year}`, year, month, day, note, public: false });
   const zion = { version: 1 as const, parks: { zion: { collectedAt: on(2024, 5, 9) } } };
   const lines = (note: string) => collectionCsv(zion, { zion: [visit(2022, 10, 14, note)] }).split("Park,Visit date,Note\r\n")[1];
 

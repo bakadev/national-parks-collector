@@ -495,7 +495,7 @@ describe("visit counts on patches", () => {
   const counts = (count: number) => ({
     state: "ready" as const,
     visitsFor: (slug: string) =>
-      slug === "zion" ? Array.from({ length: count }, (_, i) => ({ id: `${i}`, year: 2020, month: null, day: null, note: "" })) : [],
+      slug === "zion" ? Array.from({ length: count }, (_, i) => ({ id: `${i}`, year: 2020, month: null, day: null, note: "", public: false })) : [],
     add: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),

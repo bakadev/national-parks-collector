@@ -43,7 +43,7 @@ async function find(userId: string): Promise<Share | undefined> {
   return {
     code: row.code,
     state: row.enabled ? "on" : row.used ? "off" : "new",
-    show: { name: row.showName, map: row.showMap, milestones: row.showMilestones },
+    show: { name: row.showName, map: row.showMap, milestones: row.showMilestones, visits: row.showVisits },
   };
 }
 
@@ -56,6 +56,11 @@ export async function getShare(userId: string): Promise<Share> {
     await getDb().insert(shareLink).values({ userId, code }).onConflictDoNothing({ target: shareLink.userId });
     return (await find(userId))!;
   });
+}
+
+/** Whether visit counts and dates are on the shared page. Unlike `getShare`, never creates a link. */
+export async function showsVisits(userId: string): Promise<boolean> {
+  return (await find(userId))?.show.visits ?? false;
 }
 
 /** The owner's own switch. */
@@ -83,7 +88,7 @@ export async function setShareShow(userId: string, show: Partial<ShareShow>): Pr
   await getShare(userId);
   await getDb()
     .update(shareLink)
-    .set({ showName: show.name, showMap: show.map, showMilestones: show.milestones })
+    .set({ showName: show.name, showMap: show.map, showMilestones: show.milestones, showVisits: show.visits })
     .where(eq(shareLink.userId, userId));
   return (await find(userId))!;
 }

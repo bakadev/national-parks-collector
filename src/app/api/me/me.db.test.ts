@@ -318,7 +318,7 @@ describe("/api/me share", () => {
 
   it("creates, uses, toggles and resets the link", async () => {
     const h = await signedIn();
-    const show = { name: true, map: true, milestones: true };
+    const show = { name: true, map: true, milestones: true, visits: false };
     const first = await (await getShare(req("GET", undefined, h))).json();
     expect(first).toEqual({ code: expect.stringMatching(/^[A-Za-z0-9_-]{10}$/), state: "new", show });
 
@@ -331,6 +331,9 @@ describe("/api/me share", () => {
 
     expect((await patch(h, { use: true })).state).toBe("off");
     expect((await patch(h, { show: { name: false } })).show).toEqual({ ...show, name: false });
+    // Showing visits is a choice about the page, not a way of turning the link on.
+    const other = await signedIn();
+    expect(await patch(other, { show: { visits: true } })).toMatchObject({ state: "new", show: { ...show, visits: true } });
 
     const reset = await (await resetShare(req("POST", undefined, h))).json();
     expect(reset.state).toBe("off");

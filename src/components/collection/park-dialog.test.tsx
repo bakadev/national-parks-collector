@@ -19,9 +19,9 @@ vi.mock("@/components/session-collection-provider", () => ({ useAccount: () => a
 vi.mock("@/components/visits/visits-context", () => ({ useVisits: () => held.value }));
 vi.mock("@/lib/auth-client", () => ({ signInWithGoogle: signIn }));
 
-const GOLD: Visit = { id: "a", year: 2022, month: 10, day: 14, note: "Gold cottonwoods\n<b>all</b> the way" };
-const RAIN: Visit = { id: "b", year: 2019, month: 4, day: null, note: "" };
-const FIRST: Visit = { id: "c", year: 2014, month: null, day: null, note: "" };
+const GOLD: Visit = { id: "a", year: 2022, month: 10, day: 14, note: "Gold cottonwoods\n<b>all</b> the way", public: false };
+const RAIN: Visit = { id: "b", year: 2019, month: 4, day: null, note: "", public: false };
+const FIRST: Visit = { id: "c", year: 2014, month: null, day: null, note: "", public: false };
 
 let desktop = true;
 let visits: { state: VisitsValue["state"]; add: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> };
@@ -147,7 +147,7 @@ describe("adding a visit", () => {
     await choose(user, "Day", "14");
     await user.type(screen.getByLabelText("Note (optional)"), "Gold{enter}leaves");
     await user.click(button("Save visit"));
-    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2022, month: 10, day: 14, note: "Gold\nleaves" });
+    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2022, month: 10, day: 14, note: "Gold\nleaves", public: false });
     await waitFor(() => expect(button("Add a visit")).toHaveFocus());
   });
 
@@ -160,7 +160,7 @@ describe("adding a visit", () => {
     expect(screen.queryByLabelText("Day")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Month" })).toHaveTextContent("December");
     await user.click(button("Save visit"));
-    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2026, month: 12, day: null, note: "" });
+    expect(visits.add).toHaveBeenCalledWith("zion", { year: 2026, month: 12, day: null, note: "", public: false });
   });
 
   it("offers only days the month has", async () => {
@@ -284,7 +284,7 @@ describe("changing visits", () => {
     expect(screen.getByRole("combobox", { name: "Month" })).toHaveTextContent("April");
     await user.type(screen.getByLabelText("Note (optional)"), "Rain");
     await user.click(button("Save visit"));
-    expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain" });
+    expect(visits.update).toHaveBeenCalledWith("b", { year: 2019, month: 4, day: null, note: "Rain", public: "keep" });
   });
 
   it("deletes one without a note at once", async () => {

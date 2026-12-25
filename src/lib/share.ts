@@ -34,8 +34,8 @@ export const SHARE_NAME_KEY = "parks-collector:share-name";
 
 /** A link that was never used, one that opens, and one its owner turned off. */
 export type ShareState = "new" | "on" | "off";
-/** What the owner lets the shared page show. The patches always show. */
-export type ShareShow = { name: boolean; map: boolean; milestones: boolean };
+/** What the owner lets the shared page show. The patches always show; `visits` is their counts and dates. */
+export type ShareShow = { name: boolean; map: boolean; milestones: boolean; visits: boolean };
 /** A signed-in user's share link, for their own eyes. */
 export type Share = { code: string; state: ShareState; show: ShareShow };
 

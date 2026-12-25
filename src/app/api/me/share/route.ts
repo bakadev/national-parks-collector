@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   return json(await getShare(user.id));
 }
 
-const SHOW_KEYS = ["name", "map", "milestones"];
+const SHOW_KEYS = ["name", "map", "milestones", "visits"];
 
 /** A `show` change: at least one known choice, all booleans. */
 function readShow(value: unknown): Partial<ShareShow> | null {
