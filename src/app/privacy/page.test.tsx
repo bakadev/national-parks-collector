@@ -61,14 +61,39 @@ describe("Privacy page", () => {
     );
   });
 
-  it("says guests stay in this browser", () => {
+  const section = (name: string) => {
     render(<PrivacyPage />);
-    expect(document.body.textContent).toMatch(/only in this browser/);
+    return screen.getByRole("heading", { name }).parentElement!.textContent!.replace(/\s+/g, " ");
+  };
+
+  it("says guests stay in this browser, except to draw a share preview", () => {
+    const text = section("Without an account");
+    expect(text).toMatch(/only in this browser/);
+    expect(text).toContain(
+      "If you open the Share page, your collected parks and any name you type there are sent to our server to draw the preview. We don’t store or log them.",
+    );
+    expect(text).toContain("A guest link holds your parks and name in the link itself, so anyone who has it can see them, and we can’t turn it off.");
+  });
+
+  it("says what sharing shows, what turns it on, what the switches hide, and that cards may be kept", () => {
+    const text = section("Who can see it");
+    expect(text).toContain("Copying or sharing your link turns sharing on. Previewing it never does.");
+    expect(text).toContain("the map and the milestones you’ve earned");
+    expect(text).toContain("You choose whether your name, the map and your milestones are shown.");
+    expect(text).toContain("Hiding your name also takes it off the link’s card and picture.");
+    expect(text).toContain("never the dates you collected them");
+    expect(text).toContain("the app you send it in fetches a card with a picture");
+    expect(text).toContain("may keep its copy, even after you turn sharing off or change what’s shown");
+    expect(text).toContain("turn sharing off at any time on the Share page or your account page");
+  });
+
+  it("says the choice of what to show is stored", () => {
+    expect(section("With an account")).toContain("Your share link code, whether sharing is on, and what your shared page shows.");
   });
 
   it("says who can see a shared page", () => {
     render(<PrivacyPage />);
-    expect(document.body.textContent).toMatch(/anyone with the link can see your display name and the parks you.ve collected/);
+    expect(document.body.textContent).toMatch(/anyone with the link can see your display name, the parks\s+you.ve collected/);
   });
 
   it("explains deletion and links to the account page", () => {

@@ -45,7 +45,7 @@ test.describe("want to go", { tag: "@webkit" }, () => {
     await expect(patches(page)).toHaveCount(1);
 
     // Never on the shared page, whoever opens it.
-    const share = await page.request.get("/api/me/share");
+    const share = await page.request.patch("/api/me/share", { data: { use: true } });
     const { code } = await share.json();
     expect(code).toMatch(/^[A-Za-z0-9_-]{10}$/);
     const visitor = await browser.newContext({ baseURL, reducedMotion: "reduce" });

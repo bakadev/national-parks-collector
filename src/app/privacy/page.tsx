@@ -27,8 +27,13 @@ export default function PrivacyPage() {
 
       <Section title="Without an account">
         <p className={P}>
-          Your collected parks are saved only in this browser, in its local storage. Nothing about your collection is
-          sent to us. Live park info from the National Park Service is fetched by our server, not by your browser.
+          Your collected parks are saved only in this browser, in its local storage. Live park info from the National
+          Park Service is fetched by our server, not by your browser.
+        </p>
+        <p className={P}>
+          If you open the Share page, your collected parks and any name you type there are sent to our server to draw
+          the preview. We don’t store or log them. A guest link holds your parks and name in the link itself, so anyone
+          who has it can see them, and we can’t turn it off.
         </p>
       </Section>
 
@@ -38,7 +43,7 @@ export default function PrivacyPage() {
           <li>Your name, email address and profile photo link, from Google.</li>
           <li>The parks you collect, and when you collected them.</li>
           <li>The parks you want to visit, and when you added them.</li>
-          <li>Your share link code, and whether sharing is on.</li>
+          <li>Your share link code, whether sharing is on, and what your shared page shows.</li>
           <li>Your sign-in sessions, which include your IP address and browser user agent.</li>
           <li>The sign-in tokens Google gives us (used only to confirm it&rsquo;s you).</li>
         </ul>
@@ -51,9 +56,19 @@ export default function PrivacyPage() {
 
       <Section title="Who can see it">
         <p className={P}>
-          Only you, unless you turn on sharing. If you do, anyone with the link can see your display name and the parks
-          you&rsquo;ve collected. Nothing else is public. Your “{WISHLIST_LABEL}” list is never
-          shown on your shared page. You can turn sharing off at any time on your account page.
+          Only you, unless you turn on sharing. Copying or sharing your link turns sharing on. Previewing it never does.
+          Then anyone with the link can see your display name, the parks you’ve collected and the order you collected
+          them in, the map and the milestones you’ve earned, but never the dates you collected them. Nothing else is
+          public. Your “{WISHLIST_LABEL}” list is never shown on your shared page.
+        </p>
+        <p className={P}>
+          You choose whether your name, the map and your milestones are shown. Hiding your name also takes it off the
+          link’s card and picture. You can turn sharing off at any time on the Share page or your account page.
+        </p>
+        <p className={P}>
+          When you send a link, the app you send it in fetches a card with a picture: your name if it’s shown, how many
+          parks you’ve collected, and the patches, map, badge or state you chose. That app may keep its copy, even
+          after you turn sharing off or change what’s shown.
         </p>
       </Section>
 

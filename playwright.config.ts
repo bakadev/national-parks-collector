@@ -9,6 +9,9 @@ const BASE_URL = `http://${HOST}:${PORT}`;
 // exceeds (late tests then never learn who is signed in). Each worker is its own client, as behind a proxy.
 const CLIENT_IP = `10.0.${Math.floor(Number(process.env.TEST_WORKER_INDEX ?? 0) / 250)}.${(Number(process.env.TEST_WORKER_INDEX ?? 0) % 250) + 1}`;
 
+// Headless Chrome refuses to copy without this; WebKit allows it on a click and does not know the names.
+const CLIPBOARD = ["clipboard-read", "clipboard-write"];
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -27,9 +30,9 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, permissions: CLIPBOARD },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"], permissions: CLIPBOARD } },
     // WebKit: the phone scenarios plus the state-fill check (see e2e/collect.spec.ts).
     { name: "Mobile Safari", use: { ...devices["iPhone 14"] }, grep: /@webkit/ },
   ],

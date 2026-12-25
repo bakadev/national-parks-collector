@@ -68,12 +68,13 @@ test.describe("accounts", { tag: "@webkit" }, () => {
       await other.close();
     }
 
-    // The share dialog's live link shows the name and both parks.
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Share your collection" });
-    const link = dialog.getByLabel("Link");
+    // The live link, once copied, shows the name and both parks.
+    await page.getByRole("main").getByRole("link", { name: "Share", exact: true }).click();
+    const link = page.getByRole("textbox", { name: "Link" });
     await expect(link).toHaveValue(/\/c\/[A-Za-z0-9_-]{10}$/);
     const sharePath = new URL(await link.inputValue()).pathname;
+    await page.getByRole("button", { name: "Copy link" }).click();
+    await expect(page.getByRole("switch", { name: "Sharing" })).toBeChecked();
     await page.goto(sharePath);
     await expect(page.getByRole("heading", { level: 1, name: `${NAME}’s collection` })).toBeVisible();
     const patches = page.getByRole("region", { name: "Patches" });
@@ -84,9 +85,10 @@ test.describe("accounts", { tag: "@webkit" }, () => {
     // Turning sharing off on /account takes the link down.
     await page.goto("/account");
     await waitForHydration(page);
-    const toggle = page.getByRole("switch", { name: "Share my collection" });
+    const toggle = page.getByRole("switch", { name: "Sharing" });
     await expect(toggle).toBeChecked();
     await toggle.click();
+    await page.getByRole("dialog", { name: "Turn off sharing?" }).getByRole("button", { name: "Turn off" }).click();
     await expect(toggle).not.toBeChecked();
     await expect(toggle).toBeEnabled();
     await page.goto(sharePath);
