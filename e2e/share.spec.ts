@@ -107,22 +107,6 @@ test.describe("sharing", { tag: "@webkit" }, () => {
     }
   });
 
-  test("Share on a celebration opens with that park chosen", async ({ page }) => {
-    await signIn(page, uniqueEmail());
-    await page.goto("/parks/zion");
-    await waitForHydration(page);
-    // Collect only once the session is known, so Zion goes to the account, not the guest copy.
-    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
-    const saved = page.waitForResponse((r) => r.url().endsWith("/api/me/collection/zion") && r.request().method() === "PUT" && r.ok());
-    await page.getByRole("button", { name: /^Collect/ }).first().click();
-    await saved;
-    await page.getByRole("dialog", { name: "Zion National Park" }).getByRole("link", { name: "Share" }).click();
-    await expect(page).toHaveURL(/\/share\?f=park-zion$/);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("radio", { name: "Zion", exact: true })).toBeChecked();
-    await expect(page.getByRole("img", { name: `Zion, collected by ${NAME}. 1 of 63 national parks` })).toBeVisible();
-  });
-
   test("the shared page shows that collection only, view-only, in the server HTML", async ({ page, request }) => {
     // The visitor has their own, different collection.
     await seedCollection(page, ["acadia"]);

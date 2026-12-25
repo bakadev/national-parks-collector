@@ -166,7 +166,7 @@ _(Append entries as you go: date, task, what changed, why.)_
   - **Cards already sent** keep their picture in most apps, which hold their own copy.
   - **Crawlers.** `robots.txt` lets facebookexternalhit, Twitterbot, Slackbot-LinkExpanding, Discordbot, WhatsApp, LinkedInBot and TelegramBot read `/c/` and `/share`. Telegram publishes no name, so that one is from practice. Apple does not say what Messages uses. **After release, paste a real link into iMessage and one other app.**
   - **One set of controls (superseded 2026-12-24: `/account` no longer has sharing).** `LinkControls` (switch, reset and their confirmations) is used by `/share` and `/account`, so the two can't drift. Reset is offered while sharing is off too.
-  - **Celebrations** have a Share button on each step. Taking it skips the sign-up sheet and doesn't count as a showing.
+  - **Celebrations** offer only Continue or Done (owner, 2026-12-24). They had a Share button on each step; the owner found the window too busy. Sharing starts from `/share` and the other Share buttons.
   - **Patch shape** is always 100:120 (`patch-shape.ts`); unit and browser tests check it, after a mockup stretched some.
   - **Wishlist** still never appears on a shared page, card or picture.
 

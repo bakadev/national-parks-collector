@@ -44,10 +44,7 @@ export function CelebrationProvider({
   onFinished,
 }: {
   children: ReactNode;
-  /**
-   * Called once when a session closes, with the steps that were actually shown (not skipped ones).
-   * Not called when the person leaves it to share: they are on their way to another page.
-   */
+  /** Called once when a session closes, with the steps that were actually shown (not skipped ones). */
   onFinished?: (shown: CelebrationStep[]) => void;
 }) {
   const [session, setSession] = useState<Session>(CLOSED);
@@ -110,11 +107,6 @@ export function CelebrationProvider({
     if (seen.current.id === session.id && seen.current.steps.length > 0) onFinishedRef.current?.(seen.current.steps);
   });
 
-  const share = () => {
-    finishedId.current = session.id;
-    close();
-  };
-
   const [removing, setRemoving] = useState<{ park: RemovePark | null; open: boolean }>({ park: null, open: false });
   const askToRemove = useCallback((park: RemovePark) => setRemoving({ park, open: true }), []);
   const doneAsking = () => setRemoving((r) => ({ ...r, open: false }));
@@ -142,7 +134,6 @@ export function CelebrationProvider({
         index={shown.length}
         onAdvance={advance}
         onClose={close}
-        onShare={share}
       />
       <RemoveParkDialog
         {...removing}

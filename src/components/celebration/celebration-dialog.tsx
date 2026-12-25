@@ -1,12 +1,11 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Check, NotebookPen, Share2, XIcon } from "lucide-react";
-import Link from "next/link";
+import { Check, NotebookPen, XIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { MilestoneBadge } from "@/components/milestone-badge";
 import { Patch } from "@/components/patch";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { useVisits } from "@/components/visits/visits-context";
 import { PARKS } from "@/data/parks";
@@ -15,7 +14,6 @@ import { useCollection } from "@/lib/collection/context";
 import { formatCollectedDate } from "@/lib/format";
 import { MILESTONES, milestoneProgress } from "@/lib/milestones";
 import { getPark, parkFullName } from "@/lib/parks";
-import { shareEnding, type Feature } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import type { CelebrationStep } from "./celebration-context";
 
@@ -27,14 +25,9 @@ type CelebrationDialogProps = {
   index: number;
   onAdvance(): void;
   onClose(): void;
-  /** The person is leaving for the share page. */
-  onShare(): void;
 };
 
-/** What the share page shows off when it is opened from this step. */
-const stepFeature = (step: CelebrationStep): Feature => (step.kind === "milestone" ? { kind: "badge", id: step.id } : step);
-
-export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose, onShare }: CelebrationDialogProps) {
+export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose }: CelebrationDialogProps) {
   const open = index < steps.length;
   // While closing, keep showing the last step so the exit animation has content.
   const shown = Math.min(index, steps.length - 1);
@@ -90,24 +83,14 @@ export function CelebrationDialog({ sessionId, steps, index, onAdvance, onClose,
               </div>
             )}
 
-            <div className="relative z-10 flex w-full flex-col gap-1.5">
-              <Button
-                ref={primaryRef}
-                type="button"
-                onClick={onAdvance}
-                className="min-h-12 w-full rounded-full text-base font-semibold"
-              >
-                {last ? "Done" : "Continue"}
-              </Button>
-              <Link
-                href={`/share${shareEnding(stepFeature(step), "art")}`}
-                onClick={onShare}
-                className={cn(buttonVariants({ variant: "ghost" }), "min-h-11 w-full rounded-full text-[15px] font-semibold")}
-              >
-                <Share2 aria-hidden />
-                Share
-              </Link>
-            </div>
+            <Button
+              ref={primaryRef}
+              type="button"
+              onClick={onAdvance}
+              className="relative z-10 min-h-12 w-full rounded-full text-base font-semibold"
+            >
+              {last ? "Done" : "Continue"}
+            </Button>
 
             <DialogClose
               render={
