@@ -300,6 +300,28 @@ describe("copy and share", () => {
     expect(screen.queryByRole("button", { name: /Copy link|Link copied/ })).toBeNull();
   });
 
+  it.each(["Copy link", "Share"])("says so when the link was reset somewhere else before %s", async (name) => {
+    open();
+    const send = await button(name);
+    record.code = "zyxwvutsrq";
+    fireEvent.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your link was reset, so the one you just used won’t open. Send this new one.");
+    expect(screen.getByRole("textbox", { name: "Link" })).toHaveValue(`${window.location.origin}/c/zyxwvutsrq`);
+    // Sending the new one settles it.
+    fireEvent.click(await button("Copy link"));
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/c/zyxwvutsrq`);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("does not warn after a reset made here", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await button("Reset link"));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reset link" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Link" })).not.toHaveValue(LINK));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it.each([["desktop", true], ["phone", false]])("puts the link in reach when copying is blocked (%s)", async (_n, wide) => {
     desktop = wide;
     record.state = "new";

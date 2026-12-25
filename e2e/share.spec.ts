@@ -111,6 +111,8 @@ test.describe("sharing", { tag: "@webkit" }, () => {
     await signIn(page, uniqueEmail());
     await page.goto("/parks/zion");
     await waitForHydration(page);
+    // Collect only once the session is known, so Zion goes to the account, not the guest copy.
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/me/collection/zion") && r.request().method() === "PUT" && r.ok());
     await page.getByRole("button", { name: /^Collect/ }).first().click();
     await saved;

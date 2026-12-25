@@ -22,7 +22,7 @@ describe("GET /share/image", () => {
       feature: { kind: "all" },
       style: "art",
       size: "card",
-    });
+    }, expect.any(AbortSignal));
   });
 
   it.each(["", "?c=nope", "?c=1AAAAAAAAAAA"])("is 404 for a link that can't be read: %s", async (query) => {

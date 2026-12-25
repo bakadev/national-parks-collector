@@ -41,5 +41,5 @@ export async function POST(req: Request) {
   if (!Array.isArray(parks) || parks.length === 0 || !parks.every(knownSlug) || typeof name !== "string") {
     return noPicture(400);
   }
-  return pictureResponse(guestCard([...new Set(parks)], cleanShareName(name)));
+  return pictureResponse(req, guestCard([...new Set(parks)], cleanShareName(name)));
 }

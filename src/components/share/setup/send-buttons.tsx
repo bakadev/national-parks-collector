@@ -27,6 +27,15 @@ export function SendButtons({ copied, onCopy, onShare }: { copied: boolean; onCo
   );
 }
 
+/** Shown when the link just sent turned out to be an old one. */
+export function LinkReplaced() {
+  return (
+    <p role="alert" className="text-sm font-semibold text-destructive">
+      Your link was reset, so the one you just used won’t open. Send this new one.
+    </p>
+  );
+}
+
 /** The link itself, for copying by hand. */
 export function LinkField({ id, url, className }: { id: string; url: string; className?: string }) {
   return (

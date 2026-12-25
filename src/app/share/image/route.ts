@@ -9,5 +9,5 @@ export async function GET(req: Request) {
   const query = new URL(req.url).searchParams;
   const parks = decodeShare(query.get("c"));
   if (!parks || parks.length === 0) return noPicture();
-  return pictureResponse(guestCard(parks, cleanShareName(query.get("n"))));
+  return pictureResponse(req, guestCard(parks, cleanShareName(query.get("n"))));
 }

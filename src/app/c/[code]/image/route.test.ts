@@ -35,7 +35,7 @@ describe("GET /c/[code]/image", () => {
       feature: { kind: "park", slug: "zion" },
       style: "map",
       size: "card",
-    });
+    }, expect.any(AbortSignal));
   });
 
   it("never sees a hidden name", async () => {

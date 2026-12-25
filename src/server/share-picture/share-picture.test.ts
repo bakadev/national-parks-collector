@@ -148,6 +148,41 @@ describe("the maker", () => {
     expect(draw).toHaveBeenCalledTimes(22);
   });
 
+  it("gives up a place in the queue once nobody is waiting for it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const releases: Array<() => void> = [];
+    const draw = vi.fn(async (i: CardInput) => {
+      await new Promise<void>((r) => releases.push(r));
+      return Buffer.from(i.name!);
+    });
+    const make = createCardMaker(draw, async () => fallback);
+    const people = Array.from({ length: 22 }, () => new AbortController());
+    const all = people.map((p, i) => make(of(i), p.signal).then(String, (e: Error) => e.name));
+    // Two people want 5: one of them leaving changes nothing.
+    const other = make(of(5), new AbortController().signal).then(String);
+    for (const i of [1, 5, 6, 7]) people[i].abort();
+    // Their places are free at once, and asking for a dropped one starts it afresh.
+    const late = [make(of(6)), make(of(30))].map((p) => p.then(String));
+    await expect(make(of(31))).rejects.toBeInstanceOf(BusyError);
+
+    let done = false;
+    const settled = Promise.all([...all, other, ...late]).finally(() => (done = true));
+    while (!done) {
+      releases.splice(0).forEach((r) => r());
+      await new Promise((r) => setTimeout(r));
+    }
+    const results = await settled;
+    expect(results.slice(-3)).toEqual(["N5", "N6", "N30"]);
+    expect([results[6], results[7]]).toEqual(["GoneError", "GoneError"]);
+    // 1 was already being drawn, so it is finished and kept. 7 was never drawn.
+    const drawn = draw.mock.calls.map(([i]) => i.name);
+    expect(drawn).toContain("N1");
+    expect(drawn).not.toContain("N7");
+    expect(new Set(drawn).size).toBe(drawn.length);
+    // Leaving is not a failure.
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
   it("remembers forty pictures, dropping the one used longest ago", async () => {
     const draw = vi.fn(async (i: CardInput) => Buffer.from(i.name!));
     const make = createCardMaker(draw, async () => fallback);

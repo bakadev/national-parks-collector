@@ -40,7 +40,7 @@ describe("POST /api/share/preview", () => {
       feature: { kind: "all" },
       style: "art",
       size: "card",
-    });
+    }, expect.any(AbortSignal));
   });
 
   it.each([

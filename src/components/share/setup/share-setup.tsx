@@ -15,7 +15,7 @@ import { LinkControls } from "./link-controls";
 import { AccountNothingToShare, NothingToShare } from "./nothing-to-share";
 import { PageSwitches } from "./page-switches";
 import { ImagePreview, MessagePreview, PagePreview, PreviewPane } from "./preview-pane";
-import { LinkField, SendButtons } from "./send-buttons";
+import { LinkField, LinkReplaced, SendButtons } from "./send-buttons";
 import { Group, SetupLayout, SetupLoading } from "./setup-layout";
 import { StylePicker } from "./style-picker";
 import { ownerPicture } from "./use-card-picture";
@@ -176,6 +176,7 @@ function Send({
           </Button>
         </div>
       )}
+      {live.replaced && state === "on" && <LinkReplaced />}
       <p role="status" className="text-sm text-muted-foreground empty:hidden max-md:text-center max-md:text-[13px]">
         {state === "off" && "Sharing is off. Nobody can open your link."}
         {state === "new" && !notOn && "Copying or sharing turns your link on."}

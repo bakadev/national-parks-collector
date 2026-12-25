@@ -144,7 +144,7 @@ describe("app shell", () => {
     expect(rules[0]).toEqual({ userAgent: "*", disallow: "/" });
     expect(rules.slice(1)).toEqual([
       {
-        userAgent: ["facebookexternalhit", "Twitterbot", "Slackbot-LinkExpanding", "Discordbot", "WhatsApp", "LinkedInBot"],
+        userAgent: ["facebookexternalhit", "Twitterbot", "Slackbot-LinkExpanding", "Discordbot", "WhatsApp", "LinkedInBot", "TelegramBot"],
         allow: ["/c/", "/share"],
         disallow: "/",
       },

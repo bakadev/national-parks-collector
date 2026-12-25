@@ -9,7 +9,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
   const shared = await lookUpShared((await params).code);
   if (!shared) return noPicture();
   const query = new URL(req.url).searchParams;
-  return pictureResponse({
+  return pictureResponse(req, {
     parks: shared.parks,
     ordered: true,
     name: shared.name,

@@ -221,6 +221,18 @@ describe("sharing card", () => {
     expect(screen.getByLabelText("Link")).toHaveValue(`${window.location.origin}/c/abc123`);
   });
 
+  test("Copy says so when the link was reset somewhere else", async () => {
+    routes({
+      "GET /api/me/share": { json: { code: "abc123", state: "on" } },
+      "PATCH /api/me/share": { json: { code: "zzz999", state: "on" } },
+    });
+    render(<AccountView />);
+    await userEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your link was reset, so the one you just used won’t open. Send this new one.");
+    expect(JSON.parse(calls("PATCH /api/me/share")[0][1].body)).toEqual({ use: true });
+    expect(screen.getByLabelText("Link")).toHaveValue(`${window.location.origin}/c/zzz999`);
+  });
+
   test("Copy puts the link on the clipboard", async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });

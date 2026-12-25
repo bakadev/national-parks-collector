@@ -31,6 +31,9 @@ export function useLiveShare() {
   const [share, setShare] = useState<Share | null>(null);
   const [failed, setFailed] = useState<ShareFailure | null>(null);
   const [busy, setBusy] = useState(false);
+  // The link just copied or shared had already been reset, in another tab or on another device.
+  const [replaced, setReplaced] = useState(false);
+  const code = useRef<string | null>(null);
   const last = useRef<{ what: ShareFailure; call: () => Promise<Share> } | null>(null);
 
   // Only the newest answer about the link itself counts; the switches are kept apart from it.
@@ -39,10 +42,13 @@ export function useLiveShare() {
     const mine = ++newest.current;
     last.current = { what, call };
     setFailed(null);
+    setReplaced(false);
     setBusy(true);
     call()
       .then((next) => {
         if (mine !== newest.current) return;
+        setReplaced(what === "use" && code.current !== next.code);
+        code.current = next.code;
         setShare((prev) => (prev ? { ...next, show: prev.show } : next));
         savedShow.current ??= next.show;
       })
@@ -92,7 +98,7 @@ export function useLiveShare() {
     queue.current = waiting.current === 1 ? save() : queue.current.then(save);
   }, []);
 
-  return { share, failed, busy, retry, setEnabled, use, setShow, reset };
+  return { share, failed, busy, replaced, retry, setEnabled, use, setShow, reset };
 }
 
 export type LiveShare = ReturnType<typeof useLiveShare>;

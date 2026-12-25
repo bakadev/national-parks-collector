@@ -31,6 +31,7 @@ export async function GET(req: Request) {
     headers["Content-Disposition"] = `attachment; filename="${featureName(feature)}-national-parks.jpg"`;
   }
   return pictureResponse(
+    req,
     {
       parks,
       ordered: true,

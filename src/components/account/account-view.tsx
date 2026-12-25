@@ -8,7 +8,7 @@ import { SignInButton } from "@/components/account/sign-in-button";
 import { useSignOut } from "@/components/account/use-sign-out";
 import { useAccount, type AccountUser } from "@/components/session-collection-provider";
 import { LinkControls } from "@/components/share/setup/link-controls";
-import { LinkField } from "@/components/share/setup/send-buttons";
+import { LinkField, LinkReplaced } from "@/components/share/setup/send-buttons";
 import { liveSharePath, useCopyLink, useLiveShare } from "@/components/share/use-live-share";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -154,6 +154,11 @@ function SharingCard() {
   const linkId = useId();
   const url = share ? `${window.location.origin}${liveSharePath(share.code)}` : "";
   const { copied, copy } = useCopyLink(url, linkId);
+  const onCopy = () => {
+    void copy();
+    // As on the share page: this is how a link reset or turned off elsewhere is found out.
+    live.use();
+  };
 
   return (
     <Card title="Sharing">
@@ -161,9 +166,10 @@ function SharingCard() {
         <>
           <LinkControls live={live} />
           {share.state === "on" && <LinkField id={linkId} url={url} />}
+          {live.replaced && share.state === "on" && <LinkReplaced />}
           <div className="flex flex-wrap gap-2">
             {share.state === "on" && (
-              <Button type="button" variant="outline" onClick={() => void copy()} className={buttonClass}>
+              <Button type="button" variant="outline" onClick={onCopy} className={buttonClass}>
                 {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                 <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
               </Button>
