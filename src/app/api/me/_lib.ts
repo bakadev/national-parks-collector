@@ -1,6 +1,7 @@
 import { getSessionUser, type SessionUser } from "@/server/auth";
+import { clientAddress, createRateLimit } from "@/server/request-limits";
 
-/** Marks a body that was missing or not valid JSON. */
+/** Marks a body that was missing, too long or not valid JSON. */
 export const INVALID = Symbol("invalid-json");
 
 /** A JSON response that is never cached. A 204 carries no body. */
@@ -35,17 +36,41 @@ export function isCrossSite(req: Request): boolean {
   return req.headers.get("sec-fetch-site") === "cross-site";
 }
 
-/** The signed-in user, or a 401 (403 for a cross-site write) response to return as is. */
+// For all of /api/me together. Opening a page makes a few calls and each change makes one.
+const take = createRateLimit({ most: 300, everyMs: 60_000 });
+
+/** The signed-in user, or a 401 (403 for a cross-site write, 429 for too many calls) response to return as is. */
 export async function requireUser(req: Request): Promise<SessionUser | Response> {
   if (isCrossSite(req)) return json({ error: "forbidden" }, 403);
+  const wait = take(clientAddress(req));
+  if (wait > 0) {
+    const res = json({ error: "too-many-requests" }, 429);
+    res.headers.set("Retry-After", String(wait));
+    return res;
+  }
   const user = await getSessionUser(req.headers);
   return user ?? json({ error: "signed-out" }, 401);
 }
 
-/** The parsed JSON body; INVALID when it is missing or malformed. Never throws. */
-export async function readJson(req: Request): Promise<unknown | typeof INVALID> {
+/** The largest real body, a signup with every park, is under 20 KB. */
+const MOST_BYTES = 32 * 1024;
+
+/** The parsed JSON body; INVALID when it is missing, malformed or over `most` bytes, where it stops reading. Never throws. */
+export async function readJson(req: Request, most = MOST_BYTES): Promise<unknown | typeof INVALID> {
   try {
-    return await req.json();
+    const reader = req.body?.getReader();
+    if (!reader) return INVALID;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      size += part.value.length;
+      if (size > most) {
+        await reader.cancel();
+        return INVALID;
+      }
+      chunks.push(part.value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     return INVALID;
   }

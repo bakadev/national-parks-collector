@@ -194,6 +194,13 @@ _(Append entries as you go: date, task, what changed, why.)_
 
 - **2026-12-24, wishlist small fixes.** The Collection's Recent grouping has its own "Want to go, newest first" section under that filter. A park a guest tapped is forgotten if they come back from Google still signed out, so the next person to sign in there isn't given it. A tap made while the first session check can't get through says so after 3.5 seconds. The icon-only bookmark has a tooltip.
 
+- **2026-12-31, request limits.** Per visitor address, in the app (`src/server/request-limits.ts`), counted in memory because the site runs as one process. A restart clears the counts.
+  - **Pictures.** All four picture addresses share one limit, in `pictureResponse`: 8 at once and 120 a minute for each address, then 429 with `Retry-After`. The queue holds 22, so one address can't fill it; three working together still can. The Share page treats 429 as "not yet" and tries again, as it does for 503.
+  - **`/api/me`.** 300 calls a minute for each address, then 429, checked in `requireUser` before the session is looked up.
+  - **Bodies.** `readJson` stops reading at 32 KB (`POST /api/share/preview` still at 4 KB) and answers 400, as for any other body it can't use.
+  - **The visitor's address.** Nginx Proxy Manager's stock config appends the address it was called from to `X-Forwarded-For`, so the last entry is the visitor and anything before it may be made up. Better Auth used to ignore a header with more than one entry and put all such visitors in one shared limit; it now reads the last one too (`trustedProxies`, which lists only this machine on purpose: see the comment there). An IPv6 visitor counts as their /64 network.
+  - **Check on the server.** This was read from Nginx Proxy Manager's published config, not from the server's. After release, sign in and look at the newest `ip_address` in the `session` table: it should be your public address. If it is a private one such as `172.18.0.1`, Docker is hiding visitors' addresses and everyone shares one limit.
+
 ## Backlog (owner's ideas, not scheduled)
 
 Reviewed with the owner and checked against the code on 2026-12-24.
@@ -219,7 +226,7 @@ Reviewed with the owner and checked against the code on 2026-12-24.
 
 **Safety and upkeep**
 
-- **Request limits.** Do this first. The guest picture addresses (`/share/image`, `POST /api/share/preview`) need no sign-in, so a script could keep the picture queue full and leave other people's cards blank. `/api/me` has no limit either, and no cap on body size (`readJson` in `src/app/api/me/_lib.ts`). Limit per address, at the proxy or in the app. Goes with **`trustedProxies`** for Better Auth behind Nginx Proxy Manager, so the address is the visitor's and not the proxy's.
+- **Body size on `/api/auth`.** Better Auth reads its own request bodies with no size cap, before anyone is signed in, and Nginx Proxy Manager allows 2000 MB by default. A lower `client_max_body_size` on the proxy host would cover it, and everything else.
 - **Encrypt stored OAuth tokens.** Better Auth's `account` table keeps Google's tokens in plain text.
 - **Browser tests in CI.** GitHub Actions runs the unit and database tests but not Playwright, so a push to `main` can deploy with a broken browser flow.
 - **Auth timestamps.** Better Auth's tables use `timestamp` without time zone and rely on UTC containers; move to `timestamptz`.
