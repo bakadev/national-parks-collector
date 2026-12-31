@@ -6,8 +6,8 @@ import { shareEnding, type CardSize, type CardStyle, type Feature } from "@/lib/
 /** Where a picture comes from. With a `body` it is asked for by POST, which keeps the body out of addresses. */
 export type PictureRequest = { url: string; body?: string };
 
-/** Answers that mean "not yet": parks still being saved (409), or too many pictures waiting (503). */
-const NOT_YET = [409, 503];
+/** Answers that mean "not yet": parks still being saved (409), too many pictures waiting (503), or too many asked for from here (429). */
+const NOT_YET = [409, 429, 503];
 const TRIES = 6;
 const TRY_EVERY_MS = 500;
 

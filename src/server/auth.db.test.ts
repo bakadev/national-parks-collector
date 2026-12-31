@@ -1,3 +1,4 @@
+import { getIP } from "better-auth/api";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestUser, resetDb, testDb } from "@/test/db";
@@ -65,6 +66,13 @@ describe("auth configuration", () => {
       (google as { overrideUserInfoOnSignIn?: boolean } | undefined)
         ?.overrideUserInfoOnSignIn,
     ).toBeFalsy();
+  });
+});
+
+describe("the visitor's address", () => {
+  it("is the one the proxy added, not one the visitor sent", () => {
+    const headers = new Headers({ "x-forwarded-for": "198.51.100.1, 203.0.113.7" });
+    expect(getIP(headers, getAuth().options)).toBe("203.0.113.7");
   });
 });
 

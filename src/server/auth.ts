@@ -6,6 +6,7 @@ import { bindSignupMerge, grantSignupMerge } from "./collection-repo";
 import { getDb } from "./db/client";
 import * as schema from "./db/schema";
 import { serverEnv } from "./env";
+import { ipAddress } from "./request-limits";
 
 let auth: ReturnType<typeof createAuth> | undefined;
 
@@ -22,6 +23,7 @@ function createAuth() {
         prompt: "select_account",
       },
     },
+    advanced: { ipAddress },
     user: { deleteUser: { enabled: true } },
     databaseHooks: {
       user: {

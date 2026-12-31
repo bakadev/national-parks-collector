@@ -270,9 +270,12 @@ describe("pictures", () => {
     expect(picture.getAttribute("src")).toContain("park-acadia");
   });
 
-  it("waits for parks still being saved, then offers a retry", async () => {
+  it.each([
+    ["waits for parks still being saved", 409],
+    ["waits after asking for too many pictures", 429],
+  ])("%s, then offers a retry", async (_name, notYet) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    let status = 409;
+    let status = notYet;
     onPicture = () => ({ status });
     open();
     await screen.findByRole("tab", { name: "In a message" });
